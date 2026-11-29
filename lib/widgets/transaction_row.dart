@@ -51,9 +51,9 @@ class TransactionRow extends StatelessWidget {
       subtitle: Text('${t.category.label} · ${formatTime(t.date)}'),
       additionalInfo: Text(
         t.isDebit ? amount : '+$amount',
-        style: NazarText.bodyStrong.copyWith(
-          color: t.isDebit ? NazarColors.ink : NazarColors.deepMint,
-        ),
+        style: NazarText.bodyStrong
+            .copyWith(color: t.isDebit ? NazarColors.ink : NazarColors.deepMint)
+            .resolve(context),
       ),
       trailing: onTap == null ? null : const CupertinoListTileChevron(),
     );

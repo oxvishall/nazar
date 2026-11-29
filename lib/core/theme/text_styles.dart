@@ -65,3 +65,17 @@ abstract final class NazarText {
     color: NazarColors.inkSecondary,
   );
 }
+
+/// Resolves dynamic colours in a [TextStyle] for the current brightness.
+///
+/// Plain [Text] does not resolve [CupertinoDynamicColor]s, so a dark-mode
+/// screen would paint light-mode ink (near black on black). Always use
+/// `NazarText.x.resolve(context)` (after any `copyWith`) in widgets.
+extension ResolveTextStyle on TextStyle {
+  /// Returns this style with its colour resolved against [context].
+  TextStyle resolve(BuildContext context) {
+    final c = color;
+    if (c is! CupertinoDynamicColor) return this;
+    return copyWith(color: c.resolveFrom(context));
+  }
+}

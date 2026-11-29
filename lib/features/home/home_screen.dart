@@ -97,10 +97,9 @@ class _ReviewChip extends StatelessWidget {
       ),
       child: Text(
         count == 1 ? '1 needs review' : '$count need review',
-        style: NazarText.caption.copyWith(
-          color: NazarColors.onTile,
-          fontWeight: FontWeight.w600,
-        ),
+        style: NazarText.caption
+            .copyWith(color: NazarColors.onTile, fontWeight: FontWeight.w600)
+            .resolve(context),
       ),
     );
   }
@@ -112,12 +111,12 @@ class _EmptyLatest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.all(NazarSpacing.xxl),
+    return Padding(
+      padding: const EdgeInsets.all(NazarSpacing.xxl),
       child: Text(
         'No payments yet. They will show up here as soon as one is logged.',
         textAlign: TextAlign.center,
-        style: NazarText.secondary,
+        style: NazarText.secondary.resolve(context),
       ),
     );
   }

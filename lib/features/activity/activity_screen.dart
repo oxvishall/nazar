@@ -85,15 +85,18 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 ),
                 child: Text(
                   'Showing ${_filter!.label} only',
-                  style: NazarText.caption,
+                  style: NazarText.caption.resolve(context),
                 ),
               ),
             ),
           if (groups.isEmpty)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
-                child: Text('No payments found', style: NazarText.secondary),
+                child: Text(
+                  'No payments found',
+                  style: NazarText.secondary.resolve(context),
+                ),
               ),
             ),
           for (final group in groups)

@@ -58,14 +58,17 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 const SizedBox(height: NazarSpacing.xl),
                 Text(
                   'Spent this ${_period.label.toLowerCase()}',
-                  style: NazarText.secondary,
+                  style: NazarText.secondary.resolve(context),
                 ),
-                Text(formatRupees(total), style: NazarText.amountHero),
+                Text(
+                  formatRupees(total),
+                  style: NazarText.amountHero.resolve(context),
+                ),
                 const SizedBox(height: NazarSpacing.xl),
                 if (totals.isEmpty)
-                  const Text(
+                  Text(
                     'Nothing spent in this period yet.',
-                    style: NazarText.secondary,
+                    style: NazarText.secondary.resolve(context),
                   )
                 else
                   _CategoryBars(totals: totals, total: total),
@@ -119,12 +122,12 @@ class _CategoryBars extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 t.category.label,
-                                style: NazarText.body,
+                                style: NazarText.body.resolve(context),
                               ),
                             ),
                             Text(
                               formatRupees(t.amountPaise),
-                              style: NazarText.bodyStrong,
+                              style: NazarText.bodyStrong.resolve(context),
                             ),
                           ],
                         ),

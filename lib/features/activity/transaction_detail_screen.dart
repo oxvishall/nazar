@@ -126,10 +126,12 @@ class TransactionDetailScreen extends StatelessWidget {
             Center(
               child: Text(
                 t.isDebit ? amount : '+$amount',
-                style: NazarText.amountHero,
+                style: NazarText.amountHero.resolve(context),
               ),
             ),
-            Center(child: Text(t.payee, style: NazarText.secondary)),
+            Center(
+              child: Text(t.payee, style: NazarText.secondary.resolve(context)),
+            ),
             if (t.needsReview)
               Padding(
                 padding: const EdgeInsets.only(top: NazarSpacing.md),
@@ -184,16 +186,21 @@ class TransactionDetailScreen extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(NazarSpacing.md),
-                    child: Text(t.rawSms!, style: NazarText.secondary),
+                    child: Text(
+                      t.rawSms!,
+                      style: NazarText.secondary.resolve(context),
+                    ),
                   ),
                 ],
               ),
             CupertinoListSection.insetGrouped(
               children: [
                 CupertinoListTile(
-                  title: const Text(
+                  title: Text(
                     'Delete payment',
-                    style: TextStyle(color: NazarColors.overBudget),
+                    style: const TextStyle(
+                      color: NazarColors.overBudget,
+                    ).resolve(context),
                   ),
                   onTap: () => _delete(context, t),
                 ),

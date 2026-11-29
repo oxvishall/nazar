@@ -42,10 +42,9 @@ class BudgetRing extends StatelessWidget {
           child: Center(
             child: Text(
               '$percent%',
-              style: NazarText.caption.copyWith(
-                fontWeight: FontWeight.w700,
-                color: NazarColors.ink,
-              ),
+              style: NazarText.caption
+                  .copyWith(fontWeight: FontWeight.w700, color: NazarColors.ink)
+                  .resolve(context),
             ),
           ),
         ),

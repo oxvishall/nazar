@@ -93,13 +93,13 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
           children: [
             const _Grabber(),
             const SizedBox(height: NazarSpacing.md),
-            const Text('Quick add', style: NazarText.title),
+            Text('Quick add', style: NazarText.title.resolve(context)),
             const SizedBox(height: NazarSpacing.md),
             CupertinoTextField(
               controller: _controller,
               autofocus: true,
               placeholder: 'e.g. 200 petrol',
-              style: NazarText.title,
+              style: NazarText.title.resolve(context),
               padding: const EdgeInsets.all(NazarSpacing.md),
               textInputAction: TextInputAction.done,
               onChanged: (value) =>
@@ -140,9 +140,9 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!draft.isValid) {
-      return const Text(
+      return Text(
         'Type an amount and what it was for.',
-        style: NazarText.secondary,
+        style: NazarText.secondary.resolve(context),
       );
     }
     return Row(
@@ -158,15 +158,18 @@ class _Preview extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(draft.payee, style: NazarText.body),
+              Text(draft.payee, style: NazarText.body.resolve(context)),
               Text(
                 '${category.label} · today · tap icon to change',
-                style: NazarText.caption,
+                style: NazarText.caption.resolve(context),
               ),
             ],
           ),
         ),
-        Text(formatRupees(draft.amountPaise!), style: NazarText.title),
+        Text(
+          formatRupees(draft.amountPaise!),
+          style: NazarText.title.resolve(context),
+        ),
       ],
     );
   }

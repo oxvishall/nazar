@@ -47,7 +47,7 @@ class MonthSummaryCard extends StatelessWidget {
               children: [
                 Text(
                   'Spent in ${formatMonth(month)}',
-                  style: NazarText.secondary,
+                  style: NazarText.secondary.resolve(context),
                 ),
                 const SizedBox(height: NazarSpacing.xxs),
                 FittedBox(
@@ -55,15 +55,17 @@ class MonthSummaryCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     formatRupees(spentPaise),
-                    style: NazarText.amountHero,
+                    style: NazarText.amountHero.resolve(context),
                   ),
                 ),
                 const SizedBox(height: NazarSpacing.xxs),
                 Text(
                   status,
-                  style: NazarText.caption.copyWith(
-                    color: left >= 0 ? null : NazarColors.overBudget,
-                  ),
+                  style: NazarText.caption
+                      .copyWith(
+                        color: left >= 0 ? null : NazarColors.overBudget,
+                      )
+                      .resolve(context),
                 ),
               ],
             ),
