@@ -5,6 +5,7 @@ import '../core/format/date.dart';
 import '../core/theme/theme.dart';
 import '../data/models/transaction.dart';
 import 'category_tile.dart';
+import 'flow_arrow.dart';
 
 /// Hero tag shared by a transaction's category tile in rows and on its
 /// detail screen, so the tile flies between them.
@@ -13,7 +14,8 @@ String categoryHeroTag(String transactionId) => 'category-$transactionId';
 /// One transaction as a list row: category tile, payee, "Category · time",
 /// and the amount on the right.
 ///
-/// Credits show as "+₹500" in Deep Mint, debits as "₹500" in ink. Payments
+/// A red ↗ marks money out and a green ↙ money in, next to the amount
+/// (credits also read "+₹500" in Deep Mint). Payments
 /// left out of totals show "Not counted" and a struck-through grey amount.
 /// Rows the app wants reviewed show a small orange dot next to the payee.
 class TransactionRow extends StatelessWidget {
@@ -61,18 +63,25 @@ class TransactionRow extends StatelessWidget {
             ? 'Not counted · ${formatTime(t.date)}'
             : '${t.category.label} · ${formatTime(t.date)}',
       ),
-      additionalInfo: Text(
-        t.isDebit ? amount : '+$amount',
-        style: NazarText.bodyStrong
-            .copyWith(
-              color: t.excluded
-                  ? NazarColors.inkSecondary
-                  : t.isDebit
-                  ? NazarColors.ink
-                  : NazarColors.deepMint,
-              decoration: t.excluded ? TextDecoration.lineThrough : null,
-            )
-            .resolve(context),
+      additionalInfo: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FlowArrow(direction: t.direction),
+          const SizedBox(width: NazarSpacing.xxs),
+          Text(
+            t.isDebit ? amount : '+$amount',
+            style: NazarText.bodyStrong
+                .copyWith(
+                  color: t.excluded
+                      ? NazarColors.inkSecondary
+                      : t.isDebit
+                      ? NazarColors.ink
+                      : NazarColors.deepMint,
+                  decoration: t.excluded ? TextDecoration.lineThrough : null,
+                )
+                .resolve(context),
+          ),
+        ],
       ),
       trailing: onTap == null ? null : const CupertinoListTileChevron(),
     );

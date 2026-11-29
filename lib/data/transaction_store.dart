@@ -223,36 +223,6 @@ class TransactionStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Flips [id] between paid (debit) and received (credit). The category
-  /// is picked again for the new direction unless the user chose it, and
-  /// the payment counts as reviewed.
-  Future<void> setDirection(String id, Direction direction) async {
-    final t = byId(id);
-    if (t == null || t.direction == direction) return;
-    final categorizer = categories?.categorizer ?? const Categorizer();
-    final userChose = categorizer.rules.containsKey(payeeKey(t.payee));
-    await update(
-      t.copyWith(
-        direction: direction,
-        needsReview: false,
-        category: userChose
-            ? null
-            : categorizer.categorize(
-                t.payee,
-                direction: direction,
-                text: t.rawSms,
-              ),
-      ),
-    );
-  }
-
-  /// Includes or leaves out [id] from every total.
-  Future<void> setExcluded(String id, {required bool excluded}) async {
-    final t = byId(id);
-    if (t == null || t.excluded == excluded) return;
-    await update(t.copyWith(excluded: excluded));
-  }
-
   /// Saves many edited transactions in one write and one notification.
   Future<void> updateAll(List<Transaction> changed) => _saveChanged(changed);
 

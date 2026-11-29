@@ -11,6 +11,7 @@ import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
 import '../categories/apply_category.dart';
 import '../../widgets/fade_slide_in.dart';
+import '../../widgets/flow_arrow.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/toast.dart';
 import '../../widgets/transaction_row.dart';
@@ -103,8 +104,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 },
                 children: const {
                   _Flow.all: Text('All'),
-                  _Flow.out: Text('Money out'),
-                  _Flow.into: Text('Money in'),
+                  _Flow.out: _FlowLabel(Direction.debit, 'Money out'),
+                  _Flow.into: _FlowLabel(Direction.credit, 'Money in'),
                 },
               ),
             ),
@@ -346,6 +347,24 @@ enum _Flow {
   const _Flow(this.direction);
 
   final Direction? direction;
+}
+
+/// Arrow + word inside the All / Money out / Money in control.
+class _FlowLabel extends StatelessWidget {
+  const _FlowLabel(this.direction, this.label);
+
+  final Direction direction;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      FlowArrow(direction: direction),
+      const SizedBox(width: NazarSpacing.xxs),
+      Text(label),
+    ],
+  );
 }
 
 /// Right side of a day header: what went out ("₹450") and what came in

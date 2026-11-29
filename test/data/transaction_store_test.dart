@@ -185,23 +185,4 @@ void main() {
       25000,
     );
   });
-
-  test('setDirection flips paid/received and re-picks the category', () async {
-    final store = await storeWith([
-      tx('a', 50000, DateTime(2026, 11, 2), payee: 'Salary ACME'),
-    ]);
-    await store.setDirection('a', Direction.credit);
-    expect(store.byId('a')!.direction, Direction.credit);
-    expect(store.byId('a')!.category, Category.income);
-    expect(store.spentInMonth(), 0);
-    expect(store.receivedInMonth(), 50000);
-  });
-
-  test('setExcluded leaves a payment out of totals', () async {
-    final store = await storeWith([tx('a', 50000, DateTime(2026, 11, 2))]);
-    await store.setExcluded('a', excluded: true);
-    expect(store.spentInMonth(), 0);
-    await store.setExcluded('a', excluded: false);
-    expect(store.spentInMonth(), 50000);
-  });
 }

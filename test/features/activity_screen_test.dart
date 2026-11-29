@@ -106,25 +106,26 @@ void main() {
     expect(find.text('2 payments · ₹439 out'), findsOneWidget);
   });
 
-  testWidgets('detail flips Paid/Received and can stop counting it', (
+  testWidgets('direction comes from the data: arrows, no manual switch', (
     tester,
   ) async {
     final store = await pump(tester);
+    await store.addManual(
+      amountPaise: 300000,
+      payee: 'Salary',
+      category: Category.income,
+      direction: Direction.credit,
+      date: now,
+    );
+    await tester.pumpAndSettle();
+    // Two payments out, one in, plus one arrow each in the filter control.
+    expect(find.byIcon(CupertinoIcons.arrow_up_right), findsNWidgets(3));
+    expect(find.byIcon(CupertinoIcons.arrow_down_left), findsNWidgets(2));
+
     await tester.tap(find.text('Swiggy'));
     await tester.pumpAndSettle();
     expect(find.text('Paid to Swiggy'), findsOneWidget);
-
-    await tester.tap(find.text('Received'));
-    await tester.pumpAndSettle();
-    expect(store.byId('a')!.direction, Direction.credit);
-    expect(find.text('Received from Swiggy'), findsOneWidget);
-    expect(store.receivedInMonth(), 25000);
-
-    await tester.ensureVisible(find.byType(CupertinoSwitch));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CupertinoSwitch));
-    await tester.pumpAndSettle();
-    expect(store.byId('a')!.excluded, isTrue);
-    expect(store.receivedInMonth(), 0);
+    expect(find.text('Received'), findsNothing);
+    expect(find.byType(CupertinoSwitch), findsNothing);
   });
 }

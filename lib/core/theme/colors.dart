@@ -108,6 +108,12 @@ abstract final class NazarColors {
   /// On track.
   static const onTrack = CupertinoColors.systemGreen;
 
+  /// Arrow for money going out (↗). The one other place red is allowed.
+  static const moneyOut = CupertinoColors.systemRed;
+
+  /// Arrow for money coming in (↙).
+  static const moneyIn = CupertinoColors.systemGreen;
+
   // ---- Surfaces ------------------------------------------------------------
 
   /// Background for list screens.
