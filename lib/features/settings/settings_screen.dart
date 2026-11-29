@@ -7,6 +7,7 @@ import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/nazar_eye.dart';
+import '../export/export_screen.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import 'widgets/appearance_picker.dart';
 
@@ -102,9 +103,17 @@ class SettingsScreen extends StatelessWidget {
                 footer: const Text(
                   'Your payments stay on this phone unless you turn on backup.',
                 ),
-                children: const [
-                  _SoonTile(title: 'Export to Excel or PDF'),
-                  _SoonTile(title: 'Backup'),
+                children: [
+                  CupertinoListTile(
+                    leading: const Icon(CupertinoIcons.square_arrow_up),
+                    title: const Text('Export to Excel or PDF'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => openExportScreen(context),
+                  ),
+                  const _SoonTile(
+                    title: 'Backup',
+                    leading: Icon(CupertinoIcons.cloud),
+                  ),
                 ],
               ),
               const _BrandHeader(),
@@ -128,13 +137,15 @@ class SettingsScreen extends StatelessWidget {
 
 /// A row for a feature that is planned but not built yet.
 class _SoonTile extends StatelessWidget {
-  const _SoonTile({required this.title});
+  const _SoonTile({required this.title, this.leading});
 
   final String title;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     return CupertinoListTile(
+      leading: leading,
       title: Text(title),
       additionalInfo: const Text('Soon'),
     );
