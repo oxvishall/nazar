@@ -38,15 +38,17 @@ class $PaymentsTable extends Payments
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _categoryMeta = const VerificationMeta(
+    'category',
+  );
   @override
-  late final GeneratedColumnWithTypeConverter<Category, String> category =
-      GeneratedColumn<String>(
-        'category',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-      ).withConverter<Category>($PaymentsTable.$convertercategory);
+  late final GeneratedColumn<String> category = GeneratedColumn<String>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
   static const VerificationMeta _dateMeta = const VerificationMeta('date');
   @override
   late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
@@ -178,6 +180,14 @@ class $PaymentsTable extends Payments
     } else if (isInserting) {
       context.missing(_payeeMeta);
     }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
     if (data.containsKey('date')) {
       context.handle(
         _dateMeta,
@@ -240,12 +250,10 @@ class $PaymentsTable extends Payments
         DriftSqlType.string,
         data['${effectivePrefix}payee'],
       )!,
-      category: $PaymentsTable.$convertercategory.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}category'],
-        )!,
-      ),
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category'],
+      )!,
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}date'],
@@ -290,8 +298,6 @@ class $PaymentsTable extends Payments
     return $PaymentsTable(attachedDatabase, alias);
   }
 
-  static JsonTypeConverter2<Category, String, String> $convertercategory =
-      const EnumNameConverter<Category>(Category.values);
   static JsonTypeConverter2<Direction, String, String> $converterdirection =
       const EnumNameConverter<Direction>(Direction.values);
   static JsonTypeConverter2<TransactionSource, String, String>
@@ -310,8 +316,8 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   /// Who was paid / who paid.
   final String payee;
 
-  /// [Category] name.
-  final Category category;
+  /// [Category.id] ("food", or "c-…" for custom categories).
+  final String category;
 
   /// When the payment happened.
   final DateTime date;
@@ -356,11 +362,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     map['id'] = Variable<String>(id);
     map['amount_paise'] = Variable<int>(amountPaise);
     map['payee'] = Variable<String>(payee);
-    {
-      map['category'] = Variable<String>(
-        $PaymentsTable.$convertercategory.toSql(category),
-      );
-    }
+    map['category'] = Variable<String>(category);
     map['date'] = Variable<DateTime>(date);
     {
       map['direction'] = Variable<String>(
@@ -418,9 +420,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       id: serializer.fromJson<String>(json['id']),
       amountPaise: serializer.fromJson<int>(json['amountPaise']),
       payee: serializer.fromJson<String>(json['payee']),
-      category: $PaymentsTable.$convertercategory.fromJson(
-        serializer.fromJson<String>(json['category']),
-      ),
+      category: serializer.fromJson<String>(json['category']),
       date: serializer.fromJson<DateTime>(json['date']),
       direction: $PaymentsTable.$converterdirection.fromJson(
         serializer.fromJson<String>(json['direction']),
@@ -442,9 +442,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       'id': serializer.toJson<String>(id),
       'amountPaise': serializer.toJson<int>(amountPaise),
       'payee': serializer.toJson<String>(payee),
-      'category': serializer.toJson<String>(
-        $PaymentsTable.$convertercategory.toJson(category),
-      ),
+      'category': serializer.toJson<String>(category),
       'date': serializer.toJson<DateTime>(date),
       'direction': serializer.toJson<String>(
         $PaymentsTable.$converterdirection.toJson(direction),
@@ -464,7 +462,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     String? id,
     int? amountPaise,
     String? payee,
-    Category? category,
+    String? category,
     DateTime? date,
     Direction? direction,
     TransactionSource? source,
@@ -564,7 +562,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   final Value<String> id;
   final Value<int> amountPaise;
   final Value<String> payee;
-  final Value<Category> category;
+  final Value<String> category;
   final Value<DateTime> date;
   final Value<Direction> direction;
   final Value<TransactionSource> source;
@@ -593,7 +591,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     required String id,
     required int amountPaise,
     required String payee,
-    required Category category,
+    required String category,
     required DateTime date,
     required Direction direction,
     required TransactionSource source,
@@ -646,7 +644,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Value<String>? id,
     Value<int>? amountPaise,
     Value<String>? payee,
-    Value<Category>? category,
+    Value<String>? category,
     Value<DateTime>? date,
     Value<Direction>? direction,
     Value<TransactionSource>? source,
@@ -687,9 +685,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       map['payee'] = Variable<String>(payee.value);
     }
     if (category.present) {
-      map['category'] = Variable<String>(
-        $PaymentsTable.$convertercategory.toSql(category.value),
-      );
+      map['category'] = Variable<String>(category.value);
     }
     if (date.present) {
       map['date'] = Variable<DateTime>(date.value);
@@ -746,15 +742,444 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   }
 }
 
+class $CustomCategoriesTable extends CustomCategories
+    with TableInfo<$CustomCategoriesTable, CustomCategoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomCategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconKeyMeta = const VerificationMeta(
+    'iconKey',
+  );
+  @override
+  late final GeneratedColumn<String> iconKey = GeneratedColumn<String>(
+    'icon_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+    'color',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    label,
+    iconKey,
+    color,
+    description,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomCategoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_labelMeta);
+    }
+    if (data.containsKey('icon_key')) {
+      context.handle(
+        _iconKeyMeta,
+        iconKey.isAcceptableOrUnknown(data['icon_key']!, _iconKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_iconKeyMeta);
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomCategoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomCategoryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      iconKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon_key'],
+      )!,
+      color: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomCategoriesTable createAlias(String alias) {
+    return $CustomCategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class CustomCategoryRow extends DataClass
+    implements Insertable<CustomCategoryRow> {
+  /// "c-…" id stored with payments.
+  final String id;
+
+  /// Display name.
+  final String label;
+
+  /// Key into `categoryIcons`.
+  final String iconKey;
+
+  /// Tile colour as ARGB.
+  final int color;
+
+  /// What belongs in it; used to recognise payments. Required.
+  final String description;
+
+  /// When it was created (for ordering).
+  final DateTime createdAt;
+  const CustomCategoryRow({
+    required this.id,
+    required this.label,
+    required this.iconKey,
+    required this.color,
+    required this.description,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['label'] = Variable<String>(label);
+    map['icon_key'] = Variable<String>(iconKey);
+    map['color'] = Variable<int>(color);
+    map['description'] = Variable<String>(description);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CustomCategoriesCompanion toCompanion(bool nullToAbsent) {
+    return CustomCategoriesCompanion(
+      id: Value(id),
+      label: Value(label),
+      iconKey: Value(iconKey),
+      color: Value(color),
+      description: Value(description),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CustomCategoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomCategoryRow(
+      id: serializer.fromJson<String>(json['id']),
+      label: serializer.fromJson<String>(json['label']),
+      iconKey: serializer.fromJson<String>(json['iconKey']),
+      color: serializer.fromJson<int>(json['color']),
+      description: serializer.fromJson<String>(json['description']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'label': serializer.toJson<String>(label),
+      'iconKey': serializer.toJson<String>(iconKey),
+      'color': serializer.toJson<int>(color),
+      'description': serializer.toJson<String>(description),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CustomCategoryRow copyWith({
+    String? id,
+    String? label,
+    String? iconKey,
+    int? color,
+    String? description,
+    DateTime? createdAt,
+  }) => CustomCategoryRow(
+    id: id ?? this.id,
+    label: label ?? this.label,
+    iconKey: iconKey ?? this.iconKey,
+    color: color ?? this.color,
+    description: description ?? this.description,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CustomCategoryRow copyWithCompanion(CustomCategoriesCompanion data) {
+    return CustomCategoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      label: data.label.present ? data.label.value : this.label,
+      iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
+      color: data.color.present ? data.color.value : this.color,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomCategoryRow(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('color: $color, ')
+          ..write('description: $description, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, label, iconKey, color, description, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomCategoryRow &&
+          other.id == this.id &&
+          other.label == this.label &&
+          other.iconKey == this.iconKey &&
+          other.color == this.color &&
+          other.description == this.description &&
+          other.createdAt == this.createdAt);
+}
+
+class CustomCategoriesCompanion extends UpdateCompanion<CustomCategoryRow> {
+  final Value<String> id;
+  final Value<String> label;
+  final Value<String> iconKey;
+  final Value<int> color;
+  final Value<String> description;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const CustomCategoriesCompanion({
+    this.id = const Value.absent(),
+    this.label = const Value.absent(),
+    this.iconKey = const Value.absent(),
+    this.color = const Value.absent(),
+    this.description = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomCategoriesCompanion.insert({
+    required String id,
+    required String label,
+    required String iconKey,
+    required int color,
+    required String description,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       label = Value(label),
+       iconKey = Value(iconKey),
+       color = Value(color),
+       description = Value(description),
+       createdAt = Value(createdAt);
+  static Insertable<CustomCategoryRow> custom({
+    Expression<String>? id,
+    Expression<String>? label,
+    Expression<String>? iconKey,
+    Expression<int>? color,
+    Expression<String>? description,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (label != null) 'label': label,
+      if (iconKey != null) 'icon_key': iconKey,
+      if (color != null) 'color': color,
+      if (description != null) 'description': description,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomCategoriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? label,
+    Value<String>? iconKey,
+    Value<int>? color,
+    Value<String>? description,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return CustomCategoriesCompanion(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      iconKey: iconKey ?? this.iconKey,
+      color: color ?? this.color,
+      description: description ?? this.description,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (iconKey.present) {
+      map['icon_key'] = Variable<String>(iconKey.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomCategoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('label: $label, ')
+          ..write('iconKey: $iconKey, ')
+          ..write('color: $color, ')
+          ..write('description: $description, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$NazarDatabase extends GeneratedDatabase {
   _$NazarDatabase(QueryExecutor e) : super(e);
   $NazarDatabaseManager get managers => $NazarDatabaseManager(this);
   late final $PaymentsTable payments = $PaymentsTable(this);
+  late final $CustomCategoriesTable customCategories = $CustomCategoriesTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [payments];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    payments,
+    customCategories,
+  ];
 }
 
 typedef $$PaymentsTableCreateCompanionBuilder =
@@ -762,7 +1187,7 @@ typedef $$PaymentsTableCreateCompanionBuilder =
       required String id,
       required int amountPaise,
       required String payee,
-      required Category category,
+      required String category,
       required DateTime date,
       required Direction direction,
       required TransactionSource source,
@@ -778,7 +1203,7 @@ typedef $$PaymentsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<int> amountPaise,
       Value<String> payee,
-      Value<Category> category,
+      Value<String> category,
       Value<DateTime> date,
       Value<Direction> direction,
       Value<TransactionSource> source,
@@ -814,11 +1239,10 @@ class $$PaymentsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<Category, Category, String> get category =>
-      $composableBuilder(
-        column: $table.category,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnFilters<String> get category => $composableBuilder(
+    column: $table.category,
+    builder: (column) => ColumnFilters(column),
+  );
 
   ColumnFilters<DateTime> get date => $composableBuilder(
     column: $table.date,
@@ -953,7 +1377,7 @@ class $$PaymentsTableAnnotationComposer
   GeneratedColumn<String> get payee =>
       $composableBuilder(column: $table.payee, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<Category, String> get category =>
+  GeneratedColumn<String> get category =>
       $composableBuilder(column: $table.category, builder: (column) => column);
 
   GeneratedColumn<DateTime> get date =>
@@ -1017,7 +1441,7 @@ class $$PaymentsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<int> amountPaise = const Value.absent(),
                 Value<String> payee = const Value.absent(),
-                Value<Category> category = const Value.absent(),
+                Value<String> category = const Value.absent(),
                 Value<DateTime> date = const Value.absent(),
                 Value<Direction> direction = const Value.absent(),
                 Value<TransactionSource> source = const Value.absent(),
@@ -1047,7 +1471,7 @@ class $$PaymentsTableTableManager
                 required String id,
                 required int amountPaise,
                 required String payee,
-                required Category category,
+                required String category,
                 required DateTime date,
                 required Direction direction,
                 required TransactionSource source,
@@ -1103,10 +1527,252 @@ typedef $$PaymentsTableProcessedTableManager =
       PaymentRow,
       PrefetchHooks Function()
     >;
+typedef $$CustomCategoriesTableCreateCompanionBuilder =
+    CustomCategoriesCompanion Function({
+      required String id,
+      required String label,
+      required String iconKey,
+      required int color,
+      required String description,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$CustomCategoriesTableUpdateCompanionBuilder =
+    CustomCategoriesCompanion Function({
+      Value<String> id,
+      Value<String> label,
+      Value<String> iconKey,
+      Value<int> color,
+      Value<String> description,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$CustomCategoriesTableFilterComposer
+    extends Composer<_$NazarDatabase, $CustomCategoriesTable> {
+  $$CustomCategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomCategoriesTableOrderingComposer
+    extends Composer<_$NazarDatabase, $CustomCategoriesTable> {
+  $$CustomCategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get iconKey => $composableBuilder(
+    column: $table.iconKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomCategoriesTableAnnotationComposer
+    extends Composer<_$NazarDatabase, $CustomCategoriesTable> {
+  $$CustomCategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get iconKey =>
+      $composableBuilder(column: $table.iconKey, builder: (column) => column);
+
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CustomCategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$NazarDatabase,
+          $CustomCategoriesTable,
+          CustomCategoryRow,
+          $$CustomCategoriesTableFilterComposer,
+          $$CustomCategoriesTableOrderingComposer,
+          $$CustomCategoriesTableAnnotationComposer,
+          $$CustomCategoriesTableCreateCompanionBuilder,
+          $$CustomCategoriesTableUpdateCompanionBuilder,
+          (
+            CustomCategoryRow,
+            BaseReferences<
+              _$NazarDatabase,
+              $CustomCategoriesTable,
+              CustomCategoryRow
+            >,
+          ),
+          CustomCategoryRow,
+          PrefetchHooks Function()
+        > {
+  $$CustomCategoriesTableTableManager(
+    _$NazarDatabase db,
+    $CustomCategoriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomCategoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomCategoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomCategoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<String> iconKey = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomCategoriesCompanion(
+                id: id,
+                label: label,
+                iconKey: iconKey,
+                color: color,
+                description: description,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String label,
+                required String iconKey,
+                required int color,
+                required String description,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CustomCategoriesCompanion.insert(
+                id: id,
+                label: label,
+                iconKey: iconKey,
+                color: color,
+                description: description,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomCategoriesTable, CustomCategoryRow>(table),
+                  BaseReferences<
+                    _$NazarDatabase,
+                    $CustomCategoriesTable,
+                    CustomCategoryRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomCategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$NazarDatabase,
+      $CustomCategoriesTable,
+      CustomCategoryRow,
+      $$CustomCategoriesTableFilterComposer,
+      $$CustomCategoriesTableOrderingComposer,
+      $$CustomCategoriesTableAnnotationComposer,
+      $$CustomCategoriesTableCreateCompanionBuilder,
+      $$CustomCategoriesTableUpdateCompanionBuilder,
+      (
+        CustomCategoryRow,
+        BaseReferences<
+          _$NazarDatabase,
+          $CustomCategoriesTable,
+          CustomCategoryRow
+        >,
+      ),
+      CustomCategoryRow,
+      PrefetchHooks Function()
+    >;
 
 class $NazarDatabaseManager {
   final _$NazarDatabase _db;
   $NazarDatabaseManager(this._db);
   $$PaymentsTableTableManager get payments =>
       $$PaymentsTableTableManager(_db, _db.payments);
+  $$CustomCategoriesTableTableManager get customCategories =>
+      $$CustomCategoriesTableTableManager(_db, _db.customCategories);
 }

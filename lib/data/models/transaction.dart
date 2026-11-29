@@ -22,11 +22,11 @@ enum TransactionSource {
 class Transaction {
   /// Creates a transaction. [amountPaise] must be positive; [direction] says
   /// which way the money moved.
-  const Transaction({
+  Transaction({
     required this.id,
     required this.amountPaise,
     required this.payee,
-    required this.category,
+    required Category category,
     required this.date,
     this.direction = Direction.debit,
     this.source = TransactionSource.manual,
@@ -35,7 +35,8 @@ class Transaction {
     this.reference,
     this.bank,
     this.needsReview = false,
-  }) : assert(amountPaise > 0, 'amountPaise must be positive');
+  }) : categoryId = category.id,
+       assert(amountPaise > 0, 'amountPaise must be positive');
 
   /// Stable unique id.
   final String id;
@@ -46,8 +47,12 @@ class Transaction {
   /// Who was paid or who paid, e.g. "Swiggy".
   final String payee;
 
-  /// Assigned category.
-  final Category category;
+  /// Id of the assigned category (what is stored).
+  final String categoryId;
+
+  /// Assigned category, looked up live so renamed or recoloured custom
+  /// categories show their current look. A deleted category reads as Other.
+  Category get category => Category.byId(categoryId);
 
   /// When the payment happened (local time).
   final DateTime date;

@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../models/category.dart';
@@ -21,8 +22,8 @@ class Payments extends Table {
   /// Who was paid / who paid.
   TextColumn get payee => text()();
 
-  /// [Category] name.
-  TextColumn get category => textEnum<Category>()();
+  /// [Category.id] ("food", or "c-…" for custom categories).
+  TextColumn get category => text()();
 
   /// When the payment happened.
   DateTimeColumn get date => dateTime()();
@@ -52,12 +53,38 @@ class Payments extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Categories the user created (added in schema 3). Built-in categories
+/// live in code, not here.
+@DataClassName('CustomCategoryRow')
+class CustomCategories extends Table {
+  /// "c-…" id stored with payments.
+  TextColumn get id => text()();
+
+  /// Display name.
+  TextColumn get label => text()();
+
+  /// Key into `categoryIcons`.
+  TextColumn get iconKey => text()();
+
+  /// Tile colour as ARGB.
+  IntColumn get color => integer()();
+
+  /// What belongs in it; used to recognise payments. Required.
+  TextColumn get description => text()();
+
+  /// When it was created (for ordering).
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// Nazar's on-device SQLite database (file `nazar.sqlite` in the app's
 /// documents folder). Nothing here is ever sent anywhere.
 ///
 /// When the schema changes: bump [schemaVersion] and add a step to
 /// [migration]; never edit an old step.
-@DriftDatabase(tables: [Payments])
+@DriftDatabase(tables: [Payments, CustomCategories])
 class NazarDatabase extends _$NazarDatabase {
   /// Opens the database file on the device.
   NazarDatabase() : super(driftDatabase(name: 'nazar'));
@@ -66,7 +93,7 @@ class NazarDatabase extends _$NazarDatabase {
   NazarDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +109,8 @@ class NazarDatabase extends _$NazarDatabase {
     onUpgrade: (m, from, to) async {
       // v2: remember which bank an SMS payment came from.
       if (from < 2) await m.addColumn(payments, payments.bank);
+      // v3: categories the user creates.
+      if (from < 3) await m.createTable(customCategories);
     },
   );
 }
@@ -93,7 +122,7 @@ extension PaymentRowMapping on PaymentRow {
     id: id,
     amountPaise: amountPaise,
     payee: payee,
-    category: category,
+    category: Category.byId(category),
     date: date,
     direction: direction,
     source: source,
@@ -110,7 +139,7 @@ PaymentsCompanion paymentFrom(Transaction t) => PaymentsCompanion.insert(
   id: t.id,
   amountPaise: t.amountPaise,
   payee: t.payee,
-  category: t.category,
+  category: t.categoryId,
   date: t.date,
   direction: t.direction,
   source: t.source,
@@ -120,3 +149,16 @@ PaymentsCompanion paymentFrom(Transaction t) => PaymentsCompanion.insert(
   bank: Value(t.bank),
   needsReview: Value(t.needsReview),
 );
+
+/// Converts between custom category rows and [Category].
+extension CustomCategoryRowMapping on CustomCategoryRow {
+  /// This row as a [Category].
+  Category toCategory() => Category(
+    id: id,
+    label: label,
+    iconKey: iconKey,
+    tileColor: Color(color),
+    description: description,
+    isCustom: true,
+  );
+}

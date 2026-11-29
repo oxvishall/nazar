@@ -57,6 +57,28 @@ abstract final class NazarColors {
   /// Bills tile.
   static const butter = Color(0xFFFFF1B8);
 
+  /// Home tile.
+  static const sand = Color(0xFFF3E3C7);
+
+  /// Investment tile.
+  static const sage = Color(0xFFD4EDC9);
+
+  /// Education tile.
+  static const rose = Color(0xFFFFD3DC);
+
+  /// Pastel tiles a custom category can pick from, in picker order.
+  static const tilePalette = [
+    mint,
+    peach,
+    lavender,
+    sky,
+    butter,
+    sand,
+    sage,
+    rose,
+    neutralTile,
+  ];
+
   /// Fallback tile for categories without their own colour.
   static const neutralTile = Color(0xFFE5E5EA);
 

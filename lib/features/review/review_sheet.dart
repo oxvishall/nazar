@@ -222,7 +222,7 @@ class _CategorySelectorState extends State<_CategorySelector> {
       spacing: NazarSpacing.xs,
       runSpacing: NazarSpacing.xs,
       children: [
-        for (final c in Category.values)
+        for (final c in Category.all)
           _CategoryChip(
             category: c,
             selected: c == _selected,

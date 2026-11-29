@@ -2,54 +2,258 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/theme/colors.dart';
 
-/// Spending categories. Each has a display label, an icon and the pastel tile
-/// colour painted behind that icon.
+/// A spending category: a label, an icon on a pastel tile, and a description
+/// of what belongs in it.
 ///
-/// The enum name is what gets stored, so never rename a value; add new ones
-/// instead.
-enum Category {
-  /// Restaurants, food delivery, cafes.
-  food('Food', CupertinoIcons.cart_fill, NazarColors.peach),
+/// There are built-in categories ([builtIns], e.g. [food]) and categories the
+/// user creates. Both are looked up by [id], which is what gets stored with
+/// each payment, so a built-in id must never change.
+///
+/// The [description] matters: Nazar matches payees and Quick add text against
+/// it to pick the category automatically, so custom categories require one.
+@immutable
+class Category {
+  /// Creates a category. [iconKey] must be a key of [categoryIcons].
+  const Category({
+    required this.id,
+    required this.label,
+    required this.iconKey,
+    required this.tileColor,
+    required this.description,
+    this.isCustom = false,
+  });
 
-  /// Groceries and daily essentials (milk, vegetables).
-  groceries('Groceries', CupertinoIcons.bag_fill, NazarColors.peach),
+  /// Stable id stored with payments ("food", or "c-…" for custom ones).
+  final String id;
 
-  /// Online and offline shopping.
-  shopping('Shopping', CupertinoIcons.bag, NazarColors.lavender),
-
-  /// Cabs, trains, flights, metro.
-  travel('Travel', CupertinoIcons.car_fill, NazarColors.sky),
-
-  /// Petrol and diesel.
-  fuel('Fuel', CupertinoIcons.drop_fill, NazarColors.sky),
-
-  /// Electricity, phone, internet, rent, subscriptions.
-  bills('Bills', CupertinoIcons.doc_text_fill, NazarColors.butter),
-
-  /// Medicines, doctors, insurance.
-  health('Health', CupertinoIcons.heart_fill, NazarColors.lavender),
-
-  /// Movies, games, outings.
-  entertainment('Fun', CupertinoIcons.film_fill, NazarColors.lavender),
-
-  /// Money sent to people.
-  transfer(
-    'Transfers',
-    CupertinoIcons.arrow_right_arrow_left,
-    NazarColors.neutralTile,
-  ),
-
-  /// Anything not yet categorised.
-  other('Other', CupertinoIcons.circle_grid_3x3_fill, NazarColors.neutralTile);
-
-  const Category(this.label, this.icon, this.tileColor);
-
-  /// Human-readable name shown in the UI.
+  /// Name shown in the app.
   final String label;
 
-  /// Icon shown on the category tile.
-  final IconData icon;
+  /// Which icon from [categoryIcons].
+  final String iconKey;
 
-  /// Pastel background for the category tile.
+  /// Pastel background behind the icon.
   final Color tileColor;
+
+  /// What belongs here, in plain words ("Mutual funds, SIP, stocks…").
+  /// Used to recognise payments automatically.
+  final String description;
+
+  /// True for categories the user created.
+  final bool isCustom;
+
+  /// The icon to draw.
+  IconData get icon => categoryIcons[iconKey] ?? CupertinoIcons.tag_fill;
+
+  /// Returns a copy with the given fields replaced (custom categories).
+  Category copyWith({
+    String? label,
+    String? iconKey,
+    Color? tileColor,
+    String? description,
+  }) => Category(
+    id: id,
+    label: label ?? this.label,
+    iconKey: iconKey ?? this.iconKey,
+    tileColor: tileColor ?? this.tileColor,
+    description: description ?? this.description,
+    isCustom: isCustom,
+  );
+
+  @override
+  bool operator ==(Object other) => other is Category && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+
+  @override
+  String toString() => 'Category($id)';
+
+  // ---- Built-ins ------------------------------------------------------------
+
+  /// Restaurants, food delivery, cafes.
+  static const food = Category(
+    id: 'food',
+    label: 'Food',
+    iconKey: 'cart',
+    tileColor: NazarColors.peach,
+    description: 'Restaurants, food delivery, cafes, snacks, chai',
+  );
+
+  /// Groceries and daily essentials.
+  static const groceries = Category(
+    id: 'groceries',
+    label: 'Groceries',
+    iconKey: 'basket',
+    tileColor: NazarColors.peach,
+    description: 'Milk, vegetables, kirana, supermarket, quick delivery',
+  );
+
+  /// Online and offline shopping.
+  static const shopping = Category(
+    id: 'shopping',
+    label: 'Shopping',
+    iconKey: 'bag',
+    tileColor: NazarColors.lavender,
+    description: 'Clothes, gadgets, online orders',
+  );
+
+  /// Cabs, trains, flights, metro.
+  static const travel = Category(
+    id: 'travel',
+    label: 'Travel',
+    iconKey: 'car',
+    tileColor: NazarColors.sky,
+    description: 'Cabs, autos, metro, trains, flights, tolls, parking',
+  );
+
+  /// Petrol and diesel.
+  static const fuel = Category(
+    id: 'fuel',
+    label: 'Fuel',
+    iconKey: 'drop',
+    tileColor: NazarColors.sky,
+    description: 'Petrol, diesel, CNG',
+  );
+
+  /// Phone, internet, electricity, subscriptions.
+  static const bills = Category(
+    id: 'bills',
+    label: 'Bills',
+    iconKey: 'doc',
+    tileColor: NazarColors.butter,
+    description: 'Phone, internet, electricity, gas, subscriptions, insurance',
+  );
+
+  /// Rent, maintenance, repairs, furniture.
+  static const home = Category(
+    id: 'home',
+    label: 'Home',
+    iconKey: 'house',
+    tileColor: NazarColors.sand,
+    description: 'Rent, society maintenance, repairs, furniture, house help',
+  );
+
+  /// Medicines, doctors, insurance.
+  static const health = Category(
+    id: 'health',
+    label: 'Health',
+    iconKey: 'heart',
+    tileColor: NazarColors.lavender,
+    description: 'Medicines, doctors, tests, hospital, gym',
+  );
+
+  /// School and college fees, courses, books.
+  static const education = Category(
+    id: 'education',
+    label: 'Education',
+    iconKey: 'book',
+    tileColor: NazarColors.rose,
+    description: 'School and college fees, tuition, courses, books, exams',
+  );
+
+  /// Mutual funds, SIPs, stocks, savings.
+  static const investment = Category(
+    id: 'investment',
+    label: 'Investment',
+    iconKey: 'chart',
+    tileColor: NazarColors.sage,
+    description: 'Mutual funds, SIP, stocks, gold, PPF, NPS, fixed deposits',
+  );
+
+  /// Movies, games, outings.
+  static const entertainment = Category(
+    id: 'entertainment',
+    label: 'Fun',
+    iconKey: 'film',
+    tileColor: NazarColors.lavender,
+    description: 'Movies, events, games, outings',
+  );
+
+  /// Money sent to people.
+  static const transfer = Category(
+    id: 'transfer',
+    label: 'Transfers',
+    iconKey: 'arrows',
+    tileColor: NazarColors.neutralTile,
+    description: 'Money sent to friends and family',
+  );
+
+  /// Anything not yet categorised.
+  static const other = Category(
+    id: 'other',
+    label: 'Other',
+    iconKey: 'grid',
+    tileColor: NazarColors.neutralTile,
+    description: 'Anything that fits nowhere else',
+  );
+
+  /// Built-in categories, in display order (Other last).
+  static const builtIns = [
+    food, groceries, shopping, travel, fuel, bills, home, health, //
+    education, investment, entertainment, transfer, other,
+  ];
+
+  // ---- Registry -------------------------------------------------------------
+
+  static List<Category> _custom = const [];
+
+  /// Custom categories, set by `CategoryStore` when they load or change.
+  static List<Category> get custom => _custom;
+
+  /// Replaces the custom categories (called by `CategoryStore`).
+  static void setCustom(List<Category> categories) =>
+      _custom = List.unmodifiable(categories);
+
+  /// Every category: built-ins (Other last) with custom ones before Other.
+  static List<Category> get all => [
+    ...builtIns.where((c) => c != other),
+    ..._custom,
+    other,
+  ];
+
+  /// The category with [id]; unknown ids (e.g. a deleted custom category)
+  /// fall back to [other].
+  static Category byId(String id) {
+    for (final c in builtIns) {
+      if (c.id == id) return c;
+    }
+    for (final c in _custom) {
+      if (c.id == id) return c;
+    }
+    return other;
+  }
 }
+
+/// Icons a category can use, by key. Must be const for icon tree-shaking in
+/// release builds, so custom categories store the key, not the icon.
+const categoryIcons = <String, IconData>{
+  'cart': CupertinoIcons.cart_fill,
+  'basket': CupertinoIcons.bag_fill,
+  'bag': CupertinoIcons.bag,
+  'car': CupertinoIcons.car_fill,
+  'drop': CupertinoIcons.drop_fill,
+  'doc': CupertinoIcons.doc_text_fill,
+  'house': CupertinoIcons.house_fill,
+  'heart': CupertinoIcons.heart_fill,
+  'book': CupertinoIcons.book_fill,
+  'chart': CupertinoIcons.chart_bar_alt_fill,
+  'film': CupertinoIcons.film_fill,
+  'arrows': CupertinoIcons.arrow_right_arrow_left,
+  'grid': CupertinoIcons.circle_grid_3x3_fill,
+  'gift': CupertinoIcons.gift_fill,
+  'paw': CupertinoIcons.paw,
+  'baby': CupertinoIcons.person_2_fill,
+  'sport': CupertinoIcons.sportscourt_fill,
+  'airplane': CupertinoIcons.airplane,
+  'game': CupertinoIcons.game_controller_solid,
+  'music': CupertinoIcons.music_note_2,
+  'paint': CupertinoIcons.paintbrush_fill,
+  'wrench': CupertinoIcons.wrench_fill,
+  'briefcase': CupertinoIcons.briefcase_fill,
+  'phone': CupertinoIcons.device_phone_portrait,
+  'bolt': CupertinoIcons.bolt_fill,
+  'scissors': CupertinoIcons.scissors,
+  'star': CupertinoIcons.star_fill,
+  'tag': CupertinoIcons.tag_fill,
+};

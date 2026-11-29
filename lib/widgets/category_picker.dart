@@ -28,7 +28,7 @@ Future<CategoryChoice?> showCategoryPicker(
               current == null ? 'All categories  ✓' : 'All categories',
             ),
           ),
-        for (final c in Category.values)
+        for (final c in Category.all)
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(context, CategoryChoice(c)),
             child: Row(

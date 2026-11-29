@@ -26,7 +26,7 @@ void main() {
         id: '$i',
         amountPaise: 5000 + (i * 3779) % 200000,
         payee: ['Swiggy', 'Uber', 'Airtel', 'Big Bazaar', 'Indian Oil'][i % 5],
-        category: Category.values[i % Category.values.length],
+        category: Category.all[i % Category.all.length],
         date: now.subtract(Duration(hours: 7 * i + 1)),
         direction: i % 11 == 0 ? Direction.credit : Direction.debit,
         note: i % 4 == 0 ? 'Note $i' : null,

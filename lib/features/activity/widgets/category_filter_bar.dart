@@ -35,7 +35,7 @@ class CategoryFilterBar extends StatelessWidget {
             selected: selected == null,
             onTap: () => onChanged(null),
           ),
-          for (final c in Category.values)
+          for (final c in Category.all)
             _Pill(
               label: c.label,
               category: c,
