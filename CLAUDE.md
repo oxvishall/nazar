@@ -86,7 +86,11 @@ flutter run
 
 ## Privacy rules (non-negotiable)
 
-- Data stays on the device by default. Nothing leaves the phone unless the user enabled backup or the feature
+- Data stays on the device by default. OS backups are off on purpose: Android `allowBackup="false"` +
+  `data_extraction_rules.xml` (no Google Drive backup, no device-to-device transfer) and iOS marks the
+  Documents folder (nazar.sqlite) excluded from iCloud. Don't re-enable them; Nazar's own opt-in backup is
+  the only allowed way data leaves the phone.
+- Nothing leaves the phone unless the user enabled backup or the feature
   is listed under "Where AI is used" in the build plan.
 - Before any text goes to an AI API, mask account/card numbers and strip anything not needed for the task.
 - Ask sends only totals and categories, never raw SMS.

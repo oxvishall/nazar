@@ -133,6 +133,10 @@ tapping it opens the file.
 - If the phone was off on the 1st, it catches up the next time the app runs and never skips a month.
 - Keeps the last 12 reports; older ones are deleted unless the user moved them.
 
+**Backups:** the phone's automatic backups (Android Auto Backup to Google Drive, device-to-device transfer,
+iCloud backup) are turned off for Nazar, so payments never leave the phone silently. Nazar's own Backup
+(Settings → Data, opt-in) will be the only way to move history to a new phone; until then, Export keeps a copy.
+
 **Play Store note:** Google only allows SMS access for certain uses and asks apps to fill in a Permissions
 Declaration Form. Check the current rules for SMS-based money management before publishing, and keep a manual
 mode so the app still works if SMS access is declined.
