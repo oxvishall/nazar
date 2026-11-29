@@ -59,6 +59,29 @@ class TransactionStore extends ChangeNotifier {
   /// Number of transactions the app wants the user to confirm.
   int get needsReviewCount => _transactions.where((t) => t.needsReview).length;
 
+  /// Transactions the app wants the user to confirm, newest first.
+  List<Transaction> get needsReview =>
+      _transactions.where((t) => t.needsReview).toList(growable: false);
+
+  /// Spending (debits) for each of the last [days] calendar days, oldest
+  /// first, ending today. Days with no spending are included as 0.
+  List<DaySpend> dailySpend([int days = 7]) {
+    final today = DateTime(now.year, now.month, now.day);
+    final result = [
+      for (var i = days - 1; i >= 0; i--)
+        DaySpend(DateTime(today.year, today.month, today.day - i), 0),
+    ];
+    for (final t in _transactions) {
+      if (!t.isDebit) continue;
+      final day = DateTime(t.date.year, t.date.month, t.date.day);
+      final index = result.indexWhere((d) => d.day == day);
+      if (index != -1) {
+        result[index] = DaySpend(day, result[index].paise + t.amountPaise);
+      }
+    }
+    return result;
+  }
+
   /// Looks up a transaction by id, or null if it was deleted.
   Transaction? byId(String id) {
     for (final t in _transactions) {
@@ -146,6 +169,14 @@ class TransactionStore extends ChangeNotifier {
     await update(t.copyWith(category: category, needsReview: false));
   }
 
+  /// Puts back a transaction that was deleted (used by Undo).
+  Future<void> restore(Transaction transaction) async {
+    if (byId(transaction.id) != null) return;
+    await _repository.save(transaction);
+    _setTransactions([..._transactions, transaction]);
+    notifyListeners();
+  }
+
   /// Deletes the transaction with [id].
   Future<void> delete(String id) async {
     await _repository.delete(id);
@@ -186,4 +217,16 @@ class CategoryTotal {
 
   /// Amount spent, in paise.
   final int amountPaise;
+}
+
+/// Amount spent on one calendar [day].
+class DaySpend {
+  /// Creates a day total.
+  const DaySpend(this.day, this.paise);
+
+  /// The day, at midnight.
+  final DateTime day;
+
+  /// Spent that day, in paise.
+  final int paise;
 }
