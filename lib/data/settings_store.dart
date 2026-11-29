@@ -108,6 +108,10 @@ class SettingsStore extends ChangeNotifier {
     return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
   }
 
+  /// Forgets the last scan so the next one re-reads the last 6 months
+  /// (already-imported SMS are skipped).
+  Future<void> clearLastSmsScan() => _prefs.remove(_smsScanKey);
+
   /// Records the time of the last SMS scan.
   Future<void> setLastSmsScan(DateTime at) =>
       _prefs.setInt(_smsScanKey, at.millisecondsSinceEpoch);

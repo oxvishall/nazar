@@ -155,4 +155,53 @@ void main() {
     expect(store.byId('a'), isNotNull);
     expect(store.needsReview, isEmpty);
   });
+
+  test('money in and out ignore excluded payments', () async {
+    final store = await storeWith([
+      tx('a', 25000, DateTime(2026, 11, 2)),
+      tx('b', 300000, DateTime(2026, 11, 1), direction: Direction.credit),
+      tx('c', 100000, DateTime(2026, 11, 5)).copyWith(excluded: true),
+      tx(
+        'd',
+        100000,
+        DateTime(2026, 11, 5),
+        direction: Direction.credit,
+      ).copyWith(excluded: true),
+      tx('e', 7000, DateTime(2026, 10, 31), direction: Direction.credit),
+    ]);
+    expect(store.spentInMonth(), 25000);
+    expect(store.receivedInMonth(), 300000);
+    expect(store.receivedInMonth(DateTime(2026, 10)), 7000);
+    final day = store.groupedByDay().firstWhere(
+      (g) => g.day == DateTime(2026, 11, 5),
+    );
+    expect(day.spentPaise, 0);
+    expect(day.receivedPaise, 0);
+    expect(
+      store
+          .totalsByCategory(DateTime(2026, 11), DateTime(2026, 12))
+          .single
+          .amountPaise,
+      25000,
+    );
+  });
+
+  test('setDirection flips paid/received and re-picks the category', () async {
+    final store = await storeWith([
+      tx('a', 50000, DateTime(2026, 11, 2), payee: 'Salary ACME'),
+    ]);
+    await store.setDirection('a', Direction.credit);
+    expect(store.byId('a')!.direction, Direction.credit);
+    expect(store.byId('a')!.category, Category.income);
+    expect(store.spentInMonth(), 0);
+    expect(store.receivedInMonth(), 50000);
+  });
+
+  test('setExcluded leaves a payment out of totals', () async {
+    final store = await storeWith([tx('a', 50000, DateTime(2026, 11, 2))]);
+    await store.setExcluded('a', excluded: true);
+    expect(store.spentInMonth(), 0);
+    await store.setExcluded('a', excluded: false);
+    expect(store.spentInMonth(), 50000);
+  });
 }

@@ -53,10 +53,14 @@ class SmsImportResult {
 ///
 /// A payment is skipped when:
 /// - this exact SMS was imported before (same [SmsMessage.stableId]);
-/// - another payment already has the same reference (bank and UPI app both
-///   texting about one payment);
+/// - another payment already has the same reference, amount and direction
+///   (bank and UPI app both texting about one payment);
 /// - another payment has the same amount and direction within 3 minutes and
 ///   neither has a reference (the plan's "merge duplicates" rule).
+///
+/// A debit and a credit that are the same money moving (own-account
+/// transfer, reversal) are both kept but left out of totals; see
+/// [findOwnTransfers].
 class SmsImporter {
   /// Creates an importer that saves into [store].
   SmsImporter(this.store);
@@ -73,9 +77,11 @@ class SmsImporter {
       ..sort((a, b) => a.received.compareTo(b.received));
     final known = [...store.transactions];
     final knownIds = {for (final t in known) t.id};
+    String refKey(Transaction t) =>
+        '${t.reference}|${t.amountPaise}|${t.direction.name}';
     final knownRefs = {
       for (final t in known)
-        if (t.reference != null) t.reference!,
+        if (t.reference != null) refKey(t),
     };
 
     final categorizer = store.categories?.categorizer;
@@ -126,7 +132,7 @@ class SmsImporter {
       );
       final dupe =
           knownIds.contains(t.id) ||
-          (t.reference != null && knownRefs.contains(t.reference)) ||
+          (t.reference != null && knownRefs.contains(refKey(t))) ||
           nearDuplicate(t);
       if (dupe) {
         duplicates++;
@@ -134,20 +140,87 @@ class SmsImporter {
       }
       added.add(t);
       knownIds.add(t.id);
-      if (t.reference != null) knownRefs.add(t.reference!);
+      if (t.reference != null) knownRefs.add(refKey(t));
       if (t.bank != null) {
         banks.update(t.bank!, (n) => n + 1, ifAbsent: () => 1);
       }
     }
 
-    await store.addAll(added);
+    final paired = {
+      for (final t in findOwnTransfers([...known, ...added], among: added))
+        t.id: t,
+    };
+    final saved = [for (final t in added) paired.remove(t.id) ?? t];
+    await store.addAll(saved);
+    if (paired.isNotEmpty) await store.updateAll(paired.values.toList());
     return SmsImportResult(
-      added: added,
+      added: saved,
       duplicates: duplicates,
       ignored: ignored,
       banks: banks,
     );
   }
+}
+
+/// Finds debits and credits in [all] that are the same money moving between
+/// the user's own accounts (or a payment and its reversal), and returns them
+/// marked [Transaction.excluded] with category Transfers, so they count
+/// neither as spending nor as income.
+///
+/// A pair is the same amount in opposite directions, not already excluded,
+/// with either the same reference, or (when one has no reference) different
+/// banks within 10 minutes. When [among] is given, only pairs that include
+/// one of those payments are returned (the rest were checked before).
+List<Transaction> findOwnTransfers(
+  List<Transaction> all, {
+  List<Transaction>? among,
+}) {
+  final candidates = [
+    for (final t in all)
+      if (t.source == TransactionSource.sms && !t.excluded) t,
+  ];
+  final fresh = among == null ? null : {for (final t in among) t.id};
+  final used = <String>{};
+  final result = <Transaction>[];
+
+  bool pairs(Transaction a, Transaction b) {
+    if (a.direction == b.direction || a.amountPaise != b.amountPaise) {
+      return false;
+    }
+    if (a.reference != null && b.reference != null) {
+      return a.reference == b.reference;
+    }
+    return a.bank != null &&
+        b.bank != null &&
+        a.bank != b.bank &&
+        a.date.difference(b.date).abs() <= const Duration(minutes: 10);
+  }
+
+  for (final debit in candidates.where((t) => t.isDebit)) {
+    if (used.contains(debit.id)) continue;
+    for (final credit in candidates.where((t) => !t.isDebit)) {
+      if (used.contains(credit.id) || !pairs(debit, credit)) continue;
+      if (fresh != null &&
+          !fresh.contains(debit.id) &&
+          !fresh.contains(credit.id)) {
+        continue;
+      }
+      used
+        ..add(debit.id)
+        ..add(credit.id);
+      for (final t in [debit, credit]) {
+        result.add(
+          t.copyWith(
+            excluded: true,
+            needsReview: false,
+            category: Category.transfer,
+          ),
+        );
+      }
+      break;
+    }
+  }
+  return result;
 }
 
 /// 64-bit FNV-1a hash as hex: short, stable across runs and platforms.

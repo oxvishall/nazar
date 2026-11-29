@@ -129,6 +129,21 @@ class $PaymentsTable extends Payments
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _excludedMeta = const VerificationMeta(
+    'excluded',
+  );
+  @override
+  late final GeneratedColumn<bool> excluded = GeneratedColumn<bool>(
+    'excluded',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("excluded" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -143,6 +158,7 @@ class $PaymentsTable extends Payments
     reference,
     bank,
     needsReview,
+    excluded,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -229,6 +245,12 @@ class $PaymentsTable extends Payments
         ),
       );
     }
+    if (data.containsKey('excluded')) {
+      context.handle(
+        _excludedMeta,
+        excluded.isAcceptableOrUnknown(data['excluded']!, _excludedMeta),
+      );
+    }
     return context;
   }
 
@@ -290,6 +312,10 @@ class $PaymentsTable extends Payments
         DriftSqlType.bool,
         data['${effectivePrefix}needs_review'],
       )!,
+      excluded: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}excluded'],
+      )!,
     );
   }
 
@@ -342,6 +368,10 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
 
   /// Whether the app wants the user to confirm this payment.
   final bool needsReview;
+
+  /// Left out of totals (own-account transfer, reversal…). Added in
+  /// schema 4.
+  final bool excluded;
   const PaymentRow({
     required this.id,
     required this.amountPaise,
@@ -355,6 +385,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     this.reference,
     this.bank,
     required this.needsReview,
+    required this.excluded,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -387,6 +418,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       map['bank'] = Variable<String>(bank);
     }
     map['needs_review'] = Variable<bool>(needsReview);
+    map['excluded'] = Variable<bool>(excluded);
     return map;
   }
 
@@ -408,6 +440,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           : Value(reference),
       bank: bank == null && nullToAbsent ? const Value.absent() : Value(bank),
       needsReview: Value(needsReview),
+      excluded: Value(excluded),
     );
   }
 
@@ -433,6 +466,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       reference: serializer.fromJson<String?>(json['reference']),
       bank: serializer.fromJson<String?>(json['bank']),
       needsReview: serializer.fromJson<bool>(json['needsReview']),
+      excluded: serializer.fromJson<bool>(json['excluded']),
     );
   }
   @override
@@ -455,6 +489,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       'reference': serializer.toJson<String?>(reference),
       'bank': serializer.toJson<String?>(bank),
       'needsReview': serializer.toJson<bool>(needsReview),
+      'excluded': serializer.toJson<bool>(excluded),
     };
   }
 
@@ -471,6 +506,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     Value<String?> reference = const Value.absent(),
     Value<String?> bank = const Value.absent(),
     bool? needsReview,
+    bool? excluded,
   }) => PaymentRow(
     id: id ?? this.id,
     amountPaise: amountPaise ?? this.amountPaise,
@@ -484,6 +520,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     reference: reference.present ? reference.value : this.reference,
     bank: bank.present ? bank.value : this.bank,
     needsReview: needsReview ?? this.needsReview,
+    excluded: excluded ?? this.excluded,
   );
   PaymentRow copyWithCompanion(PaymentsCompanion data) {
     return PaymentRow(
@@ -503,6 +540,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       needsReview: data.needsReview.present
           ? data.needsReview.value
           : this.needsReview,
+      excluded: data.excluded.present ? data.excluded.value : this.excluded,
     );
   }
 
@@ -520,7 +558,8 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           ..write('rawSms: $rawSms, ')
           ..write('reference: $reference, ')
           ..write('bank: $bank, ')
-          ..write('needsReview: $needsReview')
+          ..write('needsReview: $needsReview, ')
+          ..write('excluded: $excluded')
           ..write(')'))
         .toString();
   }
@@ -539,6 +578,7 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     reference,
     bank,
     needsReview,
+    excluded,
   );
   @override
   bool operator ==(Object other) =>
@@ -555,7 +595,8 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           other.rawSms == this.rawSms &&
           other.reference == this.reference &&
           other.bank == this.bank &&
-          other.needsReview == this.needsReview);
+          other.needsReview == this.needsReview &&
+          other.excluded == this.excluded);
 }
 
 class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
@@ -571,6 +612,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   final Value<String?> reference;
   final Value<String?> bank;
   final Value<bool> needsReview;
+  final Value<bool> excluded;
   final Value<int> rowid;
   const PaymentsCompanion({
     this.id = const Value.absent(),
@@ -585,6 +627,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.reference = const Value.absent(),
     this.bank = const Value.absent(),
     this.needsReview = const Value.absent(),
+    this.excluded = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PaymentsCompanion.insert({
@@ -600,6 +643,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.reference = const Value.absent(),
     this.bank = const Value.absent(),
     this.needsReview = const Value.absent(),
+    this.excluded = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        amountPaise = Value(amountPaise),
@@ -621,6 +665,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Expression<String>? reference,
     Expression<String>? bank,
     Expression<bool>? needsReview,
+    Expression<bool>? excluded,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -636,6 +681,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       if (reference != null) 'reference': reference,
       if (bank != null) 'bank': bank,
       if (needsReview != null) 'needs_review': needsReview,
+      if (excluded != null) 'excluded': excluded,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -653,6 +699,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Value<String?>? reference,
     Value<String?>? bank,
     Value<bool>? needsReview,
+    Value<bool>? excluded,
     Value<int>? rowid,
   }) {
     return PaymentsCompanion(
@@ -668,6 +715,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       reference: reference ?? this.reference,
       bank: bank ?? this.bank,
       needsReview: needsReview ?? this.needsReview,
+      excluded: excluded ?? this.excluded,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -715,6 +763,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     if (needsReview.present) {
       map['needs_review'] = Variable<bool>(needsReview.value);
     }
+    if (excluded.present) {
+      map['excluded'] = Variable<bool>(excluded.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -736,6 +787,7 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
           ..write('reference: $reference, ')
           ..write('bank: $bank, ')
           ..write('needsReview: $needsReview, ')
+          ..write('excluded: $excluded, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1474,6 +1526,7 @@ typedef $$PaymentsTableCreateCompanionBuilder =
       Value<String?> reference,
       Value<String?> bank,
       Value<bool> needsReview,
+      Value<bool> excluded,
       Value<int> rowid,
     });
 typedef $$PaymentsTableUpdateCompanionBuilder =
@@ -1490,6 +1543,7 @@ typedef $$PaymentsTableUpdateCompanionBuilder =
       Value<String?> reference,
       Value<String?> bank,
       Value<bool> needsReview,
+      Value<bool> excluded,
       Value<int> rowid,
     });
 
@@ -1563,6 +1617,11 @@ class $$PaymentsTableFilterComposer
     column: $table.needsReview,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<bool> get excluded => $composableBuilder(
+    column: $table.excluded,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$PaymentsTableOrderingComposer
@@ -1633,6 +1692,11 @@ class $$PaymentsTableOrderingComposer
     column: $table.needsReview,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get excluded => $composableBuilder(
+    column: $table.excluded,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PaymentsTableAnnotationComposer
@@ -1683,6 +1747,9 @@ class $$PaymentsTableAnnotationComposer
     column: $table.needsReview,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get excluded =>
+      $composableBuilder(column: $table.excluded, builder: (column) => column);
 }
 
 class $$PaymentsTableTableManager
@@ -1728,6 +1795,7 @@ class $$PaymentsTableTableManager
                 Value<String?> reference = const Value.absent(),
                 Value<String?> bank = const Value.absent(),
                 Value<bool> needsReview = const Value.absent(),
+                Value<bool> excluded = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PaymentsCompanion(
                 id: id,
@@ -1742,6 +1810,7 @@ class $$PaymentsTableTableManager
                 reference: reference,
                 bank: bank,
                 needsReview: needsReview,
+                excluded: excluded,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1758,6 +1827,7 @@ class $$PaymentsTableTableManager
                 Value<String?> reference = const Value.absent(),
                 Value<String?> bank = const Value.absent(),
                 Value<bool> needsReview = const Value.absent(),
+                Value<bool> excluded = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PaymentsCompanion.insert(
                 id: id,
@@ -1772,6 +1842,7 @@ class $$PaymentsTableTableManager
                 reference: reference,
                 bank: bank,
                 needsReview: needsReview,
+                excluded: excluded,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

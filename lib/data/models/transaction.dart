@@ -35,6 +35,7 @@ class Transaction {
     this.reference,
     this.bank,
     this.needsReview = false,
+    this.excluded = false,
   }) : categoryId = category.id,
        assert(amountPaise > 0, 'amountPaise must be positive');
 
@@ -80,8 +81,20 @@ class Transaction {
   /// to confirm.
   final bool needsReview;
 
+  /// True when the user (or the self-transfer check) said this payment
+  /// shouldn't count in totals: money moved between their own accounts, a
+  /// reversal, a card bill. It still shows in lists, marked "Not counted".
+  final bool excluded;
+
   /// True for money spent.
   bool get isDebit => direction == Direction.debit;
+
+  /// True when this adds to "spent" / money out. Every spending total in
+  /// the app (Home, Activity, Insights, Export) uses this.
+  bool get countsAsSpend => isDebit && !excluded;
+
+  /// True when this adds to "received" / money in.
+  bool get countsAsIncome => !isDebit && !excluded;
 
   /// Returns a copy with the given fields replaced.
   Transaction copyWith({
@@ -92,6 +105,7 @@ class Transaction {
     Direction? direction,
     String? note,
     bool? needsReview,
+    bool? excluded,
   }) {
     return Transaction(
       id: id,
@@ -106,6 +120,7 @@ class Transaction {
       reference: reference,
       bank: bank,
       needsReview: needsReview ?? this.needsReview,
+      excluded: excluded ?? this.excluded,
     );
   }
 }

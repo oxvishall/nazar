@@ -49,6 +49,10 @@ class Payments extends Table {
   /// Whether the app wants the user to confirm this payment.
   BoolColumn get needsReview => boolean().withDefault(const Constant(false))();
 
+  /// Left out of totals (own-account transfer, reversal…). Added in
+  /// schema 4.
+  BoolColumn get excluded => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -110,7 +114,7 @@ class NazarDatabase extends _$NazarDatabase {
   NazarDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -131,6 +135,8 @@ class NazarDatabase extends _$NazarDatabase {
         await m.createTable(customCategories);
         await m.createTable(payeeRules);
       }
+      // v4: payments the user (or the self-transfer check) left out of totals.
+      if (from < 4) await m.addColumn(payments, payments.excluded);
     },
   );
 }
@@ -151,6 +157,7 @@ extension PaymentRowMapping on PaymentRow {
     reference: reference,
     bank: bank,
     needsReview: needsReview,
+    excluded: excluded,
   );
 }
 
@@ -168,6 +175,7 @@ PaymentsCompanion paymentFrom(Transaction t) => PaymentsCompanion.insert(
   reference: Value(t.reference),
   bank: Value(t.bank),
   needsReview: Value(t.needsReview),
+  excluded: Value(t.excluded),
 );
 
 /// Converts between custom category rows and [Category].

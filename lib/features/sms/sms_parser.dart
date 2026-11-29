@@ -99,6 +99,17 @@ abstract final class SmsParser {
     required DateTime received,
   }) {
     if (!isBankSender(sender)) return null;
+    return parseText(body: body, received: received, sender: sender);
+  }
+
+  /// Like [parse] for a message already known to come from a bank (used to
+  /// re-read stored SMS after the rules improve). [sender] only helps name
+  /// the bank.
+  static ParsedSms? parseText({
+    required String body,
+    required DateTime received,
+    String sender = '',
+  }) {
     final text = body.replaceAll(RegExp(r'\s+'), ' ').trim();
     final lower = text.toLowerCase();
     if (_rejects.any((r) => r.hasMatch(lower))) return null;

@@ -95,4 +95,42 @@ void main() {
     ]);
     expect(store.transactions.single.needsReview, isTrue);
   });
+
+  test('own-account transfer: both legs kept, neither counted', () async {
+    await importer.import([
+      SmsMessage(
+        sender: 'JD-HDFCBK-S',
+        body:
+            'Sent Rs.10000.00 From HDFC Bank A/C *4821 To VISHAL K On '
+            '14/10/26 Ref 629100009999',
+        received: t0,
+      ),
+      SmsMessage(
+        sender: 'VM-SBIUPI',
+        body:
+            'Dear SBI UPI User, ur A/cX1234 credited by Rs10000 on 14Oct26 '
+            'by (Ref no 629100009999)',
+        received: t0.add(const Duration(seconds: 20)),
+      ),
+    ]);
+    expect(store.transactions.length, 2);
+    expect(store.transactions.every((t) => t.excluded), isTrue);
+    expect(store.spentInMonth(t0), 0);
+    expect(store.receivedInMonth(t0), 0);
+  });
+
+  test('a credit with a different reference is real income', () async {
+    await importer.import([
+      hdfc,
+      SmsMessage(
+        sender: 'VM-SBIUPI',
+        body:
+            'Dear SBI UPI User, ur A/cX1234 credited by Rs232 on 14Oct26 '
+            'by (Ref no 629100001111)',
+        received: t0.add(const Duration(minutes: 1)),
+      ),
+    ]);
+    expect(store.transactions.where((t) => t.excluded), isEmpty);
+    expect(store.receivedInMonth(t0), 23200);
+  });
 }

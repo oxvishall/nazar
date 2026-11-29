@@ -50,16 +50,24 @@ class TransactionStore extends ChangeNotifier {
 
   // ---- Derived data --------------------------------------------------------
 
-  /// Total spent (debits only) in the calendar month containing [month],
+  /// Money out (counted debits) in the calendar month containing [month],
+  /// defaulting to the current month. The same number Export shows for
+  /// "This month".
+  int spentInMonth([DateTime? month]) =>
+      _sumInMonth(month ?? now, (t) => t.countsAsSpend);
+
+  /// Money in (counted credits) in the calendar month containing [month],
   /// defaulting to the current month.
-  int spentInMonth([DateTime? month]) {
-    final m = month ?? now;
-    return _transactions
-        .where(
-          (t) => t.isDebit && t.date.year == m.year && t.date.month == m.month,
-        )
-        .fold(0, (sum, t) => sum + t.amountPaise);
-  }
+  int receivedInMonth([DateTime? month]) =>
+      _sumInMonth(month ?? now, (t) => t.countsAsIncome);
+
+  int _sumInMonth(DateTime m, bool Function(Transaction) counts) =>
+      _transactions
+          .where(
+            (t) =>
+                counts(t) && t.date.year == m.year && t.date.month == m.month,
+          )
+          .fold(0, (sum, t) => sum + t.amountPaise);
 
   /// The [count] most recent transactions.
   List<Transaction> latest([int count = 5]) =>
@@ -81,7 +89,7 @@ class TransactionStore extends ChangeNotifier {
         DaySpend(DateTime(today.year, today.month, today.day - i), 0),
     ];
     for (final t in _transactions) {
-      if (!t.isDebit) continue;
+      if (!t.countsAsSpend) continue;
       final day = DateTime(t.date.year, t.date.month, t.date.day);
       final index = result.indexWhere((d) => d.day == day);
       if (index != -1) {
@@ -149,8 +157,8 @@ class TransactionStore extends ChangeNotifier {
       final m = DateTime(t.date.year, t.date.month);
       spent.update(
         m,
-        (v) => v + (t.isDebit ? t.amountPaise : 0),
-        ifAbsent: () => t.isDebit ? t.amountPaise : 0,
+        (v) => v + (t.countsAsSpend ? t.amountPaise : 0),
+        ifAbsent: () => t.countsAsSpend ? t.amountPaise : 0,
       );
     }
     return [for (final e in spent.entries) (e.key, e.value)]
@@ -162,7 +170,9 @@ class TransactionStore extends ChangeNotifier {
   List<CategoryTotal> totalsByCategory(DateTime from, DateTime to) {
     final totals = <Category, int>{};
     for (final t in _transactions) {
-      if (!t.isDebit || t.date.isBefore(from) || !t.date.isBefore(to)) continue;
+      if (!t.countsAsSpend || t.date.isBefore(from) || !t.date.isBefore(to)) {
+        continue;
+      }
       totals.update(
         t.category,
         (v) => v + t.amountPaise,
@@ -206,6 +216,39 @@ class TransactionStore extends ChangeNotifier {
     ]);
     notifyListeners();
   }
+
+  /// Flips [id] between paid (debit) and received (credit). The category
+  /// is picked again for the new direction unless the user chose it, and
+  /// the payment counts as reviewed.
+  Future<void> setDirection(String id, Direction direction) async {
+    final t = byId(id);
+    if (t == null || t.direction == direction) return;
+    final categorizer = categories?.categorizer ?? const Categorizer();
+    final userChose = categorizer.rules.containsKey(payeeKey(t.payee));
+    await update(
+      t.copyWith(
+        direction: direction,
+        needsReview: false,
+        category: userChose
+            ? null
+            : categorizer.categorize(
+                t.payee,
+                direction: direction,
+                text: t.rawSms,
+              ),
+      ),
+    );
+  }
+
+  /// Includes or leaves out [id] from every total.
+  Future<void> setExcluded(String id, {required bool excluded}) async {
+    final t = byId(id);
+    if (t == null || t.excluded == excluded) return;
+    await update(t.copyWith(excluded: excluded));
+  }
+
+  /// Saves many edited transactions in one write and one notification.
+  Future<void> updateAll(List<Transaction> changed) => _saveChanged(changed);
 
   /// Changes a transaction's category and marks it as reviewed.
   ///
@@ -312,9 +355,14 @@ class DayGroup {
   /// That day's transactions, newest first.
   final List<Transaction> transactions;
 
-  /// Total spent (debits only) on this day.
+  /// Money out on this day (counted debits).
   int get spentPaise => transactions
-      .where((t) => t.isDebit)
+      .where((t) => t.countsAsSpend)
+      .fold(0, (sum, t) => sum + t.amountPaise);
+
+  /// Money in on this day (counted credits).
+  int get receivedPaise => transactions
+      .where((t) => t.countsAsIncome)
       .fold(0, (sum, t) => sum + t.amountPaise);
 }
 

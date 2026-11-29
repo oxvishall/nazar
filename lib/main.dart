@@ -12,6 +12,7 @@ import 'data/repositories/drift_transaction_repository.dart';
 import 'data/repositories/sample_data.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
+import 'features/sms/sms_repair.dart';
 import 'features/sms/sms_source.dart';
 import 'features/sms/sms_sync.dart';
 
@@ -32,7 +33,7 @@ Future<void> main() async {
     categories: categories,
   );
   final (settings, _) = await (SettingsStore.load(), store.load()).wait;
-  await _recategorizeOnUpgrade(store);
+  await _repairOnUpgrade(store, settings);
 
   final sms = SmsSync(
     store: store,
@@ -67,14 +68,26 @@ Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
   await prefs.setBool(key, true);
 }
 
-/// Bump when the categorizer gets meaningfully smarter, so payments imported
-/// by an older version (often left in Other) are re-checked once.
-const _categorizerVersion = 2;
+/// Bump when the SMS parser or categorizer gets meaningfully smarter, so
+/// payments imported by an older version are re-checked once.
+///
+/// - 2: smarter categories (fewer payments in Other).
+/// - 3: money in vs out, cash withdrawals, own-account transfers; the SMS
+///   inbox is re-read once to pick up messages older rules dropped.
+const _categorizerVersion = 3;
 
-Future<void> _recategorizeOnUpgrade(TransactionStore store) async {
+Future<void> _repairOnUpgrade(
+  TransactionStore store,
+  SettingsStore settings,
+) async {
   const key = 'categorizer_version';
   final prefs = await SharedPreferences.getInstance();
-  if ((prefs.getInt(key) ?? 1) >= _categorizerVersion) return;
+  final from = prefs.getInt(key) ?? 1;
+  if (from >= _categorizerVersion) return;
+  if (from < 3) {
+    await repairSmsPayments(store);
+    await settings.clearLastSmsScan();
+  }
   await store.recategorize();
   await prefs.setInt(key, _categorizerVersion);
 }
