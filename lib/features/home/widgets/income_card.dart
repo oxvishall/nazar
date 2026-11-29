@@ -146,7 +146,9 @@ class IncomeCard extends StatelessWidget {
                         duration: const Duration(milliseconds: 700),
                         curve: Curves.easeOutCubic,
                         builder: (context, v, _) => FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
                           widthFactor: v,
+                          heightFactor: 1,
                           child: ColoredBox(color: barColor),
                         ),
                       ),
