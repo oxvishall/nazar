@@ -45,15 +45,47 @@ class SmsSettingsSection extends StatelessWidget {
     final result = await sync.enable();
     if (!context.mounted) return;
     if (result == null && !sync.isEnabled) {
-      showToast(
-        context,
-        'SMS permission was not given. You can still add payments by hand.',
-        icon: CupertinoIcons.info_circle_fill,
-      );
+      await _explainBlocked(context, sync);
       return;
     }
     HapticFeedback.mediumImpact();
     _report(context, result);
+  }
+
+  /// Android didn't grant SMS. Either the user said no, or (common for apps
+  /// installed from a file) Android blocked the prompt as a "restricted
+  /// setting". Explain both and offer the App info page.
+  Future<void> _explainBlocked(BuildContext context, SmsSync sync) async {
+    final open = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Allow SMS in Settings'),
+        content: const Padding(
+          padding: EdgeInsets.only(top: NazarSpacing.xs),
+          child: Text(
+            'Android didn\'t give Nazar SMS access. If Nazar was installed '
+            'from a file, Android blocks it until you allow it:\n\n'
+            '1. Tap Open settings\n'
+            '2. Tap ⋮ (top right) → Allow restricted settings\n'
+            '3. Permissions → SMS → Allow\n\n'
+            'Then come back; Nazar finishes the rest.',
+            textAlign: TextAlign.left,
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Not now'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Open settings'),
+          ),
+        ],
+      ),
+    );
+    if (open == true) await sync.openSettingsToGrant();
   }
 
   void _report(BuildContext context, SmsImportResult? r) {
@@ -72,6 +104,13 @@ class SmsSettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final sync = SmsScope.of(context);
     if (!sync.isSupported) return const SizedBox.shrink();
+    // Came back from system settings with permission: show what was added.
+    final pending = sync.takePendingReport();
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) _report(context, pending);
+      });
+    }
     final banks = AppScope.of(context).smsBanks;
 
     return CupertinoListSection.insetGrouped(

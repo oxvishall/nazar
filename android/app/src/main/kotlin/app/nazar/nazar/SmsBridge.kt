@@ -23,6 +23,8 @@ import io.flutter.plugin.common.MethodChannel
  *  - `hasPermission` → Boolean
  *  - `requestPermission` → Boolean (shows the system prompt)
  *  - `readInbox` {sinceMillis: Long, limit: Int} → List of {sender, body, received}
+ *  - `openAppSettings` → opens Nazar's App info page (where the user can
+ *    "Allow restricted settings" and grant SMS when Android blocked the prompt)
  *
  * Event channel `app.nazar/sms_events`: each new SMS while the app is running,
  * as {sender, body, received}.
@@ -88,6 +90,14 @@ class SmsBridge(
                         activity.runOnUiThread { result.error("read", e.message, null) }
                     }
                 }.start()
+            }
+            "openAppSettings" -> {
+                val intent = Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", activity.packageName, null),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(intent)
+                result.success(true)
             }
             else -> result.notImplemented()
         }

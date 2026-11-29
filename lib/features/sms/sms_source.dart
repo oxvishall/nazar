@@ -18,6 +18,10 @@ abstract interface class SmsSource {
   /// Shows the system permission prompt; true if granted.
   Future<bool> requestPermission();
 
+  /// Opens the app's system settings page (App info), where the user can
+  /// allow restricted settings and grant SMS by hand.
+  Future<void> openAppSettings();
+
   /// Business-sender SMS received after [since], newest first.
   Future<List<SmsMessage>> readInbox({required DateTime since, int limit});
 
@@ -42,6 +46,11 @@ class PlatformSmsSource implements SmsSource {
   Future<bool> requestPermission() async =>
       isSupported &&
       (await _methods.invokeMethod<bool>('requestPermission') ?? false);
+
+  @override
+  Future<void> openAppSettings() async {
+    if (isSupported) await _methods.invokeMethod<bool>('openAppSettings');
+  }
 
   @override
   Future<List<SmsMessage>> readInbox({

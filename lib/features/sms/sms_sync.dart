@@ -40,6 +40,8 @@ class SmsSync extends ChangeNotifier with WidgetsBindingObserver {
   late final _importer = SmsImporter(store);
   StreamSubscription<SmsMessage>? _live;
   bool _busy = false;
+  bool _waitingForSettings = false;
+  SmsImportResult? _pendingReport;
 
   /// Called with payments logged from SMS that arrived while the app was
   /// open.
@@ -56,6 +58,31 @@ class SmsSync extends ChangeNotifier with WidgetsBindingObserver {
 
   /// True while an import is running.
   bool get isBusy => _busy;
+
+  /// The result of turning SMS on after the user granted permission in
+  /// system settings, waiting to be shown once. Reading it clears it.
+  SmsImportResult? takePendingReport() {
+    final r = _pendingReport;
+    _pendingReport = null;
+    return r;
+  }
+
+  /// Sends the user to Nazar's App info page to grant SMS by hand (needed
+  /// when Android blocks the prompt for apps installed from a file). When
+  /// they come back with permission, SMS is turned on automatically.
+  Future<void> openSettingsToGrant() async {
+    _waitingForSettings = true;
+    await source.openAppSettings();
+  }
+
+  Future<void> _finishEnableAfterSettings() async {
+    _waitingForSettings = false;
+    if (!await source.hasPermission()) return;
+    await settings.setSmsEnabled(true);
+    _listen();
+    _pendingReport = await syncNow(full: true);
+    notifyListeners();
+  }
 
   /// Starts syncing if the user turned it on earlier. Call once at launch.
   Future<void> start() async {
@@ -118,7 +145,12 @@ class SmsSync extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && isEnabled) syncNow();
+    if (state != AppLifecycleState.resumed) return;
+    if (_waitingForSettings) {
+      _finishEnableAfterSettings();
+    } else if (isEnabled) {
+      syncNow();
+    }
   }
 
   @override

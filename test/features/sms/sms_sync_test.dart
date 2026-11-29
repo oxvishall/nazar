@@ -81,7 +81,9 @@ void main() {
     stores.sms.dispose();
   });
 
-  testWidgets('declining permission leaves SMS off', (tester) async {
+  testWidgets('blocked permission explains and finishes after Settings', (
+    tester,
+  ) async {
     tester.view
       ..physicalSize = const Size(1170, 5000)
       ..devicePixelRatio = 3;
@@ -95,6 +97,20 @@ void main() {
     await tester.tap(find.text('Allow'));
     await tester.pumpAndSettle();
     expect(stores.settings.smsEnabled, isFalse);
-    expect(find.textContaining('permission was not given'), findsOneWidget);
+    expect(find.text('Allow SMS in Settings'), findsOneWidget);
+
+    // Open settings → user allows SMS there → comes back → it finishes.
+    await tester.tap(find.text('Open settings'));
+    await tester.pumpAndSettle();
+    expect(stores.smsSource.settingsOpened, 1);
+
+    stores.smsSource
+      ..inbox.add(hdfc(DateTime.now()))
+      ..grantInSettings();
+    stores.sms.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(stores.settings.smsEnabled, isTrue);
+    expect(stores.store.transactions.length, 1);
+    expect(find.text('Added 1 payment from 1 bank'), findsOneWidget);
   });
 }

@@ -57,6 +57,15 @@ class FakeSmsSource implements SmsSource {
   @override
   Future<bool> requestPermission() async => _granted = grant;
 
+  /// Times the app sent the user to system settings.
+  int settingsOpened = 0;
+
+  /// Simulates the user granting SMS by hand in system settings.
+  void grantInSettings() => _granted = true;
+
+  @override
+  Future<void> openAppSettings() async => settingsOpened++;
+
   @override
   Future<List<SmsMessage>> readInbox({
     required DateTime since,
