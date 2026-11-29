@@ -65,9 +65,10 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
     final card = CupertinoDynamicColor.resolve(NazarColors.card, context);
-    final onAccent = CupertinoTheme.brightnessOf(context) == Brightness.dark
-        ? NazarColors.onTile
-        : const Color(0xFFFFFFFF);
+    final onAccent = CupertinoDynamicColor.resolve(
+      NazarColors.onAccent,
+      context,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(right: NazarSpacing.xs),

@@ -16,6 +16,7 @@ CupertinoThemeData buildNazarTheme({Brightness? brightness}) {
   return CupertinoThemeData(
     brightness: brightness,
     primaryColor: NazarColors.deepMint,
+    primaryContrastingColor: NazarColors.onAccent,
     scaffoldBackgroundColor: NazarColors.groupedBackground,
     barBackgroundColor: CupertinoColors.systemGroupedBackground,
     textTheme: const CupertinoTextThemeData(

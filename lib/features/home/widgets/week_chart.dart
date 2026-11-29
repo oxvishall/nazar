@@ -48,6 +48,12 @@ class _WeekChartState extends State<WeekChart> {
     final selected = days[_selected];
     final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
     final track = CupertinoDynamicColor.resolve(NazarColors.track, context);
+    // In dark mode Deep Mint resolves to mint, so dim the other bars to keep
+    // the selected day standing out.
+    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+    final idle = dark
+        ? NazarColors.mint.withValues(alpha: 0.32)
+        : NazarColors.mint;
 
     return Container(
       padding: const EdgeInsets.all(NazarSpacing.md),
@@ -143,7 +149,7 @@ class _WeekChartState extends State<WeekChart> {
                                                   ? accent
                                                   : d.paise == 0
                                                   ? track
-                                                  : NazarColors.mint,
+                                                  : idle,
                                               borderRadius:
                                                   BorderRadius.circular(6),
                                             ),

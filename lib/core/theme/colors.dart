@@ -21,6 +21,14 @@ abstract final class NazarColors {
     darkColor: Color(0xFFA8E6CF),
   );
 
+  /// Text and icons on a [deepMint] fill (filled buttons, selected pills).
+  /// White on Deep Mint in light mode; Forest on mint in dark mode, where
+  /// [deepMint] turns light and white text would vanish.
+  static const onAccent = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFFFFFFFF),
+    darkColor: Color(0xFF0F3D2E),
+  );
+
   // ---- Ink (text) ----------------------------------------------------------
 
   /// Primary text.
