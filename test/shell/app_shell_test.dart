@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/app.dart';
+import 'package:nazar/data/models/category.dart';
+import 'package:nazar/data/models/transaction.dart';
 import 'package:nazar/shell/glass_tab_bar.dart';
 
 import '../helpers.dart';
@@ -27,5 +29,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(CupertinoIcons.gear_solid), findsOneWidget);
     expect(find.text('Monthly budget'), findsOneWidget);
+  });
+
+  testWidgets('tab bar hides on detail pages and returns on back', (
+    tester,
+  ) async {
+    final stores = await makeStores(
+      transactions: [
+        Transaction(
+          id: 'a',
+          amountPaise: 25000,
+          payee: 'Swiggy',
+          category: Category.food,
+          date: testNow,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      NazarApp(
+        store: stores.store,
+        settings: stores.settings,
+        showIntro: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    double barOpacity() => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byType(GlassTabBar),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+
+    expect(barOpacity(), 1);
+    await tester.tap(find.text('Swiggy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment'), findsOneWidget);
+    expect(barOpacity(), 0);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(barOpacity(), 1);
   });
 }

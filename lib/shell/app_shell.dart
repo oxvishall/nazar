@@ -19,7 +19,8 @@ import 'glass_tab_bar.dart';
 /// so screens can leave room at the end (see `SliverBottomInset`).
 ///
 /// Android's back button pops the current tab's stack first, then exits.
-/// Tapping the selected tab again pops it back to its first screen.
+/// Tapping the selected tab again pops it back to its first screen. The bar
+/// slides away while a detail page (payment, Export…) is open.
 class AppShell extends StatefulWidget {
   /// Creates the tab shell.
   const AppShell({super.key});
@@ -63,6 +64,23 @@ class _AppShellState extends State<AppShell>
   /// first visited, which keeps launch light and avoids laying out hidden
   /// tabs while Android briefly reports a zero-size window at startup.
   final _visited = <int>{0};
+
+  /// Pages pushed on top of each tab's first screen. The tab bar hides while
+  /// the current tab has any (detail screens, Export…): it belongs to the
+  /// top level only.
+  late final _depths = List<int>.filled(_items.length, 0);
+  late final _observers = [
+    for (var i = 0; i < _items.length; i++)
+      _DepthObserver((depth) {
+        if (_depths[i] == depth) return;
+        // Navigator callbacks can fire mid-build; update after the frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _depths[i] = depth);
+        });
+      }),
+  ];
+
+  bool get _barVisible => _depths[_index] == 0;
 
   /// Drives the fade-through when switching tabs.
   late final AnimationController _switch;
@@ -108,7 +126,9 @@ class _AppShellState extends State<AppShell>
     final barBottom = media.padding.bottom > 0
         ? media.padding.bottom
         : NazarSpacing.md;
-    final contentInset = barBottom + GlassTabBar.height + NazarSpacing.xs;
+    final contentInset = _barVisible
+        ? barBottom + GlassTabBar.height + NazarSpacing.xs
+        : media.padding.bottom;
 
     return Stack(
       children: [
@@ -125,10 +145,14 @@ class _AppShellState extends State<AppShell>
                 index: _index,
                 children: [
                   for (var i = 0; i < _items.length; i++)
-                    CupertinoTabView(
-                      navigatorKey: _navigatorKeys[i],
-                      builder: (_) => _buildTab(i),
-                    ),
+                    if (_visited.contains(i))
+                      CupertinoTabView(
+                        navigatorKey: _navigatorKeys[i],
+                        navigatorObservers: [_observers[i]],
+                        builder: (_) => _buildTab(i),
+                      )
+                    else
+                      const SizedBox.shrink(),
                 ],
               ),
             ),
@@ -138,12 +162,24 @@ class _AppShellState extends State<AppShell>
           left: NazarSpacing.lg,
           right: NazarSpacing.lg,
           bottom: barBottom,
-          child: GlassTabBar(
-            items: _items,
-            currentIndex: _index,
-            onTap: _select,
-            onCenterTap: () => showQuickAddSheet(context),
-            centerLabel: 'Quick add',
+          child: IgnorePointer(
+            ignoring: !_barVisible,
+            child: AnimatedSlide(
+              offset: _barVisible ? Offset.zero : const Offset(0, 1.6),
+              duration: const Duration(milliseconds: 320),
+              curve: _barVisible ? Curves.easeOutBack : Curves.easeInCubic,
+              child: AnimatedOpacity(
+                opacity: _barVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: GlassTabBar(
+                  items: _items,
+                  currentIndex: _index,
+                  onTap: _select,
+                  onCenterTap: () => showQuickAddSheet(context),
+                  centerLabel: 'Quick add',
+                ),
+              ),
+            ),
           ),
         ),
       ],
@@ -175,4 +211,31 @@ class _FadeThrough extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Reports how many page routes sit above a navigator's first screen.
+/// Popups and dialogs are ignored (they live on the root navigator anyway).
+class _DepthObserver extends NavigatorObserver {
+  _DepthObserver(this.onDepth);
+
+  final ValueChanged<int> onDepth;
+  int _pages = 0;
+
+  void _change(Route<dynamic> route, int by) {
+    if (route is! PageRoute) return;
+    _pages = (_pages + by).clamp(0, 1 << 20);
+    onDepth(_pages > 0 ? _pages - 1 : 0);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, 1);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, -1);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, -1);
 }
