@@ -1,0 +1,100 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/app.dart';
+import 'package:nazar/features/settings/settings_screen.dart';
+import 'package:nazar/features/sms/sms_importer.dart';
+
+import '../../helpers.dart';
+
+SmsMessage hdfc(DateTime at, {String ref = '629100004321'}) => SmsMessage(
+  sender: 'JD-HDFCBK-S',
+  body:
+      'Sent Rs.232.00 From HDFC Bank A/C *4821 To KUMAR GENERAL STORE '
+      'On ${at.day}/${at.month}/${at.year % 100} Ref $ref',
+  received: at,
+);
+
+void main() {
+  testWidgets('turning on SMS imports the inbox and lists banks', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1170, 5000)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final stores = await makeStores();
+    stores.smsSource.inbox.addAll([
+      hdfc(DateTime.now().subtract(const Duration(days: 3))),
+      SmsMessage(
+        sender: 'AX-AXISBK-S',
+        body:
+            'INR 899.00 debited A/c no. XX5555 14-10-26, 18:45:10 '
+            'UPI/P2M/401234567896/ZOMATO Not you? SMS BLOCKUPI',
+        received: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+      SmsMessage(
+        sender: 'VM-HDFCBK',
+        body: 'Your OTP is 123456',
+        received: DateTime.now(),
+      ),
+    ]);
+    await tester.pumpWidget(wrapApp(stores, const SettingsScreen()));
+
+    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+
+    expect(stores.settings.smsEnabled, isTrue);
+    expect(stores.store.transactions.length, 2);
+    expect(find.text('Added 2 payments from 2 banks'), findsOneWidget);
+
+    await tester.tap(find.text('Banks detected'));
+    await tester.pumpAndSettle();
+    expect(find.text('HDFC Bank'), findsOneWidget);
+    expect(find.text('Axis Bank'), findsOneWidget);
+  });
+
+  testWidgets('a bank SMS arriving while open is logged with a toast', (
+    tester,
+  ) async {
+    final stores = await makeStores();
+    await stores.settings.setSmsEnabled(true);
+    await stores.smsSource.requestPermission();
+    await tester.pumpWidget(
+      NazarApp(
+        store: stores.store,
+        settings: stores.settings,
+        sms: stores.sms,
+        showIntro: false,
+      ),
+    );
+    await stores.sms.start();
+    await tester.pumpAndSettle();
+
+    stores.smsSource.receive(hdfc(DateTime.now(), ref: '629100009999'));
+    await tester.pumpAndSettle();
+
+    expect(stores.store.transactions.single.payee, 'Kumar General Store');
+    expect(find.text('₹232 · Kumar General Store · Groceries'), findsOneWidget);
+    stores.sms.dispose();
+  });
+
+  testWidgets('declining permission leaves SMS off', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1170, 5000)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final stores = await makeStores();
+    stores.smsSource.grant = false;
+    await tester.pumpWidget(wrapApp(stores, const SettingsScreen()));
+
+    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+    expect(stores.settings.smsEnabled, isFalse);
+    expect(find.textContaining('permission was not given'), findsOneWidget);
+  });
+}

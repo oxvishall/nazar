@@ -45,8 +45,8 @@ enum AppFont {
   final String? family;
 }
 
-/// User preferences that survive restarts: theme, text style and monthly
-/// budget.
+/// User preferences that survive restarts: theme, text style, monthly budget
+/// and bank SMS settings.
 ///
 /// Backed by [SharedPreferences] (small key-value storage on the device).
 /// Every setter saves immediately and notifies listeners.
@@ -63,6 +63,8 @@ class SettingsStore extends ChangeNotifier {
   static const _themeKey = 'theme_mode';
   static const _budgetKey = 'monthly_budget_paise';
   static const _fontKey = 'font';
+  static const _smsKey = 'sms_enabled';
+  static const _smsScanKey = 'sms_last_scan_ms';
 
   /// Budget used until the user sets one: ₹30,000.
   static const defaultBudgetPaise = 3000000;
@@ -90,6 +92,25 @@ class SettingsStore extends ChangeNotifier {
     await _prefs.setString(_fontKey, font.name);
     notifyListeners();
   }
+
+  /// Whether the user turned on reading bank SMS (Android).
+  bool get smsEnabled => _prefs.getBool(_smsKey) ?? false;
+
+  /// Saves the SMS on/off choice.
+  Future<void> setSmsEnabled(bool on) async {
+    await _prefs.setBool(_smsKey, on);
+    notifyListeners();
+  }
+
+  /// When bank SMS were last scanned, or null if never.
+  DateTime? get lastSmsScan {
+    final ms = _prefs.getInt(_smsScanKey);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  /// Records the time of the last SMS scan.
+  Future<void> setLastSmsScan(DateTime at) =>
+      _prefs.setInt(_smsScanKey, at.millisecondsSinceEpoch);
 
   /// Monthly spending budget in paise.
   int get monthlyBudgetPaise => _prefs.getInt(_budgetKey) ?? defaultBudgetPaise;

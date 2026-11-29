@@ -82,6 +82,18 @@ class TransactionStore extends ChangeNotifier {
     return result;
   }
 
+  /// Banks that payments were logged from (via SMS), with how many each,
+  /// most first.
+  List<(String bank, int count)> get smsBanks {
+    final counts = <String, int>{};
+    for (final t in _transactions) {
+      final b = t.bank;
+      if (b != null) counts.update(b, (n) => n + 1, ifAbsent: () => 1);
+    }
+    return [for (final e in counts.entries) (e.key, e.value)]
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+  }
+
   /// Looks up a transaction by id, or null if it was deleted.
   Transaction? byId(String id) {
     for (final t in _transactions) {

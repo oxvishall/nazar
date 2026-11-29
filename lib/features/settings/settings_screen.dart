@@ -8,6 +8,7 @@ import '../../core/theme/theme.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/nazar_eye.dart';
 import '../export/export_screen.dart';
+import '../sms/sms_settings_section.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import 'widgets/appearance_picker.dart';
 import 'widgets/font_picker.dart';
@@ -94,10 +95,10 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              const SmsSettingsSection(),
               CupertinoListSection.insetGrouped(
                 header: const Text('Payments'),
                 children: [
-                  const _SoonTile(title: 'Banks detected'),
                   if (defaultTargetPlatform == TargetPlatform.iOS)
                     const _SoonTile(title: 'iPhone Shortcut setup'),
                   const _SoonTile(title: 'Categories'),

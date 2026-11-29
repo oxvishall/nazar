@@ -12,6 +12,7 @@ void main() {
       NazarApp(
         store: stores.store,
         settings: stores.settings,
+        sms: stores.sms,
         showIntro: false,
       ),
     );

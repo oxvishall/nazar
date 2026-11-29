@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,6 +10,8 @@ import 'data/repositories/drift_transaction_repository.dart';
 import 'data/repositories/sample_data.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
+import 'features/sms/sms_source.dart';
+import 'features/sms/sms_sync.dart';
 
 /// Entry point. Opens the on-device database, loads payments and settings,
 /// then runs [NazarApp].
@@ -20,7 +24,15 @@ Future<void> main() async {
   final store = TransactionStore(repository: repository);
   final (settings, _) = await (SettingsStore.load(), store.load()).wait;
 
-  runApp(NazarApp(store: store, settings: settings));
+  final sms = SmsSync(
+    store: store,
+    settings: settings,
+    source: PlatformSmsSource(),
+  );
+  // Catches up on bank SMS in the background if the user turned it on.
+  unawaited(sms.start());
+
+  runApp(NazarApp(store: store, settings: settings, sms: sms));
 }
 
 /// Debug builds only: fills an empty database with fake sample payments the

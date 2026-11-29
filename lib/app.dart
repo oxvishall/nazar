@@ -5,6 +5,7 @@ import 'data/app_scope.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
 import 'features/intro/intro_overlay.dart';
+import 'features/sms/sms_sync.dart';
 import 'shell/app_shell.dart';
 import 'widgets/theme_reveal.dart';
 
@@ -20,6 +21,7 @@ class NazarApp extends StatelessWidget {
     super.key,
     required this.store,
     required this.settings,
+    required this.sms,
     this.showIntro = true,
   });
 
@@ -28,6 +30,9 @@ class NazarApp extends StatelessWidget {
 
   /// User preferences (theme, budget).
   final SettingsStore settings;
+
+  /// Bank SMS sync (Android).
+  final SmsSync sms;
 
   /// Whether to play the animated logo at launch.
   final bool showIntro;
@@ -38,24 +43,27 @@ class NazarApp extends StatelessWidget {
       settings: settings,
       child: AppScope(
         store: store,
-        child: ListenableBuilder(
-          listenable: settings,
-          builder: (context, _) => CupertinoApp(
-            title: 'Nazar',
-            debugShowCheckedModeBanner: false,
-            theme: buildNazarTheme(
-              brightness: settings.themeMode.brightness,
-              fontFamily: settings.font.family,
-            ),
-            // DefaultTextStyle makes text outside pages (intro, toasts) use
-            // the chosen font too.
-            builder: (context, child) => DefaultTextStyle(
-              style: CupertinoTheme.of(context).textTheme.textStyle,
-              child: ThemeReveal(
-                child: IntroOverlay(enabled: showIntro, child: child!),
+        child: SmsScope(
+          sync: sms,
+          child: ListenableBuilder(
+            listenable: settings,
+            builder: (context, _) => CupertinoApp(
+              title: 'Nazar',
+              debugShowCheckedModeBanner: false,
+              theme: buildNazarTheme(
+                brightness: settings.themeMode.brightness,
+                fontFamily: settings.font.family,
               ),
+              // DefaultTextStyle makes text outside pages (intro, toasts) use
+              // the chosen font too.
+              builder: (context, child) => DefaultTextStyle(
+                style: CupertinoTheme.of(context).textTheme.textStyle,
+                child: ThemeReveal(
+                  child: IntroOverlay(enabled: showIntro, child: child!),
+                ),
+              ),
+              home: const AppShell(),
             ),
-            home: const AppShell(),
           ),
         ),
       ),

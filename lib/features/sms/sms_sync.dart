@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../../data/models/transaction.dart';
+import '../../data/settings_store.dart';
+import '../../data/transaction_store.dart';
+import 'sms_importer.dart';
+import 'sms_source.dart';
+
+/// Keeps payments in sync with bank SMS once the user turns it on.
+///
+/// - **Turning on** asks for permission, then imports the last 6 months.
+/// - **On launch and whenever the app returns to the foreground** it imports
+///   SMS since the last scan (with a day of overlap; duplicates are skipped).
+/// - **While the app is open** new bank SMS are logged instantly and
+///   reported through [onNewPayments] (the app shows a toast).
+///
+/// Logging while the app is fully closed, with a notification, comes with
+/// the notifications step.
+class SmsSync extends ChangeNotifier with WidgetsBindingObserver {
+  /// Creates the sync service.
+  SmsSync({
+    required this.store,
+    required this.settings,
+    required this.source,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  /// Payments.
+  final TransactionStore store;
+
+  /// Where "enabled" and the last scan time are kept.
+  final SettingsStore settings;
+
+  /// The phone's SMS.
+  final SmsSource source;
+
+  final DateTime Function() _clock;
+  late final _importer = SmsImporter(store);
+  StreamSubscription<SmsMessage>? _live;
+  bool _busy = false;
+
+  /// Called with payments logged from SMS that arrived while the app was
+  /// open.
+  void Function(List<Transaction> added)? onNewPayments;
+
+  /// How far back the first import reaches.
+  static const firstImport = Duration(days: 183);
+
+  /// True on Android.
+  bool get isSupported => source.isSupported;
+
+  /// True when the user turned SMS reading on.
+  bool get isEnabled => settings.smsEnabled;
+
+  /// True while an import is running.
+  bool get isBusy => _busy;
+
+  /// Starts syncing if the user turned it on earlier. Call once at launch.
+  Future<void> start() async {
+    WidgetsBinding.instance.addObserver(this);
+    if (!isEnabled || !isSupported) return;
+    if (!await source.hasPermission()) return;
+    _listen();
+    await syncNow();
+  }
+
+  /// Asks for permission and does the first import. Returns null if the
+  /// user said no.
+  Future<SmsImportResult?> enable() async {
+    if (!isSupported) return null;
+    if (!await source.requestPermission()) return null;
+    await settings.setSmsEnabled(true);
+    _listen();
+    notifyListeners();
+    return syncNow(full: true);
+  }
+
+  /// Stops reading SMS. Payments already logged stay.
+  Future<void> disable() async {
+    await settings.setSmsEnabled(false);
+    await _live?.cancel();
+    _live = null;
+    notifyListeners();
+  }
+
+  /// Imports SMS since the last scan (or the last 6 months when [full]).
+  Future<SmsImportResult?> syncNow({bool full = false}) async {
+    if (_busy || !isEnabled) return null;
+    _busy = true;
+    notifyListeners();
+    try {
+      final now = _clock();
+      final last = settings.lastSmsScan;
+      final since = full || last == null
+          ? now.subtract(firstImport)
+          : last.subtract(const Duration(days: 1));
+      final messages = await source.readInbox(since: since);
+      final result = await _importer.import(messages);
+      await settings.setLastSmsScan(now);
+      return result;
+    } on Object catch (e) {
+      debugPrint('SMS sync failed: $e');
+      return null;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  void _listen() {
+    _live ??= source.incoming.listen((sms) async {
+      final result = await _importer.import([sms]);
+      if (result.added.isNotEmpty) onNewPayments?.call(result.added);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && isEnabled) syncNow();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _live?.cancel();
+    super.dispose();
+  }
+}
+
+/// Exposes [SmsSync] to the widget tree.
+class SmsScope extends InheritedNotifier<SmsSync> {
+  /// Wraps [child].
+  const SmsScope({super.key, required SmsSync sync, required super.child})
+    : super(notifier: sync);
+
+  /// The nearest sync service, subscribing to its changes.
+  static SmsSync of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SmsScope>()!.notifier!;
+
+  /// The nearest sync service without subscribing (for callbacks).
+  static SmsSync read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SmsScope>()!.notifier!;
+}
