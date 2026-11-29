@@ -7,25 +7,31 @@ How the Nazar code is organised. Product decisions live in [BUILD_PLAN.md](BUILD
 
 ```
 lib/
-  main.dart                     Entry point: builds the store and runs NazarApp
-  app.dart                      NazarApp: CupertinoApp, theme, AppScope
+  main.dart                     Entry point: loads stores and runs NazarApp
+  app.dart                      NazarApp: CupertinoApp, theme mode, scopes, ThemeReveal
   core/
-    theme/                      Design tokens: colours, text styles, spacing, radii, CupertinoThemeData
+    theme/                      Design tokens: colours, text styles, spacing, radii, glass, CupertinoThemeData
     format/                     Formatting helpers (rupees, dates)
   data/
     models/                     Immutable domain models: Transaction, Category
     repositories/               Storage interfaces + implementations (in-memory now, Drift later)
     transaction_store.dart      ChangeNotifier the UI talks to; wraps a repository
     app_scope.dart              InheritedNotifier that exposes the store to the widget tree
+    settings_store.dart         SettingsStore (theme mode, budget; SharedPreferences) + SettingsScope
   shell/
-    app_shell.dart              CupertinoTabScaffold with the 4 tabs
+    app_shell.dart              4 tabs in an IndexedStack (own navigators), fade-through on switch
+    glass_tab_bar.dart          Floating liquid-glass tab bar (same on Android and iOS)
   features/
-    home/                       Dashboard (month total, budget ring, latest payments)
-    activity/                   Transactions list + transaction detail
-    insights/                   Reports (Week / Month / Year by category)
+    home/                       Dashboard (month total, budget ring, week chart, latest payments)
+    activity/                   Transactions list (filters, swipe, context menu) + transaction detail
+    insights/                   Reports (Week / Month / Year by category, vs previous period)
     quick_add/                  Quick add sheet + rule-based phrase parser
-    settings/                   Settings
-  widgets/                      Widgets shared by 2+ features
+    review/                     Card-by-card review of payments that need a category check
+    settings/                   Appearance, budget, about
+  widgets/                      Shared widgets: rows, tiles, Pressable, AnimatedRupees, FadeSlideIn,
+                                toast, NazarEye (live logo), ThemeReveal
+branding/                       Logo SVGs, HTML sources and rendered cover/poster/store graphics
+tool/                           Scripts (make_icons.sh)
 test/                           Mirrors lib/
 docs/                           Build plan, architecture
 ```
@@ -47,6 +53,7 @@ Repository (in-memory → Drift)  ⇄  TransactionStore (ChangeNotifier)  ⇄  A
 | Package | Why |
 | --- | --- |
 | cupertino_icons | iOS icon set |
+| shared_preferences | Small on-device key-value storage for settings (theme, budget) |
 
 No state-management package: `ChangeNotifier` + `InheritedNotifier` is enough at this size.
 
@@ -61,7 +68,10 @@ Build order from the plan:
   - [x] Transaction list + detail (search, filter, swipe actions)
   - [x] Manual add (Quick add sheet, rule-based parser)
   - [x] Basic Insights report and Settings (budget)
-  - [ ] Local database (Drift); budget persistence
+  - [x] Branding: logo, icons, splash, cover, poster, store graphics
+  - [x] Appearance setting (System / Light / Dark) with persisted settings
+  - [x] Interaction pass: week chart, review flow, undo toasts, context menu, hero, motion
+  - [ ] Local database (Drift)
   - [ ] Inter font on Android
 - [ ] 2. SMS on Android
 - [ ] 3. AI layer

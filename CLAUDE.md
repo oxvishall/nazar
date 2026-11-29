@@ -34,7 +34,9 @@ flutter run
 - **Cupertino only.** Import `package:flutter/cupertino.dart`. Do not import `material.dart` or use Material
   widgets (`Scaffold`, `ElevatedButton`, `Card`…). `uses-material-design` is off.
 - **Never hard-code colours, sizes, spacing or radii in screens.** Use the tokens in `lib/core/theme/`:
-  `NazarColors`, `NazarText`, `NazarSpacing`, `NazarRadius`. Add a token there if one is missing.
+  `NazarColors`, `NazarText`, `NazarSpacing`, `NazarRadius`, `NazarGlass`. Add a token there if one is missing.
+- Brand assets (logo, icons, cover, poster) live in `branding/` and are rendered by `branding/render.sh`;
+  app icons come from those exports via `tool/make_icons.sh`. Never hand-edit generated PNGs.
 - Colours that must adapt to dark mode use `CupertinoDynamicColor`. Plain `Text` and `BoxDecoration` do
   **not** resolve them: use `NazarText.x.resolve(context)` for text styles (after any `copyWith`) and
   `CupertinoDynamicColor.resolve(color, context)` for paints and decorations. Check every new screen in dark mode.
@@ -45,13 +47,29 @@ flutter run
 - Every tappable icon without a text label gets a `Semantics` label.
 - Format money only with `formatRupees()` from `lib/core/format/currency.dart` (Indian grouping: ₹1,25,000).
 - Copy voice: calm, friendly, short, never scolds. "You're ₹800 over on food", not "You overspent!".
+- Never wrap the tab content in a bottom bar that isn't `GlassTabBar`; end every tab's `slivers` with
+  `SliverBottomInset()` so the last row clears the floating bar.
+
+## Motion and interaction rules
+
+- Everything the user touches responds: tappable cards/chips use `Pressable` (spring scale + light haptic);
+  Cupertino buttons and list tiles already have their own feedback.
+- Amounts that change on screen use `AnimatedRupees` (counts to the new value). Bars, rings and progress
+  animate with `TweenAnimationBuilder`; lists and cards enter with `FadeSlideIn` (staggered by index).
+- Destructive actions are instant with **Undo** (`showToast(..., actionLabel: 'Undo')`), not confirm
+  dialogs. Confirmations after saves use the same toast.
+- Haptics: `selectionClick` for picking/scrubbing, `lightImpact` for taps, `mediumImpact` for save/delete.
+- Durations 150–450 ms; curves `easeOutCubic` (move), `easeOutBack`/`elasticOut` (playful pops) sparingly.
+- Theme changes go through `ThemeReveal.of(context).run(...)` (circular reveal), never set directly from UI.
+- Keep it calm: one moving thing at a time per area, no looping animations except the logo's blink.
 
 ## Code rules
 
 - Feature-first layout (see `docs/ARCHITECTURE.md`). A screen lives in `lib/features/<feature>/`.
   Shared widgets go in `lib/widgets/` only once two features use them.
-- Screens read and write data only through `TransactionStore` (via `AppScope.of(context)`), never by
-  touching a repository directly.
+- Screens read and write data only through `TransactionStore` (via `AppScope.of(context)`) and
+  `SettingsStore` (via `SettingsScope.of(context)`), never by touching a repository or `SharedPreferences`
+  directly. Use `.read(context)` inside callbacks, `.of(context)` in `build`.
 - Models are immutable: `final` fields, `const` constructors, `copyWith` for changes.
 - **Document every public class, function and field with `///` doc comments.** The `public_member_api_docs`
   lint enforces this. Say what it does and anything surprising, not how.
