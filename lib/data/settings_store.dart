@@ -63,6 +63,10 @@ class SettingsStore extends ChangeNotifier {
   static const _themeKey = 'theme_mode';
   static const _budgetKey = 'monthly_budget_paise';
   static const _incomeKey = 'monthly_income_paise';
+  static const _onboardedKey = 'onboarding_done';
+  static const _tourKey = 'tour_done';
+  static const _insightsSeenKey = 'insights_visited';
+  static const _questsHiddenKey = 'quests_hidden';
   static const _fontKey = 'font';
   static const _smsKey = 'sms_enabled';
   static const _smsScanKey = 'sms_last_scan_ms';
@@ -119,6 +123,43 @@ class SettingsStore extends ChangeNotifier {
 
   /// Monthly spending budget in paise.
   int get monthlyBudgetPaise => _prefs.getInt(_budgetKey) ?? defaultBudgetPaise;
+
+  /// True once the first-run welcome screens were finished or skipped.
+  bool get onboardingDone => _prefs.getBool(_onboardedKey) ?? false;
+
+  /// Marks the welcome screens as done.
+  Future<void> setOnboardingDone() async {
+    await _prefs.setBool(_onboardedKey, true);
+    notifyListeners();
+  }
+
+  /// True once the product tour was finished or skipped.
+  bool get tourDone => _prefs.getBool(_tourKey) ?? false;
+
+  /// Marks the tour as done, or (false) asks for it again from Settings.
+  Future<void> setTourDone({bool done = true}) async {
+    await _prefs.setBool(_tourKey, done);
+    notifyListeners();
+  }
+
+  /// True once the user opened Insights (a getting-started quest).
+  bool get insightsVisited => _prefs.getBool(_insightsSeenKey) ?? false;
+
+  /// Records that Insights was opened.
+  Future<void> setInsightsVisited() async {
+    if (insightsVisited) return;
+    await _prefs.setBool(_insightsSeenKey, true);
+    notifyListeners();
+  }
+
+  /// True when the getting-started card was closed or completed.
+  bool get questsHidden => _prefs.getBool(_questsHiddenKey) ?? false;
+
+  /// Hides (or shows again) the getting-started card.
+  Future<void> setQuestsHidden({bool hidden = true}) async {
+    await _prefs.setBool(_questsHiddenKey, hidden);
+    notifyListeners();
+  }
 
   /// Monthly income the user entered (salary…), in paise; 0 when not set.
   /// Home shows income minus this month's spending, which can go negative.

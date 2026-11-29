@@ -86,7 +86,13 @@ Future<TestStores> makeStores({
   List<Transaction> transactions = const [],
   Map<String, Object> prefs = const {},
 }) async {
-  SharedPreferences.setMockInitialValues(prefs);
+  // Tests start past the first-run welcome and tour unless they say so.
+  SharedPreferences.setMockInitialValues({
+    'onboarding_done': true,
+    'tour_done': true,
+    'quests_hidden': true,
+    ...prefs,
+  });
   final categories = CategoryStore(InMemoryCategoryRepository());
   await categories.load();
   final store = TransactionStore(
