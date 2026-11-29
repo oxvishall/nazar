@@ -1,0 +1,82 @@
+import 'package:flutter/cupertino.dart';
+
+/// Every colour Nazar uses. Screens must take colours from here, never from
+/// hex literals.
+///
+/// Values that change between light and dark mode are
+/// [CupertinoDynamicColor]s; resolve them with
+/// `CupertinoDynamicColor.resolve(color, context)` before painting with them
+/// outside Cupertino widgets.
+abstract final class NazarColors {
+  // ---- Brand ---------------------------------------------------------------
+
+  /// Mint: brand fill for the icon, highlights and the budget ring. Too faint
+  /// for text on white; use [deepMint] for text.
+  static const mint = Color(0xFFA8E6CF);
+
+  /// Deep Mint: text, buttons and the primary accent. In dark mode it lightens
+  /// to mint so it stays readable on black.
+  static const deepMint = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFF17785A),
+    darkColor: Color(0xFFA8E6CF),
+  );
+
+  // ---- Ink (text) ----------------------------------------------------------
+
+  /// Primary text.
+  static const ink = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFF1C1C1E),
+    darkColor: Color(0xFFF2F2F7),
+  );
+
+  /// Secondary text: labels, dates, captions.
+  static const inkSecondary = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFF6C6C70),
+    darkColor: Color(0xFFAEAEB2),
+  );
+
+  // ---- Category tiles (pastel backgrounds behind category icons) -----------
+
+  /// Food tile.
+  static const peach = Color(0xFFFFD6BA);
+
+  /// Shopping tile.
+  static const lavender = Color(0xFFCDB4F6);
+
+  /// Travel tile.
+  static const sky = Color(0xFFBFE3FF);
+
+  /// Bills tile.
+  static const butter = Color(0xFFFFF1B8);
+
+  /// Fallback tile for categories without their own colour.
+  static const neutralTile = Color(0xFFE5E5EA);
+
+  /// Icon colour on top of any pastel tile (tiles stay light in dark mode).
+  static const onTile = Color(0xFF1C1C1E);
+
+  // ---- Meaning -------------------------------------------------------------
+
+  /// Overspent. The only place red is allowed.
+  static const overBudget = CupertinoColors.systemRed;
+
+  /// Close to the budget (80–100% used).
+  static const nearBudget = CupertinoColors.systemOrange;
+
+  /// On track.
+  static const onTrack = CupertinoColors.systemGreen;
+
+  // ---- Surfaces ------------------------------------------------------------
+
+  /// Background for list screens.
+  static const groupedBackground = CupertinoColors.systemGroupedBackground;
+
+  /// Background for detail screens.
+  static const background = CupertinoColors.systemBackground;
+
+  /// Card surface on a grouped background.
+  static const card = CupertinoColors.secondarySystemGroupedBackground;
+
+  /// Track behind progress rings and bars.
+  static const track = CupertinoColors.systemFill;
+}
