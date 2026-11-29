@@ -22,3 +22,7 @@ flutter test
 - [Architecture](docs/ARCHITECTURE.md): folder layout and how the pieces fit
 - [CLAUDE.md](CLAUDE.md): rules for contributors (human or AI)
 - [Branding](branding/README.md): logo, palette, cover, poster and store graphics
+
+## License
+
+[MIT](LICENSE). Contributions welcome; read [CLAUDE.md](CLAUDE.md) for the house rules first.
