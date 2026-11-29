@@ -34,6 +34,8 @@ void main() {
     await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
     await tester.pumpAndSettle();
 
+    expect(find.text('Good afternoon'), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
     expect(find.text('Spent in November'), findsOneWidget);
     expect(
       find.descendant(

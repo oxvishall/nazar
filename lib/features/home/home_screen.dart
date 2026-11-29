@@ -1,21 +1,25 @@
 import 'package:flutter/cupertino.dart';
 
+import '../../core/format/date.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/fade_slide_in.dart';
+import '../../widgets/nazar_eye.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
-import '../quick_add/quick_add_sheet.dart';
 import '../review/review_sheet.dart';
 import 'widgets/month_summary_card.dart';
 import 'widgets/week_chart.dart';
 
-/// Home tab: this month's total (counts up) and budget ring (fills in), a
-/// "needs review" chip that opens the review flow, a 7-day chart you can
-/// scrub, and the 5 latest payments. The + button opens Quick add.
+/// Home tab: a short greeting with the live eye logo (no "Home" title: the
+/// tab bar already says where you are), this month's total (counts up) and
+/// budget ring (fills in), a "needs review" chip that opens the review flow,
+/// a 7-day chart you can scrub, and the 5 latest payments.
+///
+/// Quick add lives in the centre of the tab bar, reachable from every tab.
 class HomeScreen extends StatelessWidget {
   /// Creates the Home tab.
   const HomeScreen({super.key});
@@ -30,21 +34,26 @@ class HomeScreen extends StatelessWidget {
     return CupertinoPageScaffold(
       child: CustomScrollView(
         slivers: [
-          CupertinoSliverNavigationBar(
-            largeTitle: const Text('Home'),
-            trailing: Pressable(
-              onTap: () => showQuickAddSheet(context),
-              pressedScale: 0.85,
-              child: Semantics(
-                button: true,
-                label: 'Quick add',
-                child: Icon(
-                  CupertinoIcons.add_circled_solid,
-                  size: 30,
-                  color: CupertinoDynamicColor.resolve(
-                    NazarColors.deepMint,
-                    context,
-                  ),
+          SliverSafeArea(
+            bottom: false,
+            sliver: SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NazarSpacing.lg,
+                  NazarSpacing.sm,
+                  NazarSpacing.lg,
+                  NazarSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        greetingFor(store.now),
+                        style: NazarText.title.resolve(context),
+                      ),
+                    ),
+                    const NazarEye(size: 40),
+                  ],
                 ),
               ),
             ),

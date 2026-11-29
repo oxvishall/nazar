@@ -33,3 +33,12 @@ String formatMonth(DateTime month) => _monthsLong[month.month - 1];
 /// Full date and time for detail screens: "17 Nov 2026, 1:05 PM".
 String formatDateTime(DateTime t) =>
     '${t.day} ${_months[t.month - 1]} ${t.year}, ${formatTime(t)}';
+
+/// A friendly greeting for the time of day: "Good morning" (5–11),
+/// "Good afternoon" (12–16), "Good evening" (17–21), otherwise "Hello".
+String greetingFor(DateTime t) => switch (t.hour) {
+  >= 5 && < 12 => 'Good morning',
+  >= 12 && < 17 => 'Good afternoon',
+  >= 17 && < 22 => 'Good evening',
+  _ => 'Hello',
+};
