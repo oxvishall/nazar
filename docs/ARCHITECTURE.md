@@ -63,8 +63,13 @@ nazar.sqlite (on device)  ⇄  DriftTransactionRepository  ⇄  TransactionStore
 ```
 SmsBridge.kt (READ_SMS / RECEIVE_SMS, business senders only)
    → PlatformSmsSource → SmsSync (on enable: 6 months; on launch/resume: since last scan; live while open)
-   → SmsImporter (SmsParser + de-dup) → TransactionStore.addAll → SQLite
+   → SmsImporter (SmsParser + de-dup + own-transfer pairing) → TransactionStore.addAll → SQLite
 ```
+
+When parser rules improve, bump `_categorizerVersion` in `main.dart`: on upgrade `repairSmsPayments`
+(`lib/features/sms/sms_repair.dart`) re-reads stored SMS (direction, amount, cash names) and the inbox is
+scanned once more. Totals always go through `Transaction.countsAsSpend` / `countsAsIncome`, which leave out
+payments marked `excluded` (schema 4).
 
 The parser is pure Dart (`lib/features/sms/sms_parser.dart`) and fully unit-tested; add a test case for every
 new bank format before changing a rule. The raw SMS is stored with the payment (on device only) so the user
@@ -75,7 +80,7 @@ can see what was parsed.
 | Package | Why |
 | --- | --- |
 | cupertino_icons | iOS icon set |
-| shared_preferences | Small on-device key-value storage for settings (theme, budget) |
+| shared_preferences | Small on-device key-value storage for settings (theme, income, budget) |
 | excel | Builds .xlsx exports on device |
 | pdf | Builds PDF exports on device (with bundled Noto Sans for the ₹ glyph) |
 | share_plus | System share sheet to save or send an export |
@@ -100,7 +105,8 @@ Build order from the plan:
   - [x] Appearance setting (System / Light / Dark) with persisted settings
   - [x] Interaction pass: week chart, review flow, undo toasts, context menu, hero, motion
   - [x] Animated launch logo
-  - [x] Export to Excel / PDF (24 h, 7 days, month, 6 months, year)
+  - [x] Export to Excel / PDF (24 h, 7 days, this month, last month, 6 months, year)
+  - [x] Money in / out everywhere, monthly income on Home, Paid/Received and "not counted" per payment
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option
   - [x] 19 built-in categories, custom categories (with required description), learning from corrections

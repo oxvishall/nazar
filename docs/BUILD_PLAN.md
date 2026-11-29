@@ -83,18 +83,23 @@ the user only taps if something is wrong.
 4. The app assigns a category from the payee name, using the user's past corrections.
 5. A quiet notification: "₹250 · Swiggy · Food. Tap to change."
 6. Duplicates (same amount, payee and time) are merged automatically.
+7. Money in vs out: one rule (`countsAsSpend` / `countsAsIncome`) feeds every total on Home, Activity,
+   Insights and Export. A debit and credit of the same money (own-account transfer, reversal) are both kept
+   but marked "Not counted"; the user can flip Paid/Received or the "count in totals" switch on any payment.
+   Credit-card bill receipts are ignored (the bank debit already counts). Cash withdrawals are named
+   "Cash withdrawal", never the ATM's address.
 
 **Tabs and screens**
 
 | Tab | Screen | What it shows | Key iOS elements |
 | --- | --- | --- | --- |
-| Home | Dashboard | This month's total in large type, budget ring, 5 latest payments, "Needs review" chip | Large title, card, list tiles |
-| Home | Quick add (+ button) | One field: type or speak "200 petrol"; AI fills amount and category | Bottom sheet, mic button, haptic on save |
-| Activity | Transactions | Payments grouped by day, search, filter by category | Search field, swipe left = change category, swipe right = delete |
-| Activity | Transaction detail | Amount, payee, category, note, original SMS | Inset grouped list, context menu |
+| Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), 5 latest payments, "Needs review" chip | Large title, card, list tiles |
+| Home | Quick add (+ button) | One field: type or speak "200 petrol"; Paid / Received switch; AI fills amount and category | Bottom sheet, mic button, haptic on save |
+| Activity | Transactions | Payments grouped by day (out and in per day), search, filter by category and by money out / money in | Search field, segmented control, swipe left = change category, swipe right = delete |
+| Activity | Transaction detail | Amount, payee, Paid / Received, category, "count in totals" switch, note, original SMS | Inset grouped list, context menu |
 | Insights | Reports | Week / Month / Year spend by category, AI summary in two sentences | Segmented control, bar chart |
 | Insights | Ask | "How much on food in November?" with the answer and matching payments | Chat-style sheet, suggested questions |
-| Settings | Settings | Budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
+| Settings | Settings | Monthly income, budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
 | (first run) | Onboarding | 3 screens: what it does, why SMS permission is safe, set a monthly budget | Page dots, one big button per screen |
 
 **Where AI is used**
