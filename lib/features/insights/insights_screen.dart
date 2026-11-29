@@ -6,6 +6,7 @@ import '../../data/app_scope.dart';
 import '../../data/transaction_store.dart';
 import '../../widgets/category_tile.dart';
 import 'report_period.dart';
+import '../../widgets/sliver_bottom_inset.dart';
 
 /// Insights tab: total spent this week, month or year and a bar per category,
 /// largest first.
@@ -75,6 +76,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ],
             ),
           ),
+          const SliverBottomInset(),
         ],
       ),
     );

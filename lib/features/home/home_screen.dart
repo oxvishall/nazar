@@ -6,6 +6,7 @@ import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
 import '../quick_add/quick_add_sheet.dart';
 import 'widgets/month_summary_card.dart';
+import '../../widgets/sliver_bottom_inset.dart';
 
 /// Home tab: this month's total and budget ring, a "needs review" chip when
 /// the app is unsure about some payments, and the 5 latest payments. The +
@@ -72,6 +73,7 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
           ),
+          const SliverBottomInset(),
         ],
       ),
     );

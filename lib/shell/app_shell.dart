@@ -1,42 +1,116 @@
 import 'package:flutter/cupertino.dart';
 
+import '../core/theme/theme.dart';
 import '../features/activity/activity_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/insights/insights_screen.dart';
 import '../features/settings/settings_screen.dart';
+import 'glass_tab_bar.dart';
 
-/// The 4-tab layout: Home, Activity, Insights, Settings.
+/// The 4-tab layout (Home, Activity, Insights, Settings) with a floating
+/// [GlassTabBar] over the content.
 ///
-/// Each tab gets its own [CupertinoTabView], so it keeps its own navigation
-/// stack (pushing a detail screen in Activity does not affect Home).
-class AppShell extends StatelessWidget {
+/// Each tab has its own [CupertinoTabView] (own navigation stack) and is kept
+/// alive in an [IndexedStack], so switching tabs keeps scroll position and
+/// pushed screens. Content scrolls *under* the bar so the glass has something
+/// to blur; the bottom of [MediaQuery.padding] is raised by the bar's height
+/// so screens can leave room at the end (see `SliverBottomInset`).
+///
+/// Android's back button pops the current tab's stack first, then exits.
+/// Tapping the selected tab again pops it back to its first screen.
+class AppShell extends StatefulWidget {
   /// Creates the tab shell.
   const AppShell({super.key});
 
-  static const _tabs = [
-    (icon: CupertinoIcons.house_fill, label: 'Home'),
-    (icon: CupertinoIcons.list_bullet, label: 'Activity'),
-    (icon: CupertinoIcons.chart_bar_fill, label: 'Insights'),
-    (icon: CupertinoIcons.gear_solid, label: 'Settings'),
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  static const _items = [
+    GlassTabItem(
+      icon: CupertinoIcons.house,
+      activeIcon: CupertinoIcons.house_fill,
+      label: 'Home',
+    ),
+    GlassTabItem(
+      icon: CupertinoIcons.list_bullet,
+      activeIcon: CupertinoIcons.list_bullet,
+      label: 'Activity',
+    ),
+    GlassTabItem(
+      icon: CupertinoIcons.chart_bar,
+      activeIcon: CupertinoIcons.chart_bar_fill,
+      label: 'Insights',
+    ),
+    GlassTabItem(
+      icon: CupertinoIcons.gear,
+      activeIcon: CupertinoIcons.gear_solid,
+      label: 'Settings',
+    ),
   ];
+
+  final _navigatorKeys = List.generate(
+    _items.length,
+    (_) => GlobalKey<NavigatorState>(),
+  );
+  int _index = 0;
+
+  void _select(int index) {
+    if (index == _index) {
+      _navigatorKeys[index].currentState?.popUntil((r) => r.isFirst);
+    } else {
+      setState(() => _index = index);
+    }
+  }
+
+  Widget _buildTab(int index) => switch (index) {
+    0 => const HomeScreen(),
+    1 => const ActivityScreen(),
+    2 => const InsightsScreen(),
+    _ => const SettingsScreen(),
+  };
 
   @override
   Widget build(BuildContext context) {
-    return CupertinoTabScaffold(
-      tabBar: CupertinoTabBar(
-        items: [
-          for (final tab in _tabs)
-            BottomNavigationBarItem(icon: Icon(tab.icon), label: tab.label),
-        ],
-      ),
-      tabBuilder: (context, index) => CupertinoTabView(
-        builder: (context) => switch (index) {
-          0 => const HomeScreen(),
-          1 => const ActivityScreen(),
-          2 => const InsightsScreen(),
-          _ => const SettingsScreen(),
-        },
-      ),
+    final media = MediaQuery.of(context);
+    final barBottom = media.padding.bottom > 0
+        ? media.padding.bottom
+        : NazarSpacing.md;
+    final contentInset = barBottom + GlassTabBar.height + NazarSpacing.xs;
+
+    return Stack(
+      children: [
+        NavigatorPopHandler(
+          onPopWithResult: (_) =>
+              _navigatorKeys[_index].currentState?.maybePop(),
+          child: MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(bottom: contentInset),
+            ),
+            child: IndexedStack(
+              index: _index,
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  CupertinoTabView(
+                    navigatorKey: _navigatorKeys[i],
+                    builder: (_) => _buildTab(i),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: NazarSpacing.lg,
+          right: NazarSpacing.lg,
+          bottom: barBottom,
+          child: GlassTabBar(
+            items: _items,
+            currentIndex: _index,
+            onTap: _select,
+          ),
+        ),
+      ],
     );
   }
 }

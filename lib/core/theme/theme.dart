@@ -4,6 +4,7 @@ import 'colors.dart';
 import 'text_styles.dart';
 
 export 'colors.dart';
+export 'glass.dart';
 export 'spacing.dart';
 export 'text_styles.dart';
 

@@ -10,6 +10,7 @@ import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/transaction_row.dart';
 import 'transaction_detail_screen.dart';
+import '../../widgets/sliver_bottom_inset.dart';
 
 /// Activity tab: every payment grouped by day, with search and a category
 /// filter.
@@ -119,6 +120,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           const SliverPadding(
             padding: EdgeInsets.only(bottom: NazarSpacing.xl),
           ),
+          const SliverBottomInset(),
         ],
       ),
     );

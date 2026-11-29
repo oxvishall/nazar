@@ -57,6 +57,13 @@ abstract final class NazarText {
     color: NazarColors.inkSecondary,
   );
 
+  /// Label under tab bar icons. Colour is set by the tab bar.
+  static const tabLabel = TextStyle(
+    fontSize: 10,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.1,
+  );
+
   /// Uppercase section header above grouped lists.
   static const sectionHeader = TextStyle(
     fontSize: 13,

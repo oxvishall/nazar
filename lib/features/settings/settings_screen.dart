@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
+import '../../widgets/sliver_bottom_inset.dart';
 
 /// Settings tab: monthly budget, data and privacy, and about.
 ///
@@ -104,6 +105,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
+          const SliverBottomInset(),
         ],
       ),
     );
