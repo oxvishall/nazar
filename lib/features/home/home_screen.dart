@@ -3,15 +3,19 @@ import 'package:flutter/cupertino.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/settings_store.dart';
+import '../../widgets/fade_slide_in.dart';
+import '../../widgets/pressable.dart';
+import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
 import '../quick_add/quick_add_sheet.dart';
+import '../review/review_sheet.dart';
 import 'widgets/month_summary_card.dart';
-import '../../widgets/sliver_bottom_inset.dart';
+import 'widgets/week_chart.dart';
 
-/// Home tab: this month's total and budget ring, a "needs review" chip when
-/// the app is unsure about some payments, and the 5 latest payments. The +
-/// button opens Quick add.
+/// Home tab: this month's total (counts up) and budget ring (fills in), a
+/// "needs review" chip that opens the review flow, a 7-day chart you can
+/// scrub, and the 5 latest payments. The + button opens Quick add.
 class HomeScreen extends StatelessWidget {
   /// Creates the Home tab.
   const HomeScreen({super.key});
@@ -19,6 +23,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
+    final settings = SettingsScope.of(context);
     final latest = store.latest();
     final reviewCount = store.needsReviewCount;
 
@@ -27,12 +32,20 @@ class HomeScreen extends StatelessWidget {
         slivers: [
           CupertinoSliverNavigationBar(
             largeTitle: const Text('Home'),
-            trailing: CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () => showQuickAddSheet(context),
+            trailing: Pressable(
+              onTap: () => showQuickAddSheet(context),
+              pressedScale: 0.85,
               child: Semantics(
+                button: true,
                 label: 'Quick add',
-                child: const Icon(CupertinoIcons.add_circled_solid, size: 28),
+                child: Icon(
+                  CupertinoIcons.add_circled_solid,
+                  size: 30,
+                  color: CupertinoDynamicColor.resolve(
+                    NazarColors.deepMint,
+                    context,
+                  ),
+                ),
               ),
             ),
           ),
@@ -45,18 +58,35 @@ class HomeScreen extends StatelessWidget {
             ),
             sliver: SliverList.list(
               children: [
-                MonthSummaryCard(
-                  month: store.now,
-                  spentPaise: store.spentInMonth(),
-                  budgetPaise: SettingsScope.of(context).monthlyBudgetPaise,
-                ),
-                if (reviewCount > 0) ...[
-                  const SizedBox(height: NazarSpacing.sm),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: _ReviewChip(count: reviewCount),
+                FadeSlideIn(
+                  child: MonthSummaryCard(
+                    month: store.now,
+                    spentPaise: store.spentInMonth(),
+                    budgetPaise: settings.monthlyBudgetPaise,
                   ),
-                ],
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topLeft,
+                  child: reviewCount == 0
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: NazarSpacing.sm),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _ReviewChip(
+                              count: reviewCount,
+                              onTap: () => showReviewSheet(context),
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(height: NazarSpacing.sm),
+                FadeSlideIn(
+                  index: 2,
+                  child: WeekChart(days: store.dailySpend(), now: store.now),
+                ),
               ],
             ),
           ),
@@ -66,10 +96,14 @@ class HomeScreen extends StatelessWidget {
                 : CupertinoListSection.insetGrouped(
                     header: const Text('Latest'),
                     children: [
-                      for (final t in latest)
-                        TransactionRow(
-                          transaction: t,
-                          onTap: () => openTransactionDetail(context, t.id),
+                      for (final (i, t) in latest.indexed)
+                        FadeSlideIn(
+                          key: ValueKey(t.id),
+                          index: 3 + i,
+                          child: TransactionRow(
+                            transaction: t,
+                            onTap: () => openTransactionDetail(context, t.id),
+                          ),
                         ),
                     ],
                   ),
@@ -81,28 +115,52 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Pill showing how many payments need the user's confirmation.
+/// Pill showing how many payments need the user's confirmation. Tapping it
+/// opens the review flow.
 class _ReviewChip extends StatelessWidget {
-  const _ReviewChip({required this.count});
+  const _ReviewChip({required this.count, required this.onTap});
 
   final int count;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: NazarSpacing.sm,
-        vertical: NazarSpacing.xs - 2,
-      ),
-      decoration: BoxDecoration(
-        color: NazarColors.butter,
-        borderRadius: BorderRadius.circular(NazarRadius.pill),
-      ),
-      child: Text(
-        count == 1 ? '1 needs review' : '$count need review',
-        style: NazarText.caption
-            .copyWith(color: NazarColors.onTile, fontWeight: FontWeight.w600)
-            .resolve(context),
+    return Pressable(
+      onTap: onTap,
+      child: Semantics(
+        button: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.sm),
+          decoration: BoxDecoration(
+            color: NazarColors.butter,
+            borderRadius: BorderRadius.circular(NazarRadius.pill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                CupertinoIcons.sparkles,
+                size: 16,
+                color: NazarColors.onTile,
+              ),
+              const SizedBox(width: NazarSpacing.xxs),
+              Text(
+                count == 1 ? '1 needs review' : '$count need review',
+                style: NazarText.caption.copyWith(
+                  color: NazarColors.onTile,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: NazarSpacing.xxs),
+              const Icon(
+                CupertinoIcons.chevron_right,
+                size: 12,
+                color: NazarColors.onTile,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -117,7 +175,8 @@ class _EmptyLatest extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(NazarSpacing.xxl),
       child: Text(
-        'No payments yet. They will show up here as soon as one is logged.',
+        'No payments yet. Tap + to add one, or they will show up here as '
+        'soon as one is logged.',
         textAlign: TextAlign.center,
         style: NazarText.secondary.resolve(context),
       ),
