@@ -36,7 +36,7 @@ class TransactionDetailScreen extends StatelessWidget {
     final choice = await showCategoryPicker(context, current: t.category);
     final picked = choice?.category;
     if (picked == null) return;
-    await HapticFeedback.selectionClick();
+    HapticFeedback.selectionClick();
     await store.setCategory(t.id, picked);
   }
 
@@ -93,8 +93,8 @@ class TransactionDetailScreen extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    await HapticFeedback.mediumImpact();
     navigator.pop();
+    HapticFeedback.mediumImpact();
     await store.delete(t.id);
   }
 
