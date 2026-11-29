@@ -71,6 +71,8 @@ void main() {
         .opacity;
 
     expect(barOpacity(), 1);
+    await tester.ensureVisible(find.text('Swiggy'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Swiggy'));
     await tester.pumpAndSettle();
     expect(find.text('Payment'), findsOneWidget);

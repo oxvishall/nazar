@@ -4,6 +4,7 @@ import '../../core/format/date.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/settings_store.dart';
+import '../../widgets/amount_dialog.dart';
 import '../../widgets/fade_slide_in.dart';
 import '../../widgets/nazar_eye.dart';
 import '../../widgets/pressable.dart';
@@ -11,12 +12,14 @@ import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
 import '../review/review_sheet.dart';
+import 'widgets/income_card.dart';
 import 'widgets/month_summary_card.dart';
 import 'widgets/week_chart.dart';
 
 /// Home tab: a short greeting with the live eye logo (no "Home" title: the
-/// tab bar already says where you are), this month's total (counts up) and
-/// budget ring (fills in), a "needs review" chip that opens the review flow,
+/// tab bar already says where you are), this month's total (counts up),
+/// budget ring (fills in) and money in / out, what's left of the monthly
+/// income (or a prompt to add one), a "needs review" chip that opens the review flow,
 /// a 7-day chart you can scrub, and the 5 latest payments.
 ///
 /// Quick add lives in the centre of the tab bar, reachable from every tab.
@@ -30,6 +33,7 @@ class HomeScreen extends StatelessWidget {
     final settings = SettingsScope.of(context);
     final latest = store.latest();
     final reviewCount = store.needsReviewCount;
+    final spent = store.spentInMonth();
 
     return CupertinoPageScaffold(
       child: CustomScrollView(
@@ -70,8 +74,22 @@ class HomeScreen extends StatelessWidget {
                 FadeSlideIn(
                   child: MonthSummaryCard(
                     month: store.now,
-                    spentPaise: store.spentInMonth(),
+                    spentPaise: spent,
+                    receivedPaise: store.receivedInMonth(),
                     budgetPaise: settings.monthlyBudgetPaise,
+                  ),
+                ),
+                const SizedBox(height: NazarSpacing.sm),
+                FadeSlideIn(
+                  index: 1,
+                  child: IncomeCard(
+                    incomePaise: settings.monthlyIncomePaise,
+                    spentPaise: spent,
+                    onEdit: () => editMonthlyIncome(
+                      context,
+                      currentPaise: settings.monthlyIncomePaise,
+                      save: SettingsScope.read(context).setMonthlyIncome,
+                    ),
                   ),
                 ),
                 AnimatedSize(

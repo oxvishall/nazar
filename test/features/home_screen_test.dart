@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
@@ -105,5 +106,72 @@ void main() {
     expect(stores.store.byId('b')!.needsReview, isFalse);
     expect(stores.store.byId('b')!.category, Category.shopping);
     expect(find.text('All caught up'), findsOneWidget);
+  });
+
+  testWidgets('shows money in and out, and what is left of the income', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1170, 4000)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final stores = await makeStores(
+      transactions: [
+        Transaction(
+          id: 'a',
+          amountPaise: 3200000,
+          payee: 'Rent',
+          category: Category.bills,
+          date: testNow,
+        ),
+        Transaction(
+          id: 'b',
+          amountPaise: 50000,
+          payee: 'Refund',
+          category: Category.income,
+          date: testNow,
+          direction: Direction.credit,
+        ),
+        Transaction(
+          id: 'c',
+          amountPaise: 900000,
+          payee: 'Own account',
+          category: Category.transfer,
+          date: testNow,
+          excluded: true,
+        ),
+      ],
+      prefs: {'monthly_income_paise': 3000000},
+    );
+
+    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(MonthSummaryCard),
+        matching: find.text('+₹500'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('−₹32,000'), findsOneWidget);
+    expect(find.text('Over your income'), findsOneWidget);
+    expect(find.text('-₹2,000'), findsOneWidget);
+    expect(find.text('You spent ₹2,000 more than your income'), findsOneWidget);
+  });
+
+  testWidgets('without an income Home offers to add one', (tester) async {
+    final stores = await makeStores();
+    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Add your monthly income'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField), '30000');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(stores.settings.monthlyIncomePaise, 3000000);
+    expect(find.text('Left from your income'), findsOneWidget);
   });
 }
