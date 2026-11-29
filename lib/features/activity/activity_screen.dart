@@ -16,9 +16,10 @@ import '../../widgets/toast.dart';
 import '../../widgets/transaction_row.dart';
 import 'transaction_detail_screen.dart';
 import 'widgets/category_filter_bar.dart';
+import 'widgets/month_bar.dart';
 
-/// Activity tab: every payment grouped by day, with search and category
-/// filter pills.
+/// Activity tab: every payment grouped by day, with search, month chips
+/// (any previous month, with its total) and category filter pills.
 ///
 /// Swipe a row right to delete it (with Undo), left to change its category.
 /// Long-press a row for a context menu.
@@ -33,12 +34,19 @@ class ActivityScreen extends StatefulWidget {
 class _ActivityScreenState extends State<ActivityScreen> {
   String _query = '';
   Category? _filter;
+  DateTime? _month;
 
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
     CategoryScope.of(context); // rebuild filter pills when categories change
-    final groups = store.groupedByDay(query: _query, category: _filter);
+    final groups = store.groupedByDay(
+      query: _query,
+      category: _filter,
+      month: _month,
+    );
+    final shown = groups.expand((g) => g.transactions);
+    final shownSpent = groups.fold(0, (sum, g) => sum + g.spentPaise);
 
     return CupertinoPageScaffold(
       child: CustomScrollView(
@@ -59,11 +67,41 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           ),
           SliverToBoxAdapter(
+            child: MonthBar(
+              months: store.months,
+              selected: _month,
+              now: store.now,
+              onChanged: (m) => setState(() => _month = m),
+            ),
+          ),
+          SliverToBoxAdapter(
             child: CategoryFilterBar(
               selected: _filter,
               onChanged: (c) => setState(() => _filter = c),
             ),
           ),
+          if (_month != null || _filter != null || _query.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NazarSpacing.lg,
+                  NazarSpacing.xs,
+                  NazarSpacing.lg,
+                  0,
+                ),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    '${shown.length} payment${shown.length == 1 ? '' : 's'} · '
+                    '${formatRupees(shownSpent)} spent',
+                    key: ValueKey('$_month$_filter$_query${shown.length}'),
+                    style: NazarText.secondary
+                        .copyWith(fontWeight: FontWeight.w600)
+                        .resolve(context),
+                  ),
+                ),
+              ),
+            ),
           if (groups.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -90,7 +128,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           for (final (i, group) in groups.indexed)
             SliverToBoxAdapter(
-              key: ValueKey('${group.day}-$_filter-$_query'),
+              key: ValueKey('${group.day}-$_filter-$_query-$_month'),
               child: FadeSlideIn(
                 index: i,
                 child: CupertinoListSection.insetGrouped(

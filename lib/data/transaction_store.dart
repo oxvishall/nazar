@@ -114,10 +114,18 @@ class TransactionStore extends ChangeNotifier {
   /// Transactions grouped by calendar day, newest day first. Each day's list
   /// keeps newest-first order. Optionally filtered by [query] (matches payee
   /// or note, case-insensitive) and [category].
-  List<DayGroup> groupedByDay({String query = '', Category? category}) {
+  List<DayGroup> groupedByDay({
+    String query = '',
+    Category? category,
+    DateTime? month,
+  }) {
     final q = query.trim().toLowerCase();
     final groups = <DayGroup>[];
     for (final t in _transactions) {
+      if (month != null &&
+          (t.date.year != month.year || t.date.month != month.month)) {
+        continue;
+      }
       if (category != null && t.category != category) continue;
       if (q.isNotEmpty &&
           !t.payee.toLowerCase().contains(q) &&
@@ -131,6 +139,22 @@ class TransactionStore extends ChangeNotifier {
       groups.last.transactions.add(t);
     }
     return groups;
+  }
+
+  /// Months that have at least one payment, newest first, with the amount
+  /// spent in each (first day of the month at midnight).
+  List<(DateTime month, int spentPaise)> get months {
+    final spent = <DateTime, int>{};
+    for (final t in _transactions) {
+      final m = DateTime(t.date.year, t.date.month);
+      spent.update(
+        m,
+        (v) => v + (t.isDebit ? t.amountPaise : 0),
+        ifAbsent: () => t.isDebit ? t.amountPaise : 0,
+      );
+    }
+    return [for (final e in spent.entries) (e.key, e.value)]
+      ..sort((a, b) => b.$1.compareTo(a.$1));
   }
 
   /// Total spent per category between [from] (inclusive) and [to]
