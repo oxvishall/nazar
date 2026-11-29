@@ -85,7 +85,8 @@ the user only taps if something is wrong.
 6. Duplicates (same amount, payee and time) are merged automatically.
 7. Money in vs out: one rule (`countsAsSpend` / `countsAsIncome`) feeds every total on Home, Activity,
    Insights and Export. A debit and credit of the same money (own-account transfer, reversal) are both kept
-   but marked "Not counted"; the user can flip Paid/Received or the "count in totals" switch on any payment.
+   but marked "Not counted" automatically. The user never sets direction by hand: rows show a red ↗ for
+   money out and a green ↙ for money in.
    Credit-card bill receipts are ignored (the bank debit already counts). Cash withdrawals are named
    "Cash withdrawal", never the ATM's address.
 
@@ -96,7 +97,7 @@ the user only taps if something is wrong.
 | Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), 5 latest payments, "Needs review" chip | Large title, card, list tiles |
 | Home | Quick add (+ button) | One field: type or speak "200 petrol"; Paid / Received switch; AI fills amount and category | Bottom sheet, mic button, haptic on save |
 | Activity | Transactions | Payments grouped by day (out and in per day), search, filter by category and by money out / money in | Search field, segmented control, swipe left = change category, swipe right = delete |
-| Activity | Transaction detail | Amount, payee, Paid / Received, category, "count in totals" switch, note, original SMS | Inset grouped list, context menu |
+| Activity | Transaction detail | Amount, payee with direction arrow, category, note, original SMS | Inset grouped list, context menu |
 | Insights | Reports | Week / Month / Year spend by category, AI summary in two sentences | Segmented control, bar chart |
 | Insights | Ask | "How much on food in November?" with the answer and matching payments | Chat-style sheet, suggested questions |
 | Settings | Settings | Monthly income, budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |

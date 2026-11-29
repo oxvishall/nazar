@@ -106,7 +106,7 @@ Build order from the plan:
   - [x] Interaction pass: week chart, review flow, undo toasts, context menu, hero, motion
   - [x] Animated launch logo
   - [x] Export to Excel / PDF (24 h, 7 days, this month, last month, 6 months, year)
-  - [x] Money in / out everywhere, monthly income on Home, Paid/Received and "not counted" per payment
+  - [x] Money in / out everywhere (red ↗ / green ↙ arrows), monthly income on Home, automatic "not counted"
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option
   - [x] 19 built-in categories, custom categories (with required description), learning from corrections

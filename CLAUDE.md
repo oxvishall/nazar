@@ -42,7 +42,10 @@ flutter run
   **not** resolve them: use `NazarText.x.resolve(context)` for text styles (after any `copyWith`) and
   `CupertinoDynamicColor.resolve(color, context)` for paints and decorations. Check every new screen in dark mode.
 - Mint `#A8E6CF` is for fills/highlights only. Text and buttons on light backgrounds use Deep Mint `#17785A`.
-- Red only for overspending. Orange = close to budget. Green = on track.
+- Red only for overspending and the money-out arrow. Orange = close to budget. Green = on track.
+- Money direction is shown with `FlowArrow`: red ↗ = money out, green ↙ = money in.
+- Nazar decides paid vs received (and own-account transfers) from the SMS itself. Never add controls that
+  make the user set direction or "count in totals" by hand; fix the parser instead.
 - The amount is always the largest, boldest thing on a screen. Everything else is quiet grey.
 - One main action per screen. Tap targets ≥ 44 × 44. 8-point spacing grid. Side margin 16 or 20.
 - Every tappable icon without a text label gets a `Semantics` label.
