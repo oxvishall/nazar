@@ -43,3 +43,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // ContextCompat / ActivityCompat for the SMS permission (SmsBridge.kt).
+    implementation("androidx.core:core-ktx:1.13.1")
+}

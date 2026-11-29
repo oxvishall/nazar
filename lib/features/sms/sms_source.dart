@@ -1,0 +1,75 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/services.dart';
+
+import 'sms_importer.dart';
+
+/// Where SMS come from. The app uses [PlatformSmsSource] (Android); tests
+/// pass a fake.
+abstract interface class SmsSource {
+  /// Whether this phone can read SMS at all (Android only; iPhone uses a
+  /// Shortcut instead, in a later step).
+  bool get isSupported;
+
+  /// Whether SMS permission is granted.
+  Future<bool> hasPermission();
+
+  /// Shows the system permission prompt; true if granted.
+  Future<bool> requestPermission();
+
+  /// Business-sender SMS received after [since], newest first.
+  Future<List<SmsMessage>> readInbox({required DateTime since, int limit});
+
+  /// New SMS while the app is running.
+  Stream<SmsMessage> get incoming;
+}
+
+/// Talks to `SmsBridge.kt` over platform channels.
+class PlatformSmsSource implements SmsSource {
+  static const _methods = MethodChannel('app.nazar/sms');
+  static const _events = EventChannel('app.nazar/sms_events');
+
+  @override
+  bool get isSupported => Platform.isAndroid;
+
+  @override
+  Future<bool> hasPermission() async =>
+      isSupported &&
+      (await _methods.invokeMethod<bool>('hasPermission') ?? false);
+
+  @override
+  Future<bool> requestPermission() async =>
+      isSupported &&
+      (await _methods.invokeMethod<bool>('requestPermission') ?? false);
+
+  @override
+  Future<List<SmsMessage>> readInbox({
+    required DateTime since,
+    int limit = 5000,
+  }) async {
+    if (!isSupported) return const [];
+    final raw = await _methods.invokeListMethod<Map<Object?, Object?>>(
+      'readInbox',
+      {'sinceMillis': since.millisecondsSinceEpoch, 'limit': limit},
+    );
+    return [
+      for (final m in raw ?? const <Map<Object?, Object?>>[]) _toMessage(m),
+    ];
+  }
+
+  @override
+  Stream<SmsMessage> get incoming => isSupported
+      ? _events.receiveBroadcastStream().map(
+          (e) => _toMessage(e as Map<Object?, Object?>),
+        )
+      : const Stream.empty();
+
+  static SmsMessage _toMessage(Map<Object?, Object?> m) => SmsMessage(
+    sender: m['sender']! as String,
+    body: m['body']! as String,
+    received: DateTime.fromMillisecondsSinceEpoch(
+      (m['received']! as num).toInt(),
+    ),
+  );
+}
