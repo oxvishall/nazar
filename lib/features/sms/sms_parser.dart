@@ -1,0 +1,493 @@
+import '../../data/categorize.dart';
+import '../../data/models/category.dart';
+import '../../data/models/transaction.dart';
+
+/// How the money moved, as far as the SMS says.
+enum PaymentChannel {
+  /// UPI (most payments).
+  upi,
+
+  /// IMPS bank transfer.
+  imps,
+
+  /// NEFT / RTGS bank transfer.
+  neft,
+
+  /// Debit or credit card.
+  card,
+
+  /// Cash at an ATM.
+  atm,
+
+  /// Auto-debit: e-mandate, NACH, ECS, standing instruction.
+  mandate,
+
+  /// Anything else.
+  other,
+}
+
+/// A payment understood from one bank SMS.
+class ParsedSms {
+  /// Creates a parse result.
+  const ParsedSms({
+    required this.amountPaise,
+    required this.direction,
+    required this.payee,
+    required this.date,
+    required this.channel,
+    required this.category,
+    required this.confident,
+    this.account,
+    this.reference,
+    this.bank,
+  });
+
+  /// Amount in paise.
+  final int amountPaise;
+
+  /// Debit (spent) or credit (received).
+  final Direction direction;
+
+  /// Who was paid or who paid, cleaned up for display.
+  final String payee;
+
+  /// When it happened: the SMS date with the time the SMS arrived (SMS
+  /// rarely include a time), or the arrival time if no date was found.
+  final DateTime date;
+
+  /// UPI, card, IMPS …
+  final PaymentChannel channel;
+
+  /// Category guessed from the payee.
+  final Category category;
+
+  /// False when the payee or date had to be guessed; such payments are
+  /// marked "needs review".
+  final bool confident;
+
+  /// Last digits of the account or card, e.g. "4821".
+  final String? account;
+
+  /// UPI / IMPS / NEFT reference, used to drop duplicates.
+  final String? reference;
+
+  /// Bank name, from the sender ID or the text.
+  final String? bank;
+}
+
+/// Turns bank SMS into payments, fully on the device, with rules (no AI).
+///
+/// Designed from public formats of HDFC, SBI, ICICI, Axis, SBI Card and
+/// Paytm Payments Bank messages, but written to be bank-agnostic: it looks
+/// for a debit/credit verb, a currency amount that isn't a balance or limit,
+/// and a payee after words like "to", "at", "from", "UPI/P2M/…".
+///
+/// Pitfalls it handles: "Avl Bal"/"Avl Limit" amounts, OTPs, failed or
+/// declined payments, reminders and future debits ("will be debited"), UPI
+/// collect requests, credit-card bill payments (would double count),
+/// promotions, messages from phone numbers (often scams), and two-account
+/// IMPS messages ("debited … and a/c … credited").
+abstract final class SmsParser {
+  /// Parses [body] from [sender], received at [received]. Returns null when
+  /// the message isn't a completed payment from a bank.
+  static ParsedSms? parse({
+    required String sender,
+    required String body,
+    required DateTime received,
+  }) {
+    if (!isBankSender(sender)) return null;
+    final text = body.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final lower = text.toLowerCase();
+    if (_rejects.any((r) => r.hasMatch(lower))) return null;
+
+    final direction = _direction(lower);
+    if (direction == null) return null;
+    final amount = _amount(text);
+    if (amount == null || amount <= 0) return null;
+
+    final channel = _channel(lower);
+    final found = channel == PaymentChannel.atm
+        ? 'ATM cash withdrawal'
+        : _payee(text, direction);
+    final payee = found ?? _fallbackPayee(channel, direction);
+    final parsedDate = _date(text);
+    final date = _combine(parsedDate, received);
+
+    final category = channel == PaymentChannel.atm
+        ? Category.other
+        : guessCategory(payee);
+
+    return ParsedSms(
+      amountPaise: amount,
+      direction: direction,
+      payee: payee,
+      date: date,
+      channel: channel,
+      category: category,
+      confident: found != null && parsedDate != null,
+      account: _account(text),
+      reference: _reference(text),
+      bank: bankName(sender, text),
+    );
+  }
+
+  // ---- Sender -------------------------------------------------------------
+
+  /// True for business sender IDs like "AX-HDFCBK-S" or "SBIUPI"; false for
+  /// phone numbers (personal or scam messages).
+  static bool isBankSender(String sender) {
+    final h = _header(sender);
+    return RegExp(r'^[A-Z][A-Z0-9]{3,8}$').hasMatch(h) &&
+        RegExp('[A-Z]{3}').hasMatch(h);
+  }
+
+  /// Bank name from the sender ID (preferred) or the message text.
+  static String? bankName(String sender, String text) {
+    final h = _header(sender);
+    for (final e in _senderBanks.entries) {
+      if (h.contains(e.key)) return e.value;
+    }
+    final t = text.toLowerCase();
+    for (final e in _textBanks.entries) {
+      if (t.contains(e.key)) return e.value;
+    }
+    return null;
+  }
+
+  /// "AX-HDFCBK-S" → "HDFCBK": drops the operator prefix and the TRAI
+  /// category suffix (-S service, -T transactional, -P, -G).
+  static String _header(String sender) {
+    var h = sender.trim().toUpperCase();
+    h = h.replaceFirst(RegExp(r'^[A-Z]{2}-'), '');
+    h = h.replaceFirst(RegExp(r'-[STPG]$'), '');
+    return h;
+  }
+
+  static const _senderBanks = {
+    'HDFC': 'HDFC Bank',
+    'SBICRD': 'SBI Card',
+    'SBICARD': 'SBI Card',
+    'SBI': 'SBI',
+    'ICICI': 'ICICI Bank',
+    'AXIS': 'Axis Bank',
+    'KOTAK': 'Kotak Bank',
+    'PNB': 'PNB',
+    'BOB': 'Bank of Baroda',
+    'BARODA': 'Bank of Baroda',
+    'CANBNK': 'Canara Bank',
+    'CANARA': 'Canara Bank',
+    'UNION': 'Union Bank',
+    'UBOI': 'Union Bank',
+    'IDFC': 'IDFC First Bank',
+    'YESB': 'Yes Bank',
+    'INDUS': 'IndusInd Bank',
+    'FEDBNK': 'Federal Bank',
+    'FEDERAL': 'Federal Bank',
+    'PAYTM': 'Paytm Payments Bank',
+    'PYTM': 'Paytm Payments Bank',
+    'AIRBNK': 'Airtel Payments Bank',
+    'AIRTELB': 'Airtel Payments Bank',
+    'IPPB': 'India Post Payments Bank',
+    'AUBANK': 'AU Small Finance Bank',
+    'CENTBK': 'Central Bank of India',
+    'IOB': 'Indian Overseas Bank',
+    'BOIIND': 'Bank of India',
+    'KVB': 'Karur Vysya Bank',
+    'RBL': 'RBL Bank',
+    'SCB': 'Standard Chartered',
+    'CITI': 'Citibank',
+    'HSBC': 'HSBC',
+    'DBS': 'DBS Bank',
+    'INDBNK': 'Indian Bank',
+    'IDBI': 'IDBI Bank',
+  };
+
+  static const _textBanks = {
+    'hdfc bank': 'HDFC Bank',
+    'icici bank': 'ICICI Bank',
+    'axis bank': 'Axis Bank',
+    'kotak': 'Kotak Bank',
+    'sbi': 'SBI',
+    'paytm payments bank': 'Paytm Payments Bank',
+    ':ppbl': 'Paytm Payments Bank',
+  };
+
+  // ---- Not a completed payment --------------------------------------------
+
+  static final _rejects = [
+    RegExp(r'\botp\b|one[- ]time password|verification code|\bcvv\b'),
+    RegExp(r'\b(failed|declined|unsuccessful|could not be|was not)\b'),
+    RegExp(r'will be (debited|deducted|charged|auto)'),
+    RegExp(r'\bis due\b|\bdue (on|by)\b|minimum amount|total amount due'),
+    RegExp(r'\breminder\b|\bstatement\b'),
+    RegExp(
+      r'requested (money|rs|inr)|collect request|has requested|payment request',
+    ),
+    RegExp(
+      r'(payment|amount) of .{0,40}(received|credited) towards your .{0,40}card',
+    ),
+    RegExp(r'received towards your .{0,40}card'),
+    RegExp(r'pre-?approved|\bloan offer\b|apply now|\bget up ?to\b|\bwin\b'),
+    RegExp(r'mandate .{0,40}(registered|created|set up|successfully)'),
+  ];
+
+  // ---- Direction ------------------------------------------------------------
+
+  static final _debit = RegExp(
+    r'\b(debited|debit alert|has a debit|amt deducted|deducted|sent|spent|paid'
+    r'|withdrawn|txn of|transaction of|purchase)\b',
+  );
+  static final _credit = RegExp(
+    r'\b(credited|credit alert|has a credit|received|deposited|refund(ed)?)\b',
+  );
+
+  /// The verb that comes first decides it: "debited … ; NETFLIX credited"
+  /// and "debited … and a/c … credited" are debits.
+  static Direction? _direction(String lower) {
+    final d = _debit.firstMatch(lower)?.start;
+    final c = _credit.firstMatch(lower)?.start;
+    if (d == null && c == null) return null;
+    if (c == null || (d != null && d < c)) return Direction.debit;
+    return Direction.credit;
+  }
+
+  // ---- Amount ---------------------------------------------------------------
+
+  static final _money = RegExp(
+    r'(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)',
+    caseSensitive: false,
+  );
+  static final _balanceBefore = RegExp(
+    r'(bal|balance|limit|lmt|outstanding|avl|avbl|available|due)\W*$',
+    caseSensitive: false,
+  );
+  static final _bareAmount = RegExp(
+    r'(?:debited|credited)\s+(?:by|for|with)\s+([\d,]+(?:\.\d{1,2})?)',
+    caseSensitive: false,
+  );
+
+  /// First currency amount that isn't a balance or limit, in paise.
+  static int? _amount(String text) {
+    for (final m in _money.allMatches(text)) {
+      final before = text.substring(m.start < 25 ? 0 : m.start - 25, m.start);
+      if (_balanceBefore.hasMatch(before)) continue;
+      final v = _toPaise(m.group(1)!);
+      if (v != null && v > 0) return v;
+    }
+    final bare = _bareAmount.firstMatch(text);
+    return bare == null ? null : _toPaise(bare.group(1)!);
+  }
+
+  static int? _toPaise(String s) {
+    final v = double.tryParse(s.replaceAll(',', ''));
+    return v == null ? null : (v * 100).round();
+  }
+
+  // ---- Payee ----------------------------------------------------------------
+
+  /// Where a payee name ends.
+  static const _stop =
+      r'(?=\s+(?:on|at|via|ref|refno|ref no|upi|imps|neft|not you|avl|avbl'
+      r'|bal|info|if|using|by|in your|has been|is|was|thru|through|for)\b'
+      r'|\s*[;(]|\.\s|\.$|,|$)';
+
+  static final _debitPayees = [
+    RegExp(
+      r'upi/p2[ma]/\d+/([^/]+?)(?=\s+not you|\s+avl|/|$)',
+      caseSensitive: false,
+    ),
+    RegExp(r';\s*(.+?) credited', caseSensitive: false),
+    RegExp(r'\s-\s?(?!sbi\b)([a-z][a-z ]+?)\.\s*avl', caseSensitive: false),
+    RegExp(
+      r'\b(?:trf|transfer|sent|paid|payment)\s+to\s+(?:vpa\s+)?(.+?)' + _stop,
+      caseSensitive: false,
+    ),
+    RegExp(r'\bto\s+(?:vpa\s+)?(.+?)' + _stop, caseSensitive: false),
+    RegExp(r'\bat\s+(.+?)' + _stop, caseSensitive: false),
+    RegExp(r'\bon\s+\d[\w/-]+\s+on\s+(.+?)' + _stop, caseSensitive: false),
+    RegExp(
+      r'\bfor\s+(?!rs\b|inr\b|neft\b|imps\b|upi\b|txn\b|\d)(.+?)' + _stop,
+      caseSensitive: false,
+    ),
+  ];
+
+  static final _creditPayees = [
+    RegExp(r'linked to mobile [\dx]+-(.+?)\s*\(', caseSensitive: false),
+    RegExp(r'info-\s*(?:[a-z]+/)?(.+?)' + _stop, caseSensitive: false),
+    RegExp(
+      r'\bfrom\s+(?:vpa\s+)?(?!your\b|a/c\b|ac\b)(.+?)' + _stop,
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\bby\s+(?!transfer\b|upi\b|imps\b|neft\b|a/c\b)(.+?)' + _stop,
+      caseSensitive: false,
+    ),
+  ];
+
+  static String? _payee(String text, Direction direction) {
+    final patterns = direction == Direction.debit
+        ? _debitPayees
+        : _creditPayees;
+    for (final p in patterns) {
+      for (final m in p.allMatches(text)) {
+        final cleaned = _cleanPayee(m.group(1)!);
+        if (cleaned != null) return cleaned;
+      }
+    }
+    return null;
+  }
+
+  static final _notAPayee = RegExp(
+    r'^(?:(?:your|you|a/?c|ac|acct|account|block|bank|the|us|this|date|customer)\b|\d)'
+    r'|call|sms|dispute|report|^[\dx*\s-]+$',
+    caseSensitive: false,
+  );
+
+  /// Tidies a captured payee; returns null if it isn't one.
+  static String? _cleanPayee(String raw) {
+    var s = raw.trim().replaceAll(RegExp(r'[\s.,:;-]+$'), '');
+    s = s.replaceFirst(RegExp(r'^vpa\s+', caseSensitive: false), '');
+    if (s.contains('@')) s = _fromVpa(s);
+    s = s.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (s.length < 2 || s.length > 48 || _notAPayee.hasMatch(s)) return null;
+    final isShouty = s == s.toUpperCase() || s == s.toLowerCase();
+    return isShouty ? _titleCase(s) : s;
+  }
+
+  /// "swiggy.in@axisbank" → "swiggy", "amit.k@okicici" → "amit k".
+  static String _fromVpa(String vpa) {
+    var name = vpa.split('@').first;
+    name = name.replaceFirst(RegExp(r'\.(in|com|co)$'), '');
+    return name
+        .replaceAll(RegExp(r'[._-]+'), ' ')
+        .replaceAll(RegExp(r'\d{6,}'), '')
+        .trim();
+  }
+
+  static String _titleCase(String s) => s
+      .toLowerCase()
+      .split(' ')
+      .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+      .join(' ');
+
+  static String _fallbackPayee(PaymentChannel c, Direction d) => switch (c) {
+    PaymentChannel.upi => d == Direction.debit ? 'UPI payment' : 'UPI received',
+    PaymentChannel.card => 'Card payment',
+    PaymentChannel.mandate => 'Auto-debit',
+    PaymentChannel.imps || PaymentChannel.neft =>
+      d == Direction.debit ? 'Bank transfer' : 'Bank transfer received',
+    _ => d == Direction.debit ? 'Payment' : 'Money received',
+  };
+
+  // ---- Channel, account, reference ------------------------------------------
+
+  static PaymentChannel _channel(String lower) {
+    if (RegExp(r'\batm\b').hasMatch(lower) && lower.contains('withdr')) {
+      return PaymentChannel.atm;
+    }
+    if (RegExp(
+      r'mandate|\bnach\b|\becs\b|autopay|auto-debit|standing instruction',
+    ).hasMatch(lower)) {
+      return PaymentChannel.mandate;
+    }
+    if (RegExp(r'\bupi\b|upi/|@\w').hasMatch(lower)) return PaymentChannel.upi;
+    if (lower.contains('imps')) return PaymentChannel.imps;
+    if (RegExp(r'\bneft\b|\brtgs\b').hasMatch(lower)) {
+      return PaymentChannel.neft;
+    }
+    if (RegExp(r'\bcard\b').hasMatch(lower)) return PaymentChannel.card;
+    return PaymentChannel.other;
+  }
+
+  static final _accounts = [
+    RegExp(
+      r'(?:a/?c|acct|account|card|ac)\b[^0-9x*]{0,14}[x*]+\s*(\d{3,6})',
+      caseSensitive: false,
+    ),
+    RegExp(r'card (?:no\.? |ending )?(\d{4})\b', caseSensitive: false),
+    RegExp(r'[x*]{2,}(\d{3,6})\b', caseSensitive: false),
+  ];
+
+  static String? _account(String text) {
+    for (final r in _accounts) {
+      final m = r.firstMatch(text);
+      if (m != null) {
+        final d = m.group(1)!;
+        return d.length > 4 ? d.substring(d.length - 4) : d;
+      }
+    }
+    return null;
+  }
+
+  static final _refs = [
+    RegExp(r'upi/p2[ma]/(\d{6,})', caseSensitive: false),
+    RegExp(
+      r'(?:upi\s*ref(?:erence)?(?:\s*no\.?)?|imps ref no|ref(?:erence)?\s*no\.?|refno|rrn|utr(?:\s*no\.?)?|\bref\b|\bupi\b)[\s:.#-]*([a-z0-9]{6,22})',
+      caseSensitive: false,
+    ),
+  ];
+
+  static String? _reference(String text) {
+    for (final r in _refs) {
+      for (final m in r.allMatches(text)) {
+        final v = m.group(1)!;
+        if (RegExp(r'\d{4}').hasMatch(v)) return v.toUpperCase();
+      }
+    }
+    return null;
+  }
+
+  // ---- Date -----------------------------------------------------------------
+
+  static const _months = {
+    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6, //
+    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+  };
+
+  static final _datePatterns = <(RegExp, DateTime? Function(Match))>[
+    (RegExp(r'\b(\d{4})-(\d{2})-(\d{2})'), (m) => _ymd(m[1], m[2], m[3])),
+    (
+      RegExp(
+        r"\b(\d{1,2})(?:st|nd|rd|th)?[\s-]?([a-z]{3})[a-z]*'?[\s-]?(\d{2,4})\b",
+        caseSensitive: false,
+      ),
+      (m) => _ymd(m[3], '${_months[m[2]!.toLowerCase()] ?? 0}', m[1]),
+    ),
+    (
+      RegExp(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})\b'),
+      (m) => _ymd(m[3], m[2], m[1]),
+    ),
+  ];
+
+  static DateTime? _ymd(String? y, String? m, String? d) {
+    var year = int.tryParse(y ?? '');
+    final month = int.tryParse(m ?? '');
+    final day = int.tryParse(d ?? '');
+    if (year == null || month == null || day == null) return null;
+    if (year < 100) year += 2000;
+    if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000) {
+      return null;
+    }
+    final date = DateTime(year, month, day);
+    return date.month == month ? date : null; // rejects 31 Feb
+  }
+
+  static DateTime? _date(String text) {
+    for (final (pattern, build) in _datePatterns) {
+      for (final m in pattern.allMatches(text)) {
+        final d = build(m);
+        if (d != null) return d;
+      }
+    }
+    return null;
+  }
+
+  /// Uses the SMS's date with the arrival time when they are the same day;
+  /// an older date gets midday; a missing or future date uses arrival.
+  static DateTime _combine(DateTime? parsed, DateTime received) {
+    if (parsed == null) return received;
+    final day = DateTime(received.year, received.month, received.day);
+    if (parsed == day || parsed.isAfter(day)) return received;
+    return DateTime(parsed.year, parsed.month, parsed.day, 12);
+  }
+}
