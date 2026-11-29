@@ -342,7 +342,7 @@ void main() {
             'Avl Bal:Rs.5400. RefNo. 629133334444. :PPBL',
         paise: 200000,
         direction: Direction.debit,
-        payee: 'ATM cash withdrawal',
+        payee: 'Cash withdrawal',
         channel: PaymentChannel.atm,
       );
     });
@@ -395,5 +395,119 @@ void main() {
     test('plain chat with no amount', () {
       expect(parse('VM-HDFCBK', 'Thank you for banking with us.'), isNull);
     });
+  });
+
+  group('credited or debited', () {
+    test('"has sent you" is money in', () {
+      expectTxn(
+        'JD-KOTAKB',
+        'Amit K has sent you Rs.750.00 to your Kotak Bank a/c X1234 on '
+            '12-10-26. UPI Ref 512345678901',
+        paise: 75000,
+        direction: Direction.credit,
+        payee: 'UPI received',
+      );
+    });
+
+    test('"transaction of … credited" is money in', () {
+      final p = parse(
+        'AD-IDFCFB',
+        'A transaction of INR 1,200.00 has been credited to your A/C XX1234 '
+            'on 12-10-26 from VPA amit.k@okaxis. Ref 512345678902',
+      );
+      expect(p!.direction, Direction.credit);
+      expect(p.payee, 'Amit K');
+    });
+
+    test('a reversed debit is money in', () {
+      final p = parse(
+        'VM-HDFCBK',
+        'Rs 499.00 debited on 10-10-26 for UPI txn has been reversed to your '
+            'A/c XX1234. Ref 512345678903',
+      );
+      expect(p!.direction, Direction.credit);
+    });
+
+    test('Axis UPI P2A credit keeps the sender name', () {
+      expectTxn(
+        'AX-AXISBK',
+        'INR 2,000.00 credited A/c no. XX1234 12-10-26, 10:12:01 '
+            'UPI/P2A/512345678904/AMIT KUMAR Not you? SMS BLOCKUPI to 919951860002',
+        paise: 200000,
+        direction: Direction.credit,
+        payee: 'Amit Kumar',
+      );
+    });
+
+    test('debit to a person is still a debit', () {
+      expectTxn(
+        'VM-HDFCBK',
+        'Sent Rs.300.00 From HDFC Bank A/C *1234 To RAVI SHARMA On 12/10/26 '
+            'Ref 512345678905 Not You? Call 18002586161',
+        paise: 30000,
+        direction: Direction.debit,
+        payee: 'Ravi Sharma',
+      );
+    });
+  });
+
+  group('cash', () {
+    for (final body in [
+      'Acct XX123 debited with INR 5,000.00 on 12-Oct-26 at ICICI BANK ATM '
+          'MG ROAD BANGALORE. Avl Bal INR 10,000.00',
+      'Your A/c XX1234 is debited by Rs.2000.00 on 12Oct26 ATM WDL '
+          'S1ANWX01 KORAMANGALA. -SBI',
+      'Rs 1000 debited from A/c XX1234 on 12-10-26 NFS*CASH WDL*12-10-26 '
+          'Indiranagar BLR. Avl Bal Rs 900',
+      'INR 3,000 withdrawn from your a/c XX1234 using AEPS at Ramesh '
+          'Kirana, Ward 4 Main Road on 12-10-26',
+    ]) {
+      test('withdrawal shows as Cash withdrawal: $body', () {
+        expectTxn(
+          'VM-ICICIB',
+          body,
+          paise: parse('VM-ICICIB', body)!.amountPaise,
+          direction: Direction.debit,
+          payee: 'Cash withdrawal',
+          channel: PaymentChannel.atm,
+          category: Category.cash,
+        );
+      });
+    }
+
+    test('ATM card purchase is not a withdrawal', () {
+      final p = parse(
+        'VM-HDFCBK',
+        'Rs 640.00 spent on your ATM cum debit card XX1234 at DMART on '
+            '12-10-26. Avl Bal Rs 9000',
+      );
+      expect(p!.channel, isNot(PaymentChannel.atm));
+      expect(p.payee, 'Dmart');
+    });
+
+    test('cash deposit is money in', () {
+      expectTxn(
+        'VM-SBIINB',
+        'Your A/c XX1234 is credited by Rs.5,000.00 on 12-10-26 by cash '
+            'deposit at CDM KORAMANGALA. -SBI',
+        paise: 500000,
+        direction: Direction.credit,
+        payee: 'Cash deposit',
+        channel: PaymentChannel.cashDeposit,
+      );
+    });
+  });
+
+  group('credit card bill payments are ignored (bank debit already counted)', () {
+    for (final body in [
+      'Thank you for your payment of Rs.12,500.00 towards your SBI Credit Card '
+          'XX1234.',
+      'Payment of INR 8,000 has been received on your ICICI Bank Credit Card '
+          'XX1234 on 12-10-26.',
+      'We have received payment of Rs 5,000.00 towards your HDFC Bank Credit '
+          'Card ending 1234.',
+    ]) {
+      test(body, () => expect(parse('VM-SBICRD', body), isNull));
+    }
   });
 }

@@ -19,7 +19,8 @@ void main() {
   }
 
   Color fillOf(WidgetTester tester) =>
-      (tester.widget<AnimatedContainer>(find.byType(AnimatedContainer))
+      (tester
+                  .widget<AnimatedContainer>(find.byType(AnimatedContainer))
                   .decoration!
               as BoxDecoration)
           .color!;

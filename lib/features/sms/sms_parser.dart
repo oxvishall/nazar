@@ -16,8 +16,11 @@ enum PaymentChannel {
   /// Debit or credit card.
   card,
 
-  /// Cash at an ATM.
+  /// Cash taken out: ATM, micro-ATM, AEPS.
   atm,
+
+  /// Cash paid in at a branch or deposit machine.
+  cashDeposit,
 
   /// Auto-debit: e-mandate, NACH, ECS, standing instruction.
   mandate,
@@ -105,10 +108,12 @@ abstract final class SmsParser {
     final amount = _amount(text);
     if (amount == null || amount <= 0) return null;
 
-    final channel = _channel(lower);
-    final found = channel == PaymentChannel.atm
-        ? 'ATM cash withdrawal'
-        : _payee(text, direction);
+    final channel = _channel(lower, direction);
+    final found = switch (channel) {
+      PaymentChannel.atm => 'Cash withdrawal',
+      PaymentChannel.cashDeposit => 'Cash deposit',
+      _ => _payee(text, direction),
+    };
     final payee = found ?? _fallbackPayee(channel, direction);
     final parsedDate = _date(text);
     final date = _combine(parsedDate, received);
@@ -231,23 +236,62 @@ abstract final class SmsParser {
     RegExp(r'received towards your .{0,40}card'),
     RegExp(r'pre-?approved|\bloan offer\b|apply now|\bget up ?to\b|\bwin\b'),
     RegExp(r'mandate .{0,40}(registered|created|set up|successfully)'),
+    // Credit-card bill payments: the bank debit is already counted, so the
+    // card's "payment received" would add it again as money in.
+    RegExp(r'thank you for (the |your )?payment'),
+    RegExp(r'payment .{0,40}towards .{0,40}\bcredit card\b'),
+    RegExp(
+      r'payment .{0,60}(received|credited|processed|successful).{0,60}'
+      r'\bcredit card\b',
+    ),
+    RegExp(
+      r'\bcredit card\b.{0,60}payment .{0,30}(received|credited|processed)',
+    ),
   ];
 
   // ---- Direction ------------------------------------------------------------
 
-  static final _debit = RegExp(
-    r'\b(debited|debit alert|has a debit|amt deducted|deducted|sent|spent|paid'
-    r'|withdrawn|txn of|transaction of|purchase)\b',
+  /// Words that say for sure which way the money went.
+  static final _strongDebit = RegExp(
+    r'\b(debited|debit alert|has a debit|amt deducted|deducted|withdrawn'
+    r'|withdrawal|spent)\b',
   );
-  static final _credit = RegExp(
-    r'\b(credited|credit alert|has a credit|received|deposited|refund(ed)?)\b',
+  static final _strongCredit = RegExp(
+    r'\b(credited|credit alert|has a credit|deposited|refunded|refund'
+    r'|reversed|reversal)\b',
   );
 
-  /// The verb that comes first decides it: "debited … ; NETFLIX credited"
-  /// and "debited … and a/c … credited" are debits.
+  /// Words that usually say it, but appear on both sides ("sent").
+  static final _weakDebit = RegExp(
+    r'\b(sent|paid|txn of|transaction of|purchase|payment of|transferred)\b',
+  );
+  static final _weakCredit = RegExp(r'\b(received|receive)\b');
+
+  /// Money that came *to* the user, even though a debit-sounding verb comes
+  /// first: "John has sent you Rs 500", "Rs 500 sent to your a/c",
+  /// "Rs 500 debited earlier has been reversed".
+  static final _toYou = RegExp(
+    r'\b(sent|paid|transferred|deposited|added)\s+(you|to you)\b'
+    r'|\b(sent|paid|transferred|deposited|added)\b.{0,40}?\b(to|in|into)\s+'
+    r'(your|ur)\s+(a/?c|acc|account|wallet)'
+    r'|\b(reversed|refunded|reversal|refund)\b.{0,40}\b(to|in|into)\s+(your|ur)\b'
+    r'|\bhas been (reversed|refunded)\b',
+  );
+
+  /// Decides debit or credit:
+  /// 1. Money sent *to the user* or reversed back → credit.
+  /// 2. Otherwise the first strong word wins ("debited … ; NETFLIX
+  ///    credited" and "debited … and a/c … credited" are debits).
+  /// 3. Otherwise the first weak word wins ("Sent Rs.500 From …").
   static Direction? _direction(String lower) {
-    final d = _debit.firstMatch(lower)?.start;
-    final c = _credit.firstMatch(lower)?.start;
+    if (_toYou.hasMatch(lower)) return Direction.credit;
+    final strong = _first(_strongDebit, _strongCredit, lower);
+    return strong ?? _first(_weakDebit, _weakCredit, lower);
+  }
+
+  static Direction? _first(RegExp debit, RegExp credit, String lower) {
+    final d = debit.firstMatch(lower)?.start;
+    final c = credit.firstMatch(lower)?.start;
     if (d == null && c == null) return null;
     if (c == null || (d != null && d < c)) return Direction.debit;
     return Direction.credit;
@@ -256,7 +300,7 @@ abstract final class SmsParser {
   // ---- Amount ---------------------------------------------------------------
 
   static final _money = RegExp(
-    r'(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)',
+    r'(?:\brs\.?|\binr|₹)\s*([\d,]+(?:\.\d{1,2})?)',
     caseSensitive: false,
   );
   static final _balanceBefore = RegExp(
@@ -314,6 +358,10 @@ abstract final class SmsParser {
   ];
 
   static final _creditPayees = [
+    RegExp(
+      r'upi/p2[ma]/\d+/([^/]+?)(?=\s+not you|\s+avl|/|$)',
+      caseSensitive: false,
+    ),
     RegExp(r'linked to mobile [\dx]+-(.+?)\s*\(', caseSensitive: false),
     RegExp(r'info-\s*(?:[a-z]+/)?(.+?)' + _stop, caseSensitive: false),
     RegExp(
@@ -383,9 +431,15 @@ abstract final class SmsParser {
 
   // ---- Channel, account, reference ------------------------------------------
 
-  static PaymentChannel _channel(String lower) {
-    if (RegExp(r'\batm\b').hasMatch(lower) && lower.contains('withdr')) {
+  static PaymentChannel _channel(String lower, Direction direction) {
+    if (direction == Direction.debit && Categorizer.isCashWithdrawal(lower)) {
       return PaymentChannel.atm;
+    }
+    if (direction == Direction.credit &&
+        RegExp(
+          r'cash\s*dep|\bcdm\b|deposited by cash|by cash\b|cash deposit',
+        ).hasMatch(lower)) {
+      return PaymentChannel.cashDeposit;
     }
     if (RegExp(
       r'mandate|\bnach\b|\becs\b|autopay|auto-debit|standing instruction',

@@ -42,10 +42,7 @@ class Categorizer {
     final learned = rules[payeeKey(payee)];
     if (learned != null) return Category.byId(learned);
 
-    if (RegExp(r'\batm\b').hasMatch('$p $t') &&
-        RegExp('withdr|cash').hasMatch('$p $t')) {
-      return Category.cash;
-    }
+    if (isCashWithdrawal('$p $t')) return Category.cash;
     if (_any(_charges, p) || (p.isEmpty && _any(_charges, t))) {
       return Category.charges;
     }
@@ -81,6 +78,27 @@ class Categorizer {
       return Category.transfer;
     }
     return Category.other;
+  }
+
+  /// True when lower-case [text] describes taking cash out: an ATM or
+  /// micro-ATM withdrawal, "cash wdl", AEPS withdrawal or "cash withdrawal".
+  /// "ATM card" / "ATM cum debit card" alone is not a withdrawal.
+  static bool isCashWithdrawal(String text) {
+    if (RegExp(r'\bdeposit').hasMatch(text)) return false;
+    if (RegExp(
+      r'cash\s*(withdr|wdl|wd\b)|\bcwdr?\b|\bwdl\b'
+      r'|\b(atm|nfs|aeps)\s*[-/*]?\s*(wdl|wd|cw)\b',
+    ).hasMatch(text)) {
+      return true;
+    }
+    final atm = RegExp(
+      r'\b(atm|micro ?atm|aeps)\b(?!\s*(cum|card|/\s*debit|pin))',
+    );
+    if (!atm.hasMatch(text)) return false;
+    return RegExp(r'withdr|\bcash\b').hasMatch(text) ||
+        RegExp(
+          r'\b(at|from|via)\s+(an?\s+|the\s+)?([\w.]+\s+){0,3}atm\b',
+        ).hasMatch(text);
   }
 
   Category? _matchCustom(String p) {
