@@ -75,4 +75,41 @@ void main() {
     await restarted.load();
     expect(restarted.byId(added.id)?.payee, 'Petrol');
   });
+
+  test('upgrades a v1 database (adds the bank column) keeping rows', () async {
+    final old = NazarDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(
+            'CREATE TABLE payments (id TEXT NOT NULL PRIMARY KEY, '
+            'amount_paise INTEGER NOT NULL, payee TEXT NOT NULL, '
+            'category TEXT NOT NULL, date INTEGER NOT NULL, '
+            'direction TEXT NOT NULL, source TEXT NOT NULL, note TEXT, '
+            'raw_sms TEXT, reference TEXT, '
+            'needs_review INTEGER NOT NULL DEFAULT 0)',
+          );
+          raw.execute(
+            "INSERT INTO payments VALUES ('old', 5000, 'Chai', 'food', "
+            "1790000000, 'debit', 'manual', NULL, NULL, NULL, 0)",
+          );
+          raw.execute('PRAGMA user_version = 1');
+        },
+      ),
+    );
+    addTearDown(old.close);
+    final repo = DriftTransactionRepository(old);
+
+    final rows = await repo.loadAll();
+    expect(rows.single.payee, 'Chai');
+    expect(rows.single.bank, isNull);
+
+    await repo.save(rows.single.copyWith(note: 'kept'));
+    await repo.saveAll([full]);
+    expect((await repo.loadAll()).length, 2);
+  });
+
+  test('saveAll writes a batch', () async {
+    await repo.saveAll([full, full.copyWith(payee: 'Swiggy 2')]);
+    expect((await repo.loadAll()).single.payee, 'Swiggy 2');
+  });
 }

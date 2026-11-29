@@ -1,0 +1,98 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/data/repositories/transaction_repository.dart';
+import 'package:nazar/data/transaction_store.dart';
+import 'package:nazar/features/sms/sms_importer.dart';
+
+void main() {
+  late TransactionStore store;
+  late SmsImporter importer;
+
+  setUp(() async {
+    store = TransactionStore(repository: InMemoryTransactionRepository());
+    await store.load();
+    importer = SmsImporter(store);
+  });
+
+  final t0 = DateTime(2026, 10, 14, 13, 10);
+  final hdfc = SmsMessage(
+    sender: 'JD-HDFCBK-S',
+    body:
+        'Sent Rs.232.00 From HDFC Bank A/C *4821 To KUMAR GENERAL STORE '
+        'On 14/10/26 Ref 629100004321',
+    received: t0,
+  );
+
+  test('imports payments, ignores the rest, counts banks', () async {
+    final result = await importer.import([
+      hdfc,
+      SmsMessage(sender: 'VM-HDFCBK', body: 'Your OTP is 123456', received: t0),
+      SmsMessage(
+        sender: '+919812345678',
+        body: 'hi, sent you Rs 500',
+        received: t0,
+      ),
+    ]);
+    expect(result.added.length, 1);
+    expect(result.ignored, 2);
+    expect(result.banks, {'HDFC Bank': 1});
+
+    final t = store.transactions.single;
+    expect(t.source, TransactionSource.sms);
+    expect(t.bank, 'HDFC Bank');
+    expect(t.reference, '629100004321');
+    expect(t.rawSms, hdfc.body);
+  });
+
+  test('re-scanning the same SMS adds nothing', () async {
+    await importer.import([hdfc]);
+    final again = await importer.import([hdfc]);
+    expect(again.added, isEmpty);
+    expect(again.duplicates, 1);
+    expect(store.transactions.length, 1);
+  });
+
+  test('same reference from two senders is one payment', () async {
+    final result = await importer.import([
+      hdfc,
+      SmsMessage(
+        sender: 'VM-PAYTMB',
+        body:
+            'Rs.232.00 sent to kumarstore@ybl from Paytm Payments Bank a/c '
+            '91XX1234. UPI Ref:629100004321.',
+        received: t0.add(const Duration(seconds: 20)),
+      ),
+    ]);
+    expect(result.added.length, 1);
+    expect(result.duplicates, 1);
+  });
+
+  test('same amount within 3 minutes without references merges', () async {
+    SmsMessage card(Duration after) => SmsMessage(
+      sender: 'CP-SBICRD',
+      body:
+          'Transaction of Rs.799.00 made on your SBI Credit Card ending 3456 '
+          'at NETFLIX COM on 14/10/26.',
+      received: t0.add(after),
+    );
+    final result = await importer.import([
+      card(Duration.zero),
+      card(const Duration(minutes: 1)),
+      card(const Duration(minutes: 30)), // a genuine second charge
+    ]);
+    expect(result.added.length, 2);
+    expect(result.duplicates, 1);
+  });
+
+  test('unsure payments are marked for review', () async {
+    await importer.import([
+      SmsMessage(
+        sender: 'VM-SBIUPI',
+        body:
+            'Rs85.0 debited@SBI UPI frm A/cX7302 on 14Oct26 RefNo 627000005678.',
+        received: t0,
+      ),
+    ]);
+    expect(store.transactions.single.needsReview, isTrue);
+  });
+}

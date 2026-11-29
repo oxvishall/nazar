@@ -42,6 +42,9 @@ class Payments extends Table {
   /// Bank/UPI reference, for spotting duplicates.
   TextColumn get reference => text().nullable()();
 
+  /// Bank that sent the SMS (added in schema 2).
+  TextColumn get bank => text().nullable()();
+
   /// Whether the app wants the user to confirm this payment.
   BoolColumn get needsReview => boolean().withDefault(const Constant(false))();
 
@@ -63,7 +66,7 @@ class NazarDatabase extends _$NazarDatabase {
   NazarDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -75,6 +78,10 @@ class NazarDatabase extends _$NazarDatabase {
       await customStatement(
         'CREATE INDEX IF NOT EXISTS payments_reference ON payments (reference)',
       );
+    },
+    onUpgrade: (m, from, to) async {
+      // v2: remember which bank an SMS payment came from.
+      if (from < 2) await m.addColumn(payments, payments.bank);
     },
   );
 }
@@ -93,6 +100,7 @@ extension PaymentRowMapping on PaymentRow {
     note: note,
     rawSms: rawSms,
     reference: reference,
+    bank: bank,
     needsReview: needsReview,
   );
 }
@@ -109,5 +117,6 @@ PaymentsCompanion paymentFrom(Transaction t) => PaymentsCompanion.insert(
   note: Value(t.note),
   rawSms: Value(t.rawSms),
   reference: Value(t.reference),
+  bank: Value(t.bank),
   needsReview: Value(t.needsReview),
 );

@@ -21,6 +21,13 @@ class DriftTransactionRepository implements TransactionRepository {
       _db.into(_db.payments).insertOnConflictUpdate(paymentFrom(transaction));
 
   @override
+  Future<void> saveAll(List<Transaction> transactions) => _db.batch(
+    (b) => b.insertAllOnConflictUpdate(_db.payments, [
+      for (final t in transactions) paymentFrom(t),
+    ]),
+  );
+
+  @override
   Future<void> delete(String id) =>
       (_db.delete(_db.payments)..where((p) => p.id.equals(id))).go();
 

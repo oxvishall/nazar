@@ -169,6 +169,19 @@ class TransactionStore extends ChangeNotifier {
     await update(t.copyWith(category: category, needsReview: false));
   }
 
+  /// Adds many transactions in one write and one notification (SMS
+  /// import). Ones whose id already exists are replaced.
+  Future<void> addAll(List<Transaction> items) async {
+    if (items.isEmpty) return;
+    await _repository.saveAll(items);
+    final byId = {for (final t in _transactions) t.id: t};
+    for (final t in items) {
+      byId[t.id] = t;
+    }
+    _setTransactions(byId.values.toList());
+    notifyListeners();
+  }
+
   /// Puts back a transaction that was deleted (used by Undo).
   Future<void> restore(Transaction transaction) async {
     if (byId(transaction.id) != null) return;

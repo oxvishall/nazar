@@ -12,6 +12,9 @@ abstract interface class TransactionRepository {
   /// Inserts [transaction], or replaces the one with the same id.
   Future<void> save(Transaction transaction);
 
+  /// Inserts or replaces many transactions at once (one write).
+  Future<void> saveAll(List<Transaction> transactions);
+
   /// Deletes the transaction with [id]. No-op if it does not exist.
   Future<void> delete(String id);
 }
@@ -31,6 +34,13 @@ class InMemoryTransactionRepository implements TransactionRepository {
   @override
   Future<void> save(Transaction transaction) async {
     _items[transaction.id] = transaction;
+  }
+
+  @override
+  Future<void> saveAll(List<Transaction> transactions) async {
+    for (final t in transactions) {
+      _items[t.id] = t;
+    }
   }
 
   @override

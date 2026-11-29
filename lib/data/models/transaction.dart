@@ -33,6 +33,7 @@ class Transaction {
     this.note,
     this.rawSms,
     this.reference,
+    this.bank,
     this.needsReview = false,
   }) : assert(amountPaise > 0, 'amountPaise must be positive');
 
@@ -67,6 +68,9 @@ class Transaction {
   /// same payment arriving twice.
   final String? reference;
 
+  /// Bank that sent the SMS (e.g. "HDFC Bank"), for SMS payments.
+  final String? bank;
+
   /// True when the app is unsure of the category or parse and wants the user
   /// to confirm.
   final bool needsReview;
@@ -95,6 +99,7 @@ class Transaction {
       note: note ?? this.note,
       rawSms: rawSms,
       reference: reference,
+      bank: bank,
       needsReview: needsReview ?? this.needsReview,
     );
   }
