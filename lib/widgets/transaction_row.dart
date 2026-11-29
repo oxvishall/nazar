@@ -1,0 +1,61 @@
+import 'package:flutter/cupertino.dart';
+
+import '../core/format/currency.dart';
+import '../core/format/date.dart';
+import '../core/theme/theme.dart';
+import '../data/models/transaction.dart';
+import 'category_tile.dart';
+
+/// One transaction as a list row: category tile, payee, "Category · time",
+/// and the amount on the right.
+///
+/// Credits show as "+₹500" in Deep Mint. Rows the app wants reviewed show a
+/// small orange dot next to the payee.
+class TransactionRow extends StatelessWidget {
+  /// Creates a row for [transaction]. [onTap] opens its detail screen.
+  const TransactionRow({super.key, required this.transaction, this.onTap});
+
+  /// Transaction to show.
+  final Transaction transaction;
+
+  /// Called when the row is tapped.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = transaction;
+    final amount = formatRupees(t.amountPaise);
+    return CupertinoListTile(
+      onTap: onTap,
+      leading: CategoryTile(category: t.category, size: 32),
+      leadingSize: 32,
+      title: Row(
+        children: [
+          Flexible(child: Text(t.payee, overflow: TextOverflow.ellipsis)),
+          if (t.needsReview) ...[
+            const SizedBox(width: NazarSpacing.xs),
+            Semantics(
+              label: 'Needs review',
+              child: Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: NazarColors.nearBudget,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+      subtitle: Text('${t.category.label} · ${formatTime(t.date)}'),
+      additionalInfo: Text(
+        t.isDebit ? amount : '+$amount',
+        style: NazarText.bodyStrong.copyWith(
+          color: t.isDebit ? NazarColors.ink : NazarColors.deepMint,
+        ),
+      ),
+      trailing: onTap == null ? null : const CupertinoListTileChevron(),
+    );
+  }
+}
