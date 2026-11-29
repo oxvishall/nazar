@@ -179,7 +179,7 @@ class TransactionDetailScreen extends StatelessWidget {
             ),
             if (t.rawSms != null)
               CupertinoListSection.insetGrouped(
-                header: const Text('ORIGINAL SMS'),
+                header: const Text('Original SMS'),
                 footer: const Text('Stays on this phone.'),
                 children: [
                   Padding(

@@ -42,8 +42,8 @@ void main() {
 
   testWidgets('groups by day with day totals', (tester) async {
     await pump(tester);
-    expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('YESTERDAY'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Yesterday'), findsOneWidget);
     expect(find.text('Swiggy'), findsOneWidget);
     expect(find.text('Uber'), findsOneWidget);
   });

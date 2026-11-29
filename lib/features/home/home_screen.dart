@@ -62,7 +62,7 @@ class HomeScreen extends StatelessWidget {
             child: latest.isEmpty
                 ? const _EmptyLatest()
                 : CupertinoListSection.insetGrouped(
-                    header: const Text('LATEST'),
+                    header: const Text('Latest'),
                     children: [
                       for (final t in latest)
                         TransactionRow(

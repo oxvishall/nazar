@@ -62,7 +62,7 @@ class SettingsScreen extends StatelessWidget {
           SliverList.list(
             children: [
               CupertinoListSection.insetGrouped(
-                header: const Text('BUDGET'),
+                header: const Text('Budget'),
                 children: [
                   CupertinoListTile(
                     title: const Text('Monthly budget'),
@@ -75,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               CupertinoListSection.insetGrouped(
-                header: const Text('PAYMENTS'),
+                header: const Text('Payments'),
                 children: [
                   const _SoonTile(title: 'Banks detected'),
                   const _SoonTile(title: 'iPhone Shortcut setup'),
@@ -83,7 +83,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               CupertinoListSection.insetGrouped(
-                header: const Text('DATA'),
+                header: const Text('Data'),
                 footer: const Text(
                   'Your payments stay on this phone unless you turn on backup.',
                 ),
@@ -93,7 +93,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               CupertinoListSection.insetGrouped(
-                header: const Text('ABOUT'),
+                header: const Text('About'),
                 footer: const Text('Every rupee, noticed.'),
                 children: [
                   const CupertinoListTile(

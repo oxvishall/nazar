@@ -102,7 +102,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 header: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(formatDayLabel(group.day, store.now).toUpperCase()),
+                    Text(formatDayLabel(group.day, store.now)),
                     if (group.spentPaise > 0)
                       Text(formatRupees(group.spentPaise)),
                   ],
