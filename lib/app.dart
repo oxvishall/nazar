@@ -6,12 +6,13 @@ import 'data/category_store.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
 import 'features/intro/intro_overlay.dart';
+import 'features/onboarding/onboarding_screen.dart';
 import 'features/sms/sms_sync.dart';
 import 'shell/app_shell.dart';
 import 'widgets/theme_reveal.dart';
 
-/// Root widget: provides the stores and the Nazar theme, then shows the tab
-/// shell.
+/// Root widget: provides the stores and the Nazar theme, then shows the
+/// first-run welcome ([OnboardingScreen]) or the tab shell.
 ///
 /// The theme follows [SettingsStore.themeMode] (system, light or dark);
 /// changes made through [ThemeReveal] animate with a circular reveal. The
@@ -69,12 +70,29 @@ class NazarApp extends StatelessWidget {
                     child: IntroOverlay(enabled: showIntro, child: child!),
                   ),
                 ),
-                home: const AppShell(),
+                home: const _Root(),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Welcome screens on first run, then the tab shell (cross-fade between).
+class _Root extends StatelessWidget {
+  const _Root();
+
+  @override
+  Widget build(BuildContext context) {
+    final done = SettingsScope.of(context).onboardingDone;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 450),
+      switchInCurve: Curves.easeOutCubic,
+      child: done
+          ? const AppShell(key: ValueKey('shell'))
+          : const OnboardingScreen(key: ValueKey('onboarding')),
     );
   }
 }

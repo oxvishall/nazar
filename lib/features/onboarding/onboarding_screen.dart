@@ -1,0 +1,427 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/format/currency.dart';
+import '../../core/theme/theme.dart';
+import '../../data/settings_store.dart';
+import '../../widgets/fade_slide_in.dart';
+import '../../widgets/nazar_button.dart';
+import '../../widgets/nazar_eye.dart';
+import '../../widgets/pressable.dart';
+import '../sms/sms_sync.dart';
+
+/// First-run welcome, four short steps with one big button each:
+/// 1. what Nazar does; 2. privacy, and turning on bank SMS (Android);
+/// 3. monthly income (optional); 4. monthly budget (suggested from income).
+///
+/// Finishing or skipping saves what was entered and sets
+/// [SettingsStore.onboardingDone]; the app then shows the tab shell and the
+/// product tour.
+class OnboardingScreen extends StatefulWidget {
+  /// Creates the welcome flow.
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  static const _steps = 4;
+  final _pages = PageController();
+  final _income = TextEditingController();
+  late final _budget = TextEditingController(
+    text: (SettingsScope.read(context).monthlyBudgetPaise ~/ 100).toString(),
+  );
+  int _page = 0;
+  bool _budgetTouched = false;
+  bool _enablingSms = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final income = SettingsScope.read(context).monthlyIncomePaise;
+    if (income > 0) _income.text = (income ~/ 100).toString();
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    _income.dispose();
+    _budget.dispose();
+    super.dispose();
+  }
+
+  int get _incomeRupees => int.tryParse(_income.text) ?? 0;
+  int get _budgetRupees => int.tryParse(_budget.text) ?? 0;
+
+  void _next() {
+    HapticFeedback.lightImpact();
+    FocusScope.of(context).unfocus();
+    if (_page == 2 && !_budgetTouched && _incomeRupees > 0) {
+      // Suggest spending 70% of income, rounded to ₹1,000.
+      _budget.text = ((_incomeRupees * 0.7 / 1000).round() * 1000).toString();
+    }
+    if (_page == _steps - 1) {
+      _finish();
+      return;
+    }
+    _pages.nextPage(
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _enableSms() async {
+    setState(() => _enablingSms = true);
+    await SmsScope.read(context).enable();
+    if (!mounted) return;
+    setState(() => _enablingSms = false);
+    _next();
+  }
+
+  Future<void> _finish() async {
+    final settings = SettingsScope.read(context);
+    HapticFeedback.mediumImpact();
+    if (_incomeRupees > 0) await settings.setMonthlyIncome(_incomeRupees * 100);
+    if (_budgetRupees > 0) await settings.setMonthlyBudget(_budgetRupees * 100);
+    await settings.setOnboardingDone();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sms = SmsScope.of(context);
+    return CupertinoPageScaffold(
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                NazarSpacing.lg,
+                NazarSpacing.xs,
+                NazarSpacing.xs,
+                0,
+              ),
+              child: Row(
+                children: [
+                  _Dots(count: _steps, index: _page),
+                  const Spacer(),
+                  CupertinoButton(
+                    onPressed: _finish,
+                    child: const Text('Skip'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: PageView(
+                controller: _pages,
+                // Buttons move the flow so fields are never half-swiped.
+                physics: const NeverScrollableScrollPhysics(),
+                onPageChanged: (i) => setState(() => _page = i),
+                children: [
+                  const _Step(
+                    hero: NazarEye(size: 112),
+                    title: 'Every rupee, noticed.',
+                    body:
+                        'Nazar logs your UPI payments from bank SMS, sorts '
+                        'them and tells you what it noticed. You just glance.',
+                    points: [
+                      (
+                        CupertinoIcons.envelope_fill,
+                        'Reads bank SMS, logs payments',
+                      ),
+                      (
+                        CupertinoIcons.square_grid_2x2_fill,
+                        'Sorts them into categories',
+                      ),
+                      (
+                        CupertinoIcons.sparkles,
+                        'Spots habits and saves you money',
+                      ),
+                    ],
+                  ),
+                  const _Step(
+                    hero: _IconHero(CupertinoIcons.lock_shield_fill),
+                    title: 'Your money stays on your phone',
+                    body: 'No account, no sign-up, no servers.',
+                    points: [
+                      (
+                        CupertinoIcons.checkmark_shield_fill,
+                        'Only bank messages are read, never personal chats',
+                      ),
+                      (
+                        CupertinoIcons.device_phone_portrait,
+                        'Payments are stored on this phone only',
+                      ),
+                      (
+                        CupertinoIcons.slider_horizontal_3,
+                        'Turn SMS off any time in Settings',
+                      ),
+                    ],
+                  ),
+                  _Step(
+                    hero: const _IconHero(CupertinoIcons.arrow_down_left),
+                    title: 'What comes in each month?',
+                    body:
+                        "Your salary or usual income. Home shows what's left "
+                        'after spending. You can skip this.',
+                    field: _AmountField(
+                      controller: _income,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  _Step(
+                    hero: const _IconHero(CupertinoIcons.chart_pie_fill),
+                    title: 'How much do you want to spend?',
+                    body: _incomeRupees > 0
+                        ? 'Spending 70–80% of ${formatRupees(_incomeRupees * 100)} '
+                              'leaves the rest for savings.'
+                        : 'A monthly budget. Nazar tells you when you are '
+                              'getting close.',
+                    field: Column(
+                      children: [
+                        _AmountField(
+                          controller: _budget,
+                          onChanged: (_) =>
+                              setState(() => _budgetTouched = true),
+                        ),
+                        if (_incomeRupees > 0) ...[
+                          const SizedBox(height: NazarSpacing.sm),
+                          Wrap(
+                            spacing: NazarSpacing.xs,
+                            children: [
+                              for (final p in const [50, 70, 80])
+                                _Chip(
+                                  label: '$p%',
+                                  selected:
+                                      _budgetRupees ==
+                                      (_incomeRupees * p / 100 / 1000).round() *
+                                          1000,
+                                  onTap: () => setState(() {
+                                    _budgetTouched = true;
+                                    _budget.text =
+                                        ((_incomeRupees * p / 100 / 1000)
+                                                    .round() *
+                                                1000)
+                                            .toString();
+                                  }),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                NazarSpacing.lg,
+                0,
+                NazarSpacing.lg,
+                NazarSpacing.md,
+              ),
+              child: switch (_page) {
+                0 => NazarButton(label: 'Get started', onPressed: _next),
+                1 when sms.isSupported => Column(
+                  children: [
+                    NazarButton(
+                      label: 'Turn on bank SMS',
+                      loading: _enablingSms,
+                      onPressed: _enableSms,
+                    ),
+                    CupertinoButton(
+                      onPressed: _next,
+                      child: const Text('Not now'),
+                    ),
+                  ],
+                ),
+                1 => NazarButton(label: 'Continue', onPressed: _next),
+                2 => NazarButton(
+                  label: _incomeRupees > 0 ? 'Continue' : 'Skip for now',
+                  style: _incomeRupees > 0
+                      ? NazarButtonStyle.primary
+                      : NazarButtonStyle.tinted,
+                  onPressed: _next,
+                ),
+                _ => NazarButton(
+                  label: _budgetRupees > 0
+                      ? 'Start using Nazar'
+                      : 'Add a budget to start',
+                  onPressed: _budgetRupees > 0 ? _next : null,
+                ),
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One step: a hero, title, body, then either feature points or a field.
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.hero,
+    required this.title,
+    required this.body,
+    this.points = const [],
+    this.field,
+  });
+
+  final Widget hero;
+  final String title;
+  final String body;
+  final List<(IconData, String)> points;
+  final Widget? field;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: NazarSpacing.xxl),
+          FadeSlideIn(child: Center(child: hero)),
+          const SizedBox(height: NazarSpacing.xl),
+          FadeSlideIn(
+            index: 1,
+            child: Text(title, style: NazarText.largeTitle.resolve(context)),
+          ),
+          const SizedBox(height: NazarSpacing.xs),
+          FadeSlideIn(
+            index: 2,
+            child: Text(body, style: NazarText.secondary.resolve(context)),
+          ),
+          const SizedBox(height: NazarSpacing.xl),
+          for (final (i, (icon, text)) in points.indexed)
+            FadeSlideIn(
+              index: 3 + i,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: NazarSpacing.md),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 22, color: accent),
+                    const SizedBox(width: NazarSpacing.sm),
+                    Expanded(
+                      child: Text(text, style: NazarText.body.resolve(context)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (field != null) FadeSlideIn(index: 3, child: field!),
+        ],
+      ),
+    );
+  }
+}
+
+class _IconHero extends StatelessWidget {
+  const _IconHero(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 112,
+    height: 112,
+    decoration: const BoxDecoration(
+      color: NazarColors.mint,
+      shape: BoxShape.circle,
+    ),
+    child: Icon(icon, size: 52, color: NazarColors.onTile),
+  );
+}
+
+class _AmountField extends StatelessWidget {
+  const _AmountField({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => CupertinoTextField(
+    controller: controller,
+    onChanged: onChanged,
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    placeholder: '0',
+    style: NazarText.title.resolve(context),
+    padding: const EdgeInsets.all(NazarSpacing.md),
+    prefix: Padding(
+      padding: const EdgeInsets.only(left: NazarSpacing.md),
+      child: Text('₹', style: NazarText.title.resolve(context)),
+    ),
+  );
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.symmetric(
+        horizontal: NazarSpacing.md,
+        vertical: NazarSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: selected
+            ? NazarColors.mint
+            : CupertinoDynamicColor.resolve(NazarColors.track, context),
+        borderRadius: BorderRadius.circular(NazarRadius.pill),
+      ),
+      child: Text(
+        '$label of income',
+        style: NazarText.caption
+            .copyWith(
+              fontWeight: FontWeight.w600,
+              color: selected ? NazarColors.onTile : NazarColors.ink,
+            )
+            .resolve(context),
+      ),
+    ),
+  );
+}
+
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.index});
+
+  final int count;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (var i = 0; i < count; i++)
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.only(right: 6),
+          width: i == index ? 20 : 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: CupertinoDynamicColor.resolve(
+              i <= index ? NazarColors.deepMint : NazarColors.track,
+              context,
+            ),
+            borderRadius: BorderRadius.circular(NazarRadius.pill),
+          ),
+        ),
+    ],
+  );
+}
