@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+Rules for anyone (human or AI) changing this repo. Read this first, then `docs/BUILD_PLAN.md` for the product and
+`docs/ARCHITECTURE.md` for where code lives.
+
+## What Nazar is
+
+A Flutter app (iOS + Android) that logs UPI payments from bank SMS, categorizes them, and asks the user only to
+confirm or correct. Offline-first, privacy-first. Tagline: *Every rupee, noticed.*
+
+## Commands
+
+```sh
+flutter pub get
+flutter analyze        # must report "No issues found!" before every commit
+flutter test           # must pass before every commit
+dart format lib test   # format before committing
+flutter run
+```
+
+## Git rules
+
+- **One logical change per commit.** Project setup, the design system, each new screen, each new service,
+  each docs update: separate commits. Never bundle unrelated work.
+- Conventional commit subjects: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`, `style:`.
+  Imperative, lowercase, ≤ 72 chars. Add a short body when the "why" is not obvious.
+- **No `Co-Authored-By` trailers or any AI attribution** in commit messages or PR bodies.
+- Never commit secrets: API keys go in `--dart-define` / a gitignored `.env`, never in source.
+- Never commit real bank SMS. Test fixtures must be anonymised (fake account numbers, fake names).
+- `flutter analyze` and `flutter test` must pass on every commit.
+
+## UI rules
+
+- **Cupertino only.** Import `package:flutter/cupertino.dart`. Do not import `material.dart` or use Material
+  widgets (`Scaffold`, `ElevatedButton`, `Card`…). `uses-material-design` is off.
+- **Never hard-code colours, sizes, spacing or radii in screens.** Use the tokens in `lib/core/theme/`:
+  `NazarColors`, `NazarText`, `NazarSpacing`, `NazarRadius`. Add a token there if one is missing.
+- Colours that must adapt to dark mode use `CupertinoDynamicColor` and are resolved with
+  `CupertinoDynamicColor.resolve(color, context)`.
+- Mint `#A8E6CF` is for fills/highlights only. Text and buttons on light backgrounds use Deep Mint `#17785A`.
+- Red only for overspending. Orange = close to budget. Green = on track.
+- The amount is always the largest, boldest thing on a screen. Everything else is quiet grey.
+- One main action per screen. Tap targets ≥ 44 × 44. 8-point spacing grid. Side margin 16 or 20.
+- Every tappable icon without a text label gets a `Semantics` label.
+- Format money only with `formatRupees()` from `lib/core/format/currency.dart` (Indian grouping: ₹1,25,000).
+- Copy voice: calm, friendly, short, never scolds. "You're ₹800 over on food", not "You overspent!".
+
+## Code rules
+
+- Feature-first layout (see `docs/ARCHITECTURE.md`). A screen lives in `lib/features/<feature>/`.
+  Shared widgets go in `lib/widgets/` only once two features use them.
+- Screens read and write data only through `TransactionStore` (via `AppScope.of(context)`), never by
+  touching a repository directly.
+- Models are immutable: `final` fields, `const` constructors, `copyWith` for changes.
+- **Document every public class, function and field with `///` doc comments.** The `public_member_api_docs`
+  lint enforces this. Say what it does and anything surprising, not how.
+- Prefer no new packages. If one is needed, say why in the commit body and update the stack table in
+  `docs/ARCHITECTURE.md`.
+- Pure logic (parsing, formatting, categorizing, totals) gets unit tests in `test/` mirroring `lib/`.
+
+## Privacy rules (non-negotiable)
+
+- Data stays on the device by default. Nothing leaves the phone unless the user enabled backup or the feature
+  is listed under "Where AI is used" in the build plan.
+- Before any text goes to an AI API, mask account/card numbers and strip anything not needed for the task.
+- Ask sends only totals and categories, never raw SMS.
+- Never log raw SMS or amounts to the console in release builds.
+
+## Keeping docs current
+
+- Changing product scope, screens, or the design system → update `docs/BUILD_PLAN.md` in the same commit
+  (or a `docs:` commit right after) and note what changed.
+- Adding a folder, layer, or package → update `docs/ARCHITECTURE.md`.
+- Finishing a build-order milestone → tick it in the "Status" section of `docs/ARCHITECTURE.md`.
