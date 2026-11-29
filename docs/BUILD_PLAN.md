@@ -1,0 +1,142 @@
+# Nazar: Build Plan
+
+> Source of truth: [Nazar: Build Plan](https://claude.ai/artifact/Qfecrm2sgTuWyyPAm9kuUV) (copied 2026-11-29).
+> If the two disagree, update this file and note the change in the commit message.
+
+## Overview
+
+Nazar logs every UPI payment by itself, so the user never has to type an expense again. It reads bank SMS,
+categorizes each payment with AI, and only asks the user to tap to confirm or correct. All data stays on the
+phone unless the user turns on backup.
+
+**Brand:** Nazar (नज़र) is Hindi and Urdu for "watchful eye". Tagline: *Every rupee, noticed.* The logo is a
+soft eye shape on mint. The logo, app icons, palette and cover image are on the
+[brand boards](https://claude.ai/artifact/RZ7o5JQJSV5ZxG3q2wc3da).
+
+**Design principles**
+
+- **One main action per screen.** If a screen needs explaining, it is too busy.
+- **Zero typing where possible.** Automation, taps and voice come before forms.
+- **iOS conventions everywhere.** Large titles, tab bar, inset grouped lists, bottom sheets, swipe actions and haptics.
+- **Calm by default.** Neutral colours, a mint accent, red only for overspending.
+
+**Platform limit:** iPhone apps cannot read SMS. On Android, Nazar reads bank SMS directly. On iPhone, it uses a
+Shortcuts automation that forwards bank SMS to the app, which the user sets up once in about a minute with
+in-app guidance.
+
+## Tech stack and design system
+
+Build in Flutter with its Cupertino library: iPhone look on both platforms, plus Android, which is the only
+platform where the app can read SMS.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| App framework | Flutter (Dart) | One codebase for iPhone and Android |
+| UI components | Flutter Cupertino library + cupertino_icons | iOS-style widgets and icons out of the box |
+| Font | SF Pro on iPhone (system font); Inter on Android | Apple's licence does not allow bundling SF Pro on Android |
+| Local database | Drift (SQLite) or Isar | Expenses stay on the phone, works offline |
+| SMS (Android) | SMS read permission + a background receiver | Logs payments the moment the SMS arrives |
+| SMS (iPhone) | Shortcuts automation + an App Intent in the app | The only way to get SMS text into an iPhone app |
+| AI | A hosted LLM API (Claude or Gemini) + on-device speech-to-text | Parsing fallback, categories, quick add, questions |
+| Backup (optional) | Firebase Auth + Firestore, or iCloud / Google Drive | Only if the user turns it on |
+| Notifications | Local notifications | "₹250 · Swiggy · Food" after each payment |
+
+**Cupertino components you will use most**
+
+- `CupertinoTabScaffold` and `CupertinoTabBar` for the 4 tabs
+- `CupertinoSliverNavigationBar` for large titles that shrink on scroll
+- `CupertinoListSection.insetGrouped` and `CupertinoListTile` for lists and Settings
+- `showCupertinoModalPopup` for the Quick add sheet
+- `CupertinoSegmentedControl` for Week / Month / Year
+- `CupertinoSearchTextField`, `CupertinoSwitch`, `CupertinoContextMenu`, `CupertinoAlertDialog`
+- `HapticFeedback` on save and swipe
+
+**Design system**
+
+| Element | Rule |
+| --- | --- |
+| Accent colour | Mint #A8E6CF for the brand, icon and highlights; Deep Mint #17785A for text and buttons (pastel text on white is too faint to read) |
+| Category colours | Pastel tiles behind category icons: Peach #FFD6BA food, Lavender #CDB4F6 shopping, Sky #BFE3FF travel, Butter #FFF1B8 bills |
+| Ink | #1C1C1E for text and the dark app icon; #6C6C70 for secondary text |
+| Logo and app icon | Eye mark in Deep Mint on a mint iOS squircle; dark variant with a mint eye on Ink. Wordmark "nazar" in lowercase, extra bold |
+| Voice | Calm, friendly, short. Never scolds: "You're ₹800 over on food", not "You overspent!" |
+| Meaning colours | Red = overspent. Orange = close to budget. Green = on track. |
+| Backgrounds | `systemGroupedBackground` for lists, `systemBackground` for detail screens |
+| Text sizes | Large title 34, title 22, body 17, secondary 15, caption 13 |
+| Spacing | 8-point grid: 8, 16, 24, 32. Side margin 16 or 20. |
+| Tap targets | At least 44 × 44 points |
+| Corners | Cards and sheets 12–16; buttons fully rounded |
+| Numbers | The amount is always the biggest, boldest thing on screen; everything else is quiet grey |
+| Accessibility | Dynamic Type, VoiceOver labels, light and dark mode |
+
+## How it works, screens and AI
+
+The whole app works around one loop: an SMS arrives, the payment is logged and categorized within seconds, and
+the user only taps if something is wrong.
+
+**How a payment gets logged**
+
+1. Bank sends "Rs 250 debited … UPI Ref …" SMS.
+2. Android: the app reads it directly. iPhone: the Shortcuts automation forwards it to the app.
+3. Quick rules pull out amount, payee, date and debit/credit. If the rules fail, the AI parser handles it
+   (account numbers masked first).
+4. The app assigns a category from the payee name, using the user's past corrections.
+5. A quiet notification: "₹250 · Swiggy · Food. Tap to change."
+6. Duplicates (same amount, payee and time) are merged automatically.
+
+**Tabs and screens**
+
+| Tab | Screen | What it shows | Key iOS elements |
+| --- | --- | --- | --- |
+| Home | Dashboard | This month's total in large type, budget ring, 5 latest payments, "Needs review" chip | Large title, card, list tiles |
+| Home | Quick add (+ button) | One field: type or speak "200 petrol"; AI fills amount and category | Bottom sheet, mic button, haptic on save |
+| Activity | Transactions | Payments grouped by day, search, filter by category | Search field, swipe left = change category, swipe right = delete |
+| Activity | Transaction detail | Amount, payee, category, note, original SMS | Inset grouped list, context menu |
+| Insights | Reports | Week / Month / Year spend by category, AI summary in two sentences | Segmented control, bar chart |
+| Insights | Ask | "How much on food in November?" with the answer and matching payments | Chat-style sheet, suggested questions |
+| Settings | Settings | Budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
+| (first run) | Onboarding | 3 screens: what it does, why SMS permission is safe, set a monthly budget | Page dots, one big button per screen |
+
+**Where AI is used**
+
+| Feature | What it does | Runs where |
+| --- | --- | --- |
+| SMS parsing fallback | Reads bank formats the rules don't know | API, account numbers removed |
+| Auto-categorize | Payee name to category; learns from corrections | Phone first, API for unknown payees |
+| Quick add | "doodh wale ko 600 diye" becomes ₹600, Milk, today | On-device speech-to-text + API |
+| Ask | Answers spending questions | API, sends only totals and categories |
+| Smart alerts | Unusual debit, duplicate charge, forgotten subscription, budget forecast | Phone |
+| Monthly summary | Two plain sentences on what changed | API |
+
+## Build order, costs and next steps
+
+A working first version takes about 8 weeks for one developer learning Flutter along the way (rough estimate).
+Launch only after 10 friends have used it daily for two weeks.
+
+**Build order**
+
+1. **Core without AI (weeks 1–2):** local database, manual add, transaction list, home dashboard, design system.
+2. **SMS on Android (weeks 3–4):** read bank SMS, rule-based parsing for your own banks, duplicate merging, notifications.
+3. **AI layer (week 5):** parsing fallback, auto-categorization, quick add by text and voice.
+4. **Insights (week 6):** reports, budgets, monthly summary, Ask.
+5. **iPhone path and polish (weeks 7–8):** Shortcuts setup guide, export, onboarding, dark mode check, test with 10 friends.
+
+**Play Store note:** Google only allows SMS access for certain uses and asks apps to fill in a Permissions
+Declaration Form. Check the current rules for SMS-based money management before publishing, and keep a manual
+mode so the app still works if SMS access is declined.
+
+**Running costs (approximate; check current pricing)**
+
+| Item | Cost | Needed for |
+| --- | --- | --- |
+| Apple Developer Program | US$99 per year | App Store and TestFlight |
+| Google Play developer account | US$25 one-time | Play Store |
+| AI API | Pay per use; small at test scale | Parsing, categories, quick add, Ask |
+| Firebase (only if backup is on) | Free tier at the start | Backup and login |
+
+**Next steps this week**
+
+- [ ] Install Flutter and build a "hello world" with `CupertinoTabScaffold` and 4 empty tabs
+- [ ] Collect 20 real bank SMS from your phone and friends' phones (remove account numbers) to test parsing
+- [ ] Sketch the Home and Quick add screens on paper
+- [ ] Ask 5 people how they track expenses now and what they miss
