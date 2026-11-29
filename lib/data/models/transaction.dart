@@ -32,6 +32,7 @@ class Transaction {
     this.source = TransactionSource.manual,
     this.note,
     this.rawSms,
+    this.reference,
     this.needsReview = false,
   }) : assert(amountPaise > 0, 'amountPaise must be positive');
 
@@ -62,6 +63,10 @@ class Transaction {
   /// Original SMS text, kept on the phone only so the user can check parsing.
   final String? rawSms;
 
+  /// Bank/UPI reference number from the SMS, when known. Used to spot the
+  /// same payment arriving twice.
+  final String? reference;
+
   /// True when the app is unsure of the category or parse and wants the user
   /// to confirm.
   final bool needsReview;
@@ -89,6 +94,7 @@ class Transaction {
       source: source,
       note: note ?? this.note,
       rawSms: rawSms,
+      reference: reference,
       needsReview: needsReview ?? this.needsReview,
     );
   }

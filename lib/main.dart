@@ -1,23 +1,39 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'data/db/database.dart';
+import 'data/repositories/drift_transaction_repository.dart';
 import 'data/repositories/sample_data.dart';
-import 'data/repositories/transaction_repository.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
 
-/// Entry point. Loads transactions and settings, then runs [NazarApp].
-///
-/// Debug builds start with fake sample transactions so screens are not empty.
+/// Entry point. Opens the on-device database, loads payments and settings,
+/// then runs [NazarApp].
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final repository = InMemoryTransactionRepository(
-    kDebugMode ? buildSampleTransactions(DateTime.now()) : const [],
-  );
+  final repository = DriftTransactionRepository(NazarDatabase());
+  if (kDebugMode) await _seedSampleDataOnce(repository);
+
   final store = TransactionStore(repository: repository);
   final (settings, _) = await (SettingsStore.load(), store.load()).wait;
 
   runApp(NazarApp(store: store, settings: settings));
+}
+
+/// Debug builds only: fills an empty database with fake sample payments the
+/// first time, so screens aren't blank during development. Never runs again
+/// after that (even if you delete everything), and never in release builds.
+Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
+  const key = 'debug_sample_seeded';
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getBool(key) ?? false) return;
+  if (await repository.isEmpty()) {
+    for (final t in buildSampleTransactions(DateTime.now())) {
+      await repository.save(t);
+    }
+  }
+  await prefs.setBool(key, true);
 }

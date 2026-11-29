@@ -1,8 +1,8 @@
 import '../models/category.dart';
 import '../models/transaction.dart';
 
-/// Fake transactions so screens have something to show before SMS parsing
-/// exists. Debug builds only; remove once the database and SMS land.
+/// Fake transactions so screens have something to show during development.
+/// Debug builds only: seeded once into an empty database by `main.dart`.
 ///
 /// All payees and SMS texts are made up; account numbers are fake.
 List<Transaction> buildSampleTransactions(DateTime now) {

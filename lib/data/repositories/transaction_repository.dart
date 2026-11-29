@@ -3,8 +3,8 @@ import '../models/transaction.dart';
 /// Storage for transactions. The UI never uses this directly; it goes through
 /// `TransactionStore`.
 ///
-/// Implementations: [InMemoryTransactionRepository] today; a Drift (SQLite)
-/// implementation replaces it in build step 1.
+/// Implementations: `DriftTransactionRepository` (on-device SQLite, used by
+/// the app) and [InMemoryTransactionRepository] (tests).
 abstract interface class TransactionRepository {
   /// Loads every stored transaction, in any order.
   Future<List<Transaction>> loadAll();
@@ -17,7 +17,7 @@ abstract interface class TransactionRepository {
 }
 
 /// Keeps transactions in memory only; everything is lost on restart.
-/// Used until the Drift database lands, and in tests.
+/// Used in tests.
 class InMemoryTransactionRepository implements TransactionRepository {
   /// Creates a repository pre-filled with [seed].
   InMemoryTransactionRepository([List<Transaction> seed = const []])
