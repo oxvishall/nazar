@@ -3,7 +3,9 @@ import 'package:flutter/cupertino.dart';
 import '../../../core/format/currency.dart';
 import '../../../core/format/date.dart';
 import '../../../core/theme/theme.dart';
+import '../../../data/models/transaction.dart';
 import '../../../widgets/animated_rupees.dart';
+import '../../../widgets/flow_arrow.dart';
 import 'budget_ring.dart';
 
 /// The hero card on Home: this month's spend in large type, the budget ring,
@@ -113,8 +115,8 @@ class MonthSummaryCard extends StatelessWidget {
   }
 }
 
-/// One side of the money in / money out row: an arrow badge, a label and
-/// the amount (green with "+" for money in, "−" for money out).
+/// One side of the money in / money out row: a green ↙ or red ↗ badge, a
+/// label and the amount ("+" for money in, "−" for money out).
 class FlowStat extends StatelessWidget {
   /// Creates the stat.
   const FlowStat({
@@ -147,15 +149,15 @@ class FlowStat extends StatelessWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: incoming ? NazarColors.mint : NazarColors.peach,
+              color: CupertinoDynamicColor.resolve(
+                incoming ? NazarColors.moneyIn : NazarColors.moneyOut,
+                context,
+              ).withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              incoming
-                  ? CupertinoIcons.arrow_down_left
-                  : CupertinoIcons.arrow_up_right,
+            child: FlowArrow(
+              direction: incoming ? Direction.credit : Direction.debit,
               size: 16,
-              color: NazarColors.onTile,
             ),
           ),
           const SizedBox(width: NazarSpacing.xs),
