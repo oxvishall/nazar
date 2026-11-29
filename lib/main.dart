@@ -1,20 +1,22 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 
-/// Entry point. Boots the Nazar app.
-void main() {
-  runApp(const NazarApp());
-}
+import 'app.dart';
+import 'data/repositories/sample_data.dart';
+import 'data/repositories/transaction_repository.dart';
+import 'data/transaction_store.dart';
 
-/// Root widget of the app.
-class NazarApp extends StatelessWidget {
-  /// Creates the root widget.
-  const NazarApp({super.key});
+/// Entry point. Builds the store, loads data, then runs [NazarApp].
+///
+/// Debug builds start with fake sample transactions so screens are not empty.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
 
-  @override
-  Widget build(BuildContext context) {
-    return const CupertinoApp(
-      title: 'Nazar',
-      home: CupertinoPageScaffold(child: Center(child: Text('nazar'))),
-    );
-  }
+  final repository = InMemoryTransactionRepository(
+    kDebugMode ? buildSampleTransactions(DateTime.now()) : const [],
+  );
+  final store = TransactionStore(repository: repository);
+  await store.load();
+
+  runApp(NazarApp(store: store));
 }
