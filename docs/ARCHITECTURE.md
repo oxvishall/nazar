@@ -20,9 +20,9 @@ lib/
     settings_store.dart         SettingsStore (theme mode, budget; SharedPreferences) + SettingsScope
   shell/
     app_shell.dart              4 tabs in an IndexedStack (own navigators), fade-through on switch
-    glass_tab_bar.dart          Floating liquid-glass tab bar (same on Android and iOS)
+    glass_tab_bar.dart          Floating liquid-glass tab bar with centre + for Quick add (same on Android and iOS)
   features/
-    home/                       Dashboard (month total, budget ring, week chart, latest payments)
+    home/                       Dashboard: greeting + live logo (no title), month total, ring, week chart, latest
     activity/                   Transactions list (filters, swipe, context menu) + transaction detail
     insights/                   Reports (Week / Month / Year by category, vs previous period)
     quick_add/                  Quick add sheet + rule-based phrase parser
