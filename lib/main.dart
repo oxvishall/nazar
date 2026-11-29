@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'data/category_store.dart';
 import 'data/db/database.dart';
+import 'data/repositories/category_repository.dart';
 import 'data/repositories/drift_transaction_repository.dart';
 import 'data/repositories/sample_data.dart';
 import 'data/settings_store.dart';
@@ -18,11 +20,19 @@ import 'features/sms/sms_sync.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final repository = DriftTransactionRepository(NazarDatabase());
+  final db = NazarDatabase();
+  final repository = DriftTransactionRepository(db);
   if (kDebugMode) await _seedSampleDataOnce(repository);
 
-  final store = TransactionStore(repository: repository);
+  // Categories first: payments look their category up by id.
+  final categories = CategoryStore(DriftCategoryRepository(db));
+  await categories.load();
+  final store = TransactionStore(
+    repository: repository,
+    categories: categories,
+  );
   final (settings, _) = await (SettingsStore.load(), store.load()).wait;
+  await _recategorizeOnUpgrade(store);
 
   final sms = SmsSync(
     store: store,
@@ -32,7 +42,14 @@ Future<void> main() async {
   // Catches up on bank SMS in the background if the user turned it on.
   unawaited(sms.start());
 
-  runApp(NazarApp(store: store, settings: settings, sms: sms));
+  runApp(
+    NazarApp(
+      store: store,
+      settings: settings,
+      sms: sms,
+      categories: categories,
+    ),
+  );
 }
 
 /// Debug builds only: fills an empty database with fake sample payments the
@@ -48,4 +65,16 @@ Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
     }
   }
   await prefs.setBool(key, true);
+}
+
+/// Bump when the categorizer gets meaningfully smarter, so payments imported
+/// by an older version (often left in Other) are re-checked once.
+const _categorizerVersion = 2;
+
+Future<void> _recategorizeOnUpgrade(TransactionStore store) async {
+  const key = 'categorizer_version';
+  final prefs = await SharedPreferences.getInstance();
+  if ((prefs.getInt(key) ?? 1) >= _categorizerVersion) return;
+  await store.recategorize();
+  await prefs.setInt(key, _categorizerVersion);
 }

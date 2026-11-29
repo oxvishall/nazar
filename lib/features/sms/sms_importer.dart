@@ -78,6 +78,7 @@ class SmsImporter {
         if (t.reference != null) t.reference!,
     };
 
+    final categorizer = store.categories?.categorizer;
     final added = <Transaction>[];
     final banks = <String, int>{};
     var duplicates = 0;
@@ -102,21 +103,26 @@ class SmsImporter {
         ignored++;
         continue;
       }
+      // Use the user's categories and learned rules when available.
+      final category =
+          categorizer?.categorize(
+            parsed.payee,
+            direction: parsed.direction,
+            text: m.body,
+          ) ??
+          parsed.category;
       final t = Transaction(
         id: m.stableId,
         amountPaise: parsed.amountPaise,
         payee: parsed.payee,
-        category: parsed.category,
+        category: category,
         date: parsed.date,
         direction: parsed.direction,
         source: TransactionSource.sms,
         rawSms: m.body,
         reference: parsed.reference,
         bank: parsed.bank,
-        needsReview:
-            !parsed.confident ||
-            (parsed.category == Category.other &&
-                parsed.direction == Direction.debit),
+        needsReview: category == Category.other,
       );
       final dupe =
           knownIds.contains(t.id) ||

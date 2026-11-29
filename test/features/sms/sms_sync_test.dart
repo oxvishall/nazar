@@ -67,6 +67,7 @@ void main() {
         store: stores.store,
         settings: stores.settings,
         sms: stores.sms,
+        categories: stores.categories,
         showIntro: false,
       ),
     );

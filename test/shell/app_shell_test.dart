@@ -13,7 +13,12 @@ void main() {
   ) async {
     final stores = await makeStores();
     await tester.pumpWidget(
-      NazarApp(store: stores.store, settings: stores.settings, sms: stores.sms),
+      NazarApp(
+        store: stores.store,
+        settings: stores.settings,
+        sms: stores.sms,
+        categories: stores.categories,
+      ),
     );
     // The launch logo plays first, then reveals the app.
     expect(find.text('Every rupee, noticed.'), findsOneWidget);
@@ -50,6 +55,7 @@ void main() {
         store: stores.store,
         settings: stores.settings,
         sms: stores.sms,
+        categories: stores.categories,
         showIntro: false,
       ),
     );

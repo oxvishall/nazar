@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:nazar/data/app_scope.dart';
+import 'package:nazar/data/category_store.dart';
+import 'package:nazar/data/repositories/category_repository.dart';
 import 'package:nazar/data/models/transaction.dart';
 import 'package:nazar/data/repositories/transaction_repository.dart';
 import 'package:nazar/data/settings_store.dart';
@@ -20,6 +22,9 @@ class TestStores {
   /// Creates the pair.
   TestStores(this.store, this.settings, this.smsSource)
     : sms = SmsSync(store: store, settings: settings, source: smsSource);
+
+  /// Custom categories and learned rules.
+  CategoryStore get categories => store.categories!;
 
   /// Transactions.
   final TransactionStore store;
@@ -82,9 +87,12 @@ Future<TestStores> makeStores({
   Map<String, Object> prefs = const {},
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
+  final categories = CategoryStore(InMemoryCategoryRepository());
+  await categories.load();
   final store = TransactionStore(
     repository: InMemoryTransactionRepository(transactions),
     clock: () => testNow,
+    categories: categories,
   );
   await store.load();
   return TestStores(store, await SettingsStore.load(), FakeSmsSource());
@@ -96,11 +104,14 @@ Widget wrapApp(TestStores stores, Widget home) {
     settings: stores.settings,
     child: AppScope(
       store: stores.store,
-      child: SmsScope(
-        sync: stores.sms,
-        child: CupertinoApp(
-          builder: (context, child) => ThemeReveal(child: child!),
-          home: home,
+      child: CategoryScope(
+        store: stores.categories,
+        child: SmsScope(
+          sync: stores.sms,
+          child: CupertinoApp(
+            builder: (context, child) => ThemeReveal(child: child!),
+            home: home,
+          ),
         ),
       ),
     ),

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
+import 'categorize.dart';
+import 'category_store.dart';
 import 'models/category.dart';
 import 'models/transaction.dart';
 import 'repositories/transaction_repository.dart';
@@ -14,10 +16,17 @@ class TransactionStore extends ChangeNotifier {
   ///
   /// [clock] defaults to `DateTime.now`; tests pass a fixed clock so
   /// "this month" is predictable.
-  TransactionStore({required this._repository, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  TransactionStore({
+    required this._repository,
+    DateTime Function()? clock,
+    this.categories,
+  }) : _clock = clock ?? DateTime.now;
 
   final TransactionRepository _repository;
+
+  /// Custom categories and learned rules. When set, category corrections are
+  /// remembered and applied to other payments to the same payee.
+  final CategoryStore? categories;
   final DateTime Function() _clock;
   List<Transaction> _transactions = const [];
   bool _loaded = false;
@@ -175,10 +184,63 @@ class TransactionStore extends ChangeNotifier {
   }
 
   /// Changes a transaction's category and marks it as reviewed.
-  Future<void> setCategory(String id, Category category) async {
+  ///
+  /// When [learn] is true (the user chose it) the choice is remembered for
+  /// this payee, and other payments to the same payee that are still in
+  /// Other or waiting for review get it too. Returns how many *other*
+  /// payments were updated.
+  Future<int> setCategory(
+    String id,
+    Category category, {
+    bool learn = true,
+  }) async {
     final t = byId(id);
-    if (t == null) return;
-    await update(t.copyWith(category: category, needsReview: false));
+    if (t == null) return 0;
+    final changed = [t.copyWith(category: category, needsReview: false)];
+    if (learn && categories != null) {
+      await categories!.learn(t.payee, category);
+      final key = payeeKey(t.payee);
+      for (final o in _transactions) {
+        if (o.id == id || payeeKey(o.payee) != key) continue;
+        if (o.category == Category.other || o.needsReview) {
+          changed.add(o.copyWith(category: category, needsReview: false));
+        }
+      }
+    }
+    await _saveChanged(changed);
+    return changed.length - 1;
+  }
+
+  /// Re-runs automatic categorisation on SMS payments still in Other (and
+  /// on money received, which older versions left in Other). Payments the
+  /// user confirmed are left alone. Returns how many changed category.
+  Future<int> recategorize() async {
+    final categorizer = categories?.categorizer ?? const Categorizer();
+    final changed = <Transaction>[];
+    for (final t in _transactions) {
+      if (t.source != TransactionSource.sms || t.category != Category.other) {
+        continue;
+      }
+      if (!t.needsReview && t.isDebit) continue; // user confirmed "Other"
+      final c = categorizer.categorize(
+        t.payee,
+        direction: t.direction,
+        text: t.rawSms,
+      );
+      if (c != Category.other) {
+        changed.add(t.copyWith(category: c, needsReview: false));
+      }
+    }
+    await _saveChanged(changed);
+    return changed.length;
+  }
+
+  Future<void> _saveChanged(List<Transaction> changed) async {
+    if (changed.isEmpty) return;
+    await _repository.saveAll(changed);
+    final byId = {for (final c in changed) c.id: c};
+    _setTransactions([for (final t in _transactions) byId[t.id] ?? t]);
+    notifyListeners();
   }
 
   /// Adds many transactions in one write and one notification (SMS

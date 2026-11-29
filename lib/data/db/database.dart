@@ -79,12 +79,29 @@ class CustomCategories extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// What the user taught by re-categorising a payee (added in schema 3):
+/// future payments to the same payee get the same category.
+@DataClassName('PayeeRuleRow')
+class PayeeRules extends Table {
+  /// Normalised payee (see `payeeKey`).
+  TextColumn get payeeKey => text()();
+
+  /// Category id to use.
+  TextColumn get categoryId => text()();
+
+  /// When the rule was last set.
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {payeeKey};
+}
+
 /// Nazar's on-device SQLite database (file `nazar.sqlite` in the app's
 /// documents folder). Nothing here is ever sent anywhere.
 ///
 /// When the schema changes: bump [schemaVersion] and add a step to
 /// [migration]; never edit an old step.
-@DriftDatabase(tables: [Payments, CustomCategories])
+@DriftDatabase(tables: [Payments, CustomCategories, PayeeRules])
 class NazarDatabase extends _$NazarDatabase {
   /// Opens the database file on the device.
   NazarDatabase() : super(driftDatabase(name: 'nazar'));
@@ -109,8 +126,11 @@ class NazarDatabase extends _$NazarDatabase {
     onUpgrade: (m, from, to) async {
       // v2: remember which bank an SMS payment came from.
       if (from < 2) await m.addColumn(payments, payments.bank);
-      // v3: categories the user creates.
-      if (from < 3) await m.createTable(customCategories);
+      // v3: categories the user creates, and learned payee rules.
+      if (from < 3) {
+        await m.createTable(customCategories);
+        await m.createTable(payeeRules);
+      }
     },
   );
 }
