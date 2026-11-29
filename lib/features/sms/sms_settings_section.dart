@@ -7,6 +7,7 @@ import '../../widgets/toast.dart';
 import 'banks_screen.dart';
 import 'sms_importer.dart';
 import 'sms_sync.dart';
+import '../../widgets/dots_loader.dart';
 
 /// Settings section to turn bank SMS reading on/off, scan now, and see the
 /// banks detected. Hidden on iPhone (no SMS access there).
@@ -139,7 +140,14 @@ class SmsSettingsSection extends StatelessWidget {
           CupertinoListTile(
             leading: const Icon(CupertinoIcons.arrow_2_circlepath),
             title: const Text('Scan now'),
-            trailing: sync.isBusy ? const CupertinoActivityIndicator() : null,
+            trailing: sync.isBusy
+                ? DotsLoader(
+                    color: CupertinoDynamicColor.resolve(
+                      NazarColors.deepMint,
+                      context,
+                    ),
+                  )
+                : null,
             onTap: sync.isBusy
                 ? null
                 : () async {

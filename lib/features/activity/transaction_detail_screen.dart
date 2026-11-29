@@ -10,6 +10,7 @@ import '../categories/apply_category.dart';
 import '../../widgets/category_tile.dart';
 import '../../widgets/transaction_row.dart' show categoryHeroTag;
 import 'activity_screen.dart' show deleteWithUndo;
+import '../../widgets/nazar_button.dart';
 
 /// Opens the detail screen for the transaction with [id] on the current
 /// tab's navigation stack.
@@ -123,12 +124,14 @@ class TransactionDetailScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: NazarSpacing.md),
                 child: Center(
-                  child: CupertinoButton.tinted(
-                    sizeStyle: CupertinoButtonSize.small,
-                    borderRadius: BorderRadius.circular(NazarRadius.pill),
+                  child: NazarButton(
+                    label: 'Looks right',
+                    icon: CupertinoIcons.checkmark_alt,
+                    style: NazarButtonStyle.tinted,
+                    compact: true,
+                    expand: false,
                     onPressed: () =>
                         store.update(t.copyWith(needsReview: false)),
-                    child: const Text('Looks right'),
                   ),
                 ),
               ),

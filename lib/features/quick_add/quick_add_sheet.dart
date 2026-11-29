@@ -10,6 +10,7 @@ import '../categories/category_editor.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/toast.dart';
 import 'quick_add_parser.dart';
+import '../../widgets/nazar_button.dart';
 
 /// Opens the Quick add bottom sheet over the current screen.
 Future<void> showQuickAddSheet(BuildContext context) {
@@ -158,10 +159,9 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
               },
             ),
             const SizedBox(height: NazarSpacing.lg),
-            CupertinoButton.filled(
-              borderRadius: BorderRadius.circular(NazarRadius.pill),
+            NazarButton(
+              label: _draft.isValid ? 'Save' : 'Add an amount to save',
               onPressed: _draft.isValid ? _save : null,
-              child: const Text('Save'),
             ),
           ],
         ),

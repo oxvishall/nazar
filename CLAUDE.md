@@ -46,6 +46,9 @@ flutter run
 - The amount is always the largest, boldest thing on a screen. Everything else is quiet grey.
 - One main action per screen. Tap targets ≥ 44 × 44. 8-point spacing grid. Side margin 16 or 20.
 - Every tappable icon without a text label gets a `Semantics` label.
+- Main action buttons use `NazarButton` (never `CupertinoButton.filled`): its disabled and loading states
+  stay readable. Disabled buttons should say what's missing ("Add an amount to save"). Waiting states use
+  `DotsLoader`, not `CupertinoActivityIndicator`.
 - Format money only with `formatRupees()` from `lib/core/format/currency.dart` (Indian grouping: ₹1,25,000).
 - Copy voice: calm, friendly, short, never scolds. "You're ₹800 over on food", not "You overspent!".
 - Never wrap the tab content in a bottom bar that isn't `GlassTabBar`; end every tab's `slivers` with

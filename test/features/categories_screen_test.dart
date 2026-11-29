@@ -39,13 +39,15 @@ void main() {
     final fields = find.byType(CupertinoTextField);
     await tester.enterText(fields.at(0), 'Pets');
     await tester.pump();
-    // Name alone is not enough: the description is required.
-    final add = find.widgetWithText(CupertinoButton, 'Add category');
-    expect(tester.widget<CupertinoButton>(add).onPressed, isNull);
+    // Name alone is not enough: the button stays disabled and says why.
+    expect(find.text('Add a name and description'), findsOneWidget);
+    await tester.tap(find.text('Add a name and description'));
+    await tester.pump();
+    expect(Category.custom, isEmpty);
 
     await tester.enterText(fields.at(1), 'Supertails, vet, dog food');
     await tester.pump();
-    await tester.tap(add);
+    await tester.tap(find.text('Add category'));
     await tester.pumpAndSettle();
 
     expect(Category.custom.single.label, 'Pets');

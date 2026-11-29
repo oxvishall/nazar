@@ -8,6 +8,7 @@ import '../../data/models/category.dart';
 import '../../widgets/category_tile.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/toast.dart';
+import '../../widgets/nazar_button.dart';
 
 /// Opens the editor to create a category (or edit [existing], a custom one).
 /// Returns the saved category, or null if cancelled or deleted.
@@ -270,10 +271,12 @@ class _CategoryEditorState extends State<CategoryEditor> {
                 ],
               ),
               const SizedBox(height: NazarSpacing.lg),
-              CupertinoButton.filled(
-                borderRadius: BorderRadius.circular(NazarRadius.pill),
-                onPressed: _valid && !_saving ? _save : null,
-                child: Text(widget.existing == null ? 'Add category' : 'Save'),
+              NazarButton(
+                label: _valid
+                    ? (widget.existing == null ? 'Add category' : 'Save')
+                    : 'Add a name and description',
+                loading: _saving,
+                onPressed: _valid ? _save : null,
               ),
               if (widget.existing != null)
                 CupertinoButton(

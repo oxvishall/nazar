@@ -9,6 +9,7 @@ import '../../widgets/pressable.dart';
 import '../../widgets/toast.dart';
 import 'export_report.dart';
 import 'export_service.dart';
+import '../../widgets/nazar_button.dart';
 
 /// Opens the export screen on the current tab's stack.
 void openExportScreen(BuildContext context) {
@@ -148,26 +149,16 @@ class _ExportScreenState extends State<ExportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CupertinoButton.filled(
+                  NazarButton(
                     key: _buttonKey,
-                    borderRadius: BorderRadius.circular(NazarRadius.pill),
-                    onPressed: report.isEmpty || _busy
+                    icon: report.isEmpty
                         ? null
-                        : () => _export(report),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: _busy
-                          ? const CupertinoActivityIndicator(
-                              key: ValueKey('busy'),
-                              color: NazarColors.onTile,
-                            )
-                          : Text(
-                              report.isEmpty
-                                  ? 'Nothing to export'
-                                  : 'Export ${_format.label} & share',
-                              key: ValueKey('${_format.name}${report.isEmpty}'),
-                            ),
-                    ),
+                        : CupertinoIcons.square_arrow_up,
+                    label: report.isEmpty
+                        ? 'Nothing to export'
+                        : 'Export ${_format.label} & share',
+                    loading: _busy,
+                    onPressed: report.isEmpty ? null : () => _export(report),
                   ),
                   const SizedBox(height: NazarSpacing.xs),
                   Text(
