@@ -15,6 +15,7 @@ flutter pub get
 flutter analyze        # must report "No issues found!" before every commit
 flutter test           # must pass before every commit
 dart format lib test   # format before committing
+dart run build_runner build --delete-conflicting-outputs   # after changing the database schema
 flutter run
 ```
 
@@ -76,6 +77,12 @@ flutter run
 - Prefer no new packages. If one is needed, say why in the commit body and update the stack table in
   `docs/ARCHITECTURE.md`.
 - Pure logic (parsing, formatting, categorizing, totals) gets unit tests in `test/` mirroring `lib/`.
+- Database: never edit an existing migration step; bump `schemaVersion` and add one. Enum values are stored
+  by name, so never rename them. Regenerate `database.g.dart` with build_runner and commit it.
+- Fonts: the app font comes from the theme (`buildNazarTheme(fontFamily:)`). Never set `fontFamily` in a
+  screen; NazarText styles inherit it, so both the Nazar (Poppins) and System choices keep working.
+- Pages pushed inside a tab (detail screens) automatically hide the tab bar; don't add their own
+  bottom bars, and use `SafeArea` for the bottom edge.
 
 ## Privacy rules (non-negotiable)
 

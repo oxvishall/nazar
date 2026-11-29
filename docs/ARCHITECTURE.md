@@ -14,7 +14,8 @@ lib/
     format/                     Formatting helpers (rupees, dates)
   data/
     models/                     Immutable domain models: Transaction, Category
-    repositories/               Storage interfaces + implementations (in-memory now, Drift later)
+    db/                         Drift (SQLite) database: payments table, migrations (database.g.dart is generated)
+    repositories/               TransactionRepository: Drift implementation (app) + in-memory (tests), sample data
     transaction_store.dart      ChangeNotifier the UI talks to; wraps a repository
     app_scope.dart              InheritedNotifier that exposes the store to the widget tree
     settings_store.dart         SettingsStore (theme mode, budget; SharedPreferences) + SettingsScope
@@ -41,14 +42,17 @@ docs/                           Build plan, architecture
 ## Data flow
 
 ```
-Repository (in-memory → Drift)  ⇄  TransactionStore (ChangeNotifier)  ⇄  AppScope  ⇄  Screens
+nazar.sqlite (on device)  ⇄  DriftTransactionRepository  ⇄  TransactionStore (ChangeNotifier)  ⇄  AppScope  ⇄  Screens
 ```
 
 - Screens call `AppScope.of(context)` to get the `TransactionStore`, read derived data from it
   (month total, grouped by day, totals by category) and call its methods to change data.
 - The store notifies listeners after every change; `AppScope` is an `InheritedNotifier`, so dependent widgets
   rebuild automatically.
-- Swapping the in-memory repository for Drift (SQLite) only touches `lib/data/repositories/` and `main.dart`.
+- The store keeps all payments in memory (newest first) and writes every change through to SQLite, so
+  screens stay synchronous and fast while data survives restarts.
+- Schema changes: edit `lib/data/db/database.dart`, bump `schemaVersion`, add a migration step, then run
+  `dart run build_runner build --delete-conflicting-outputs` and commit the regenerated `database.g.dart`.
 
 ## Packages
 
@@ -60,6 +64,7 @@ Repository (in-memory → Drift)  ⇄  TransactionStore (ChangeNotifier)  ⇄  A
 | pdf | Builds PDF exports on device (with bundled Noto Sans for the ₹ glyph) |
 | share_plus | System share sheet to save or send an export |
 | path_provider | Temporary folder for export files |
+| drift, drift_flutter (+ drift_dev, build_runner) | On-device SQLite database for payments |
 
 No state-management package: `ChangeNotifier` + `InheritedNotifier` is enough at this size.
 
@@ -79,8 +84,8 @@ Build order from the plan:
   - [x] Interaction pass: week chart, review flow, undo toasts, context menu, hero, motion
   - [x] Animated launch logo
   - [x] Export to Excel / PDF (24 h, 7 days, month, 6 months, year)
-  - [ ] Local database (Drift)
-  - [ ] Inter font on Android
+  - [x] Local database (Drift / SQLite)
+  - [x] Nazar text style (Poppins) with a System option
 - [ ] 2. SMS on Android
 - [ ] 3. AI layer
 - [ ] 4. Insights
