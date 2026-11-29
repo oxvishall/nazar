@@ -121,6 +121,18 @@ Launch only after 10 friends have used it daily for two weeks.
 4. **Insights (week 6):** reports, budgets, monthly summary, Ask.
 5. **iPhone path and polish (weeks 7–8):** Shortcuts setup guide, export, onboarding, dark mode check, test with 10 friends.
 
+**Future: monthly report, saved automatically**
+
+On the 1st of each month Nazar builds last month's report (the same Excel or PDF as Settings → Export) and
+saves it without the user doing anything: a quiet notification says "Your November report is ready", and
+tapping it opens the file.
+
+- Settings toggle: **Monthly report** on/off, format (Excel or PDF), and where to save (Downloads on
+  Android, Files on iPhone, or a folder the user picks).
+- Runs on the device in the background (Android WorkManager, iOS background tasks); nothing is uploaded.
+- If the phone was off on the 1st, it catches up the next time the app runs and never skips a month.
+- Keeps the last 12 reports; older ones are deleted unless the user moved them.
+
 **Play Store note:** Google only allows SMS access for certain uses and asks apps to fill in a Permissions
 Declaration Form. Check the current rules for SMS-based money management before publishing, and keep a manual
 mode so the app still works if SMS access is declined.

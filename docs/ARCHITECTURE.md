@@ -27,6 +27,8 @@ lib/
     insights/                   Reports (Week / Month / Year by category, vs previous period)
     quick_add/                  Quick add sheet + rule-based phrase parser
     review/                     Card-by-card review of payments that need a category check
+    export/                     Export report model + Excel/PDF builders + share (Settings → Export)
+    intro/                      Animated logo played once at launch
     settings/                   Appearance, budget, about
   widgets/                      Shared widgets: rows, tiles, Pressable, AnimatedRupees, FadeSlideIn,
                                 toast, NazarEye (live logo), ThemeReveal
@@ -54,6 +56,10 @@ Repository (in-memory → Drift)  ⇄  TransactionStore (ChangeNotifier)  ⇄  A
 | --- | --- |
 | cupertino_icons | iOS icon set |
 | shared_preferences | Small on-device key-value storage for settings (theme, budget) |
+| excel | Builds .xlsx exports on device |
+| pdf | Builds PDF exports on device (with bundled Noto Sans for the ₹ glyph) |
+| share_plus | System share sheet to save or send an export |
+| path_provider | Temporary folder for export files |
 
 No state-management package: `ChangeNotifier` + `InheritedNotifier` is enough at this size.
 
@@ -71,9 +77,12 @@ Build order from the plan:
   - [x] Branding: logo, icons, splash, cover, poster, store graphics
   - [x] Appearance setting (System / Light / Dark) with persisted settings
   - [x] Interaction pass: week chart, review flow, undo toasts, context menu, hero, motion
+  - [x] Animated launch logo
+  - [x] Export to Excel / PDF (24 h, 7 days, month, 6 months, year)
   - [ ] Local database (Drift)
   - [ ] Inter font on Android
 - [ ] 2. SMS on Android
 - [ ] 3. AI layer
 - [ ] 4. Insights
 - [ ] 5. iPhone path and polish
+- [ ] Future: monthly report saved automatically (see build plan)
