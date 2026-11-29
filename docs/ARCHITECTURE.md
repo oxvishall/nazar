@@ -18,6 +18,8 @@ lib/
     repositories/               TransactionRepository: Drift implementation (app) + in-memory (tests), sample data
     transaction_store.dart      ChangeNotifier the UI talks to; wraps a repository
     app_scope.dart              InheritedNotifier that exposes the store to the widget tree
+    category_store.dart         CategoryStore: custom categories + learned payee rules, CategoryScope
+    categorize.dart             Categorizer: rules → cash/charges → income → custom → merchants → mandates → people
     settings_store.dart         SettingsStore (theme mode, budget; SharedPreferences) + SettingsScope
   shell/
     app_shell.dart              4 tabs in an IndexedStack (own navigators), fade-through on switch
@@ -30,6 +32,7 @@ lib/
     review/                     Card-by-card review of payments that need a category check
     export/                     Export report model + Excel/PDF builders + share (Settings → Export)
     intro/                      Animated logo played once at launch
+    categories/                 Categories screen, editor (custom categories), applyCategory (learn + toast)
     sms/                        Bank SMS: parser, importer (de-dup), sync service, Android source, Settings UI
     settings/                   Appearance, budget, about
   widgets/                      Shared widgets: rows, tiles, Pressable, AnimatedRupees, FadeSlideIn,
@@ -100,6 +103,8 @@ Build order from the plan:
   - [x] Export to Excel / PDF (24 h, 7 days, month, 6 months, year)
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option
+  - [x] 19 built-in categories, custom categories (with required description), learning from corrections
+  - [x] Browse previous months (Activity chips) and periods (Insights navigator)
 - [ ] 2. SMS on Android
   - [x] Rule-based parser (HDFC, SBI, ICICI, Axis, SBI Card, Paytm formats + generic), 34 format tests
   - [x] Import with de-duplication (stable id, reference, 3-minute window)

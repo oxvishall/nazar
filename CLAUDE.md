@@ -79,6 +79,9 @@ flutter run
 - Pure logic (parsing, formatting, categorizing, totals) gets unit tests in `test/` mirroring `lib/`.
 - Database: never edit an existing migration step; bump `schemaVersion` and add one. Enum values are stored
   by name, so never rename them. Regenerate `database.g.dart` with build_runner and commit it.
+- Categories are data (`Category`, looked up by id via `Category.byId`). Never rename a built-in id. All
+  automatic categorisation goes through `Categorizer` (lib/data/categorize.dart); add merchants there with a test.
+  User corrections go through `TransactionStore.setCategory` (learns the payee) via `applyCategory`.
 - Fonts: the app font comes from the theme (`buildNazarTheme(fontFamily:)`). Never set `fontFamily` in a
   screen; NazarText styles inherit it, so both the Nazar (Poppins) and System choices keep working.
 - Pages pushed inside a tab (detail screens) automatically hide the tab bar; don't add their own
