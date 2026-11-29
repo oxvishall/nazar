@@ -10,8 +10,8 @@ import 'glass_tab_bar.dart';
 /// The 4-tab layout (Home, Activity, Insights, Settings) with a floating
 /// [GlassTabBar] over the content.
 ///
-/// Each tab has its own [CupertinoTabView] (own navigation stack) and is kept
-/// alive in an [IndexedStack], so switching tabs keeps scroll position and
+/// Each tab has its own [CupertinoTabView] (own navigation stack), is built
+/// the first time it is opened and then kept alive in an [IndexedStack], so switching tabs keeps scroll position and
 /// pushed screens. Content scrolls *under* the bar so the glass has something
 /// to blur; the bottom of [MediaQuery.padding] is raised by the bar's height
 /// so screens can leave room at the end (see `SliverBottomInset`).
@@ -57,6 +57,11 @@ class _AppShellState extends State<AppShell>
   );
   int _index = 0;
 
+  /// Tabs that have been opened at least once. Others are not built until
+  /// first visited, which keeps launch light and avoids laying out hidden
+  /// tabs while Android briefly reports a zero-size window at startup.
+  final _visited = <int>{0};
+
   /// Drives the fade-through when switching tabs.
   late final AnimationController _switch;
 
@@ -80,7 +85,10 @@ class _AppShellState extends State<AppShell>
     if (index == _index) {
       _navigatorKeys[index].currentState?.popUntil((r) => r.isFirst);
     } else {
-      setState(() => _index = index);
+      setState(() {
+        _index = index;
+        _visited.add(index);
+      });
       _switch.forward(from: 0);
     }
   }

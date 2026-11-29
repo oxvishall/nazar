@@ -77,92 +77,108 @@ class _ExportScreenState extends State<ExportScreen> {
         previousPageTitle: 'Settings',
       ),
       child: SafeArea(
-        child: ListView(
+        child: Column(
           children: [
-            CupertinoListSection.insetGrouped(
-              header: const Text('Period'),
-              children: [
-                for (final r in ExportRange.values)
-                  _RangeTile(
-                    range: r,
-                    selected: r == _range,
-                    report: reportFor(r),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _range = r);
-                    },
-                  ),
-              ],
-            ),
-            CupertinoListSection.insetGrouped(
-              header: const Text('Format'),
-              hasLeading: false,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(NazarSpacing.md),
-                  child: Row(
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: NazarSpacing.md),
+                children: [
+                  CupertinoListSection.insetGrouped(
+                    header: const Text('Period'),
                     children: [
-                      for (final (i, f) in ExportFormat.values.indexed) ...[
-                        if (i > 0) const SizedBox(width: NazarSpacing.sm),
-                        Expanded(
-                          child: _FormatCard(
-                            format: f,
-                            selected: f == _format,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _format = f);
-                            },
-                          ),
+                      for (final r in ExportRange.values)
+                        _RangeTile(
+                          range: r,
+                          selected: r == _range,
+                          report: reportFor(r),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _range = r);
+                          },
                         ),
-                      ],
                     ],
                   ),
-                ),
-              ],
+                  CupertinoListSection.insetGrouped(
+                    header: const Text('Format'),
+                    hasLeading: false,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(NazarSpacing.md),
+                        child: Row(
+                          children: [
+                            for (final (i, f)
+                                in ExportFormat.values.indexed) ...[
+                              if (i > 0) const SizedBox(width: NazarSpacing.sm),
+                              Expanded(
+                                child: _FormatCard(
+                                  format: f,
+                                  selected: f == _format,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _format = f);
+                                  },
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NazarSpacing.lg,
+                      NazarSpacing.md,
+                      NazarSpacing.lg,
+                      0,
+                    ),
+                    child: _Preview(report: report, format: _format),
+                  ),
+                ],
+              ),
             ),
+            // Pinned above the tab bar so the main action is always visible.
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 NazarSpacing.lg,
-                NazarSpacing.md,
+                NazarSpacing.xs,
                 NazarSpacing.lg,
-                0,
+                NazarSpacing.sm,
               ),
-              child: _Preview(report: report, format: _format),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(NazarSpacing.lg),
-              child: CupertinoButton.filled(
-                key: _buttonKey,
-                borderRadius: BorderRadius.circular(NazarRadius.pill),
-                onPressed: report.isEmpty || _busy
-                    ? null
-                    : () => _export(report),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: _busy
-                      ? const CupertinoActivityIndicator(
-                          key: ValueKey('busy'),
-                          color: NazarColors.onTile,
-                        )
-                      : Text(
-                          report.isEmpty
-                              ? 'Nothing to export'
-                              : 'Export ${_format.label} & share',
-                          key: ValueKey('${_format.name}${report.isEmpty}'),
-                        ),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CupertinoButton.filled(
+                    key: _buttonKey,
+                    borderRadius: BorderRadius.circular(NazarRadius.pill),
+                    onPressed: report.isEmpty || _busy
+                        ? null
+                        : () => _export(report),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: _busy
+                          ? const CupertinoActivityIndicator(
+                              key: ValueKey('busy'),
+                              color: NazarColors.onTile,
+                            )
+                          : Text(
+                              report.isEmpty
+                                  ? 'Nothing to export'
+                                  : 'Export ${_format.label} & share',
+                              key: ValueKey('${_format.name}${report.isEmpty}'),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: NazarSpacing.xs),
+                  Text(
+                    'Made on this phone. Nothing is uploaded; you choose '
+                    'where to save or send it.',
+                    textAlign: TextAlign.center,
+                    style: NazarText.caption.resolve(context),
+                  ),
+                ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.xl),
-              child: Text(
-                'The report is made on this phone. Nothing is uploaded; you '
-                'choose where to save or send it.',
-                textAlign: TextAlign.center,
-                style: NazarText.caption.resolve(context),
-              ),
-            ),
-            const SizedBox(height: NazarSpacing.xl),
           ],
         ),
       ),
