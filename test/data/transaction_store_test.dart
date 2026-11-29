@@ -1,0 +1,135 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/data/models/category.dart';
+import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/data/repositories/transaction_repository.dart';
+import 'package:nazar/data/transaction_store.dart';
+
+void main() {
+  final now = DateTime(2026, 11, 20, 12);
+
+  Transaction tx(
+    String id,
+    int paise,
+    DateTime date, {
+    Category category = Category.food,
+    Direction direction = Direction.debit,
+    String payee = 'Shop',
+    bool needsReview = false,
+  }) => Transaction(
+    id: id,
+    amountPaise: paise,
+    payee: payee,
+    category: category,
+    date: date,
+    direction: direction,
+    needsReview: needsReview,
+  );
+
+  Future<TransactionStore> storeWith(List<Transaction> seed) async {
+    final store = TransactionStore(
+      repository: InMemoryTransactionRepository(seed),
+      clock: () => now,
+      monthlyBudgetPaise: 100000,
+    );
+    await store.load();
+    return store;
+  }
+
+  test('sorts newest first', () async {
+    final store = await storeWith([
+      tx('a', 100, DateTime(2026, 11, 1)),
+      tx('b', 100, DateTime(2026, 11, 19)),
+      tx('c', 100, DateTime(2026, 11, 10)),
+    ]);
+    expect(store.transactions.map((t) => t.id), ['b', 'c', 'a']);
+  });
+
+  test('spentInMonth counts only debits in the current month', () async {
+    final store = await storeWith([
+      tx('a', 25000, DateTime(2026, 11, 2)),
+      tx('b', 5000, DateTime(2026, 11, 3), direction: Direction.credit),
+      tx('c', 9900, DateTime(2026, 10, 30)),
+    ]);
+    expect(store.spentInMonth(), 25000);
+    expect(store.budgetUsed, 0.25);
+  });
+
+  test('groupedByDay groups and filters', () async {
+    final store = await storeWith([
+      tx('a', 100, DateTime(2026, 11, 20, 9), payee: 'Swiggy'),
+      tx(
+        'b',
+        200,
+        DateTime(2026, 11, 20, 8),
+        payee: 'Uber',
+        category: Category.travel,
+      ),
+      tx('c', 300, DateTime(2026, 11, 19), payee: 'Swiggy'),
+    ]);
+    final all = store.groupedByDay();
+    expect(all.length, 2);
+    expect(all.first.transactions.map((t) => t.id), ['a', 'b']);
+    expect(all.first.spentPaise, 300);
+
+    expect(
+      store.groupedByDay(query: 'swig').expand((g) => g.transactions).length,
+      2,
+    );
+    expect(
+      store
+          .groupedByDay(category: Category.travel)
+          .single
+          .transactions
+          .single
+          .id,
+      'b',
+    );
+  });
+
+  test('totalsByCategory sums debits in range, largest first', () async {
+    final store = await storeWith([
+      tx('a', 100, DateTime(2026, 11, 5)),
+      tx('b', 500, DateTime(2026, 11, 6), category: Category.bills),
+      tx('c', 300, DateTime(2026, 11, 7)),
+      tx('d', 999, DateTime(2026, 10, 7), category: Category.bills),
+    ]);
+    final totals = store.totalsByCategory(
+      DateTime(2026, 11),
+      DateTime(2026, 12),
+    );
+    expect(totals.map((t) => (t.category, t.amountPaise)), [
+      (Category.bills, 500),
+      (Category.food, 400),
+    ]);
+  });
+
+  test('mutations update state and notify', () async {
+    final store = await storeWith([
+      tx(
+        'a',
+        100,
+        DateTime(2026, 11, 5),
+        category: Category.other,
+        needsReview: true,
+      ),
+    ]);
+    var notified = 0;
+    store.addListener(() => notified++);
+
+    expect(store.needsReviewCount, 1);
+    await store.setCategory('a', Category.shopping);
+    expect(store.byId('a')!.category, Category.shopping);
+    expect(store.needsReviewCount, 0);
+
+    final added = await store.addManual(
+      amountPaise: 20000,
+      payee: 'Petrol',
+      category: Category.fuel,
+    );
+    expect(store.transactions.first.id, added.id);
+
+    await store.delete('a');
+    expect(store.byId('a'), isNull);
+    expect(notified, 3);
+  });
+}

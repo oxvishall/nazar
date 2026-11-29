@@ -1,0 +1,95 @@
+import 'category.dart';
+
+/// Whether money left or entered the account.
+enum Direction {
+  /// Money spent (counts toward spending totals).
+  debit,
+
+  /// Money received (refunds, salary). Not counted as spending.
+  credit,
+}
+
+/// How a transaction got into the app.
+enum TransactionSource {
+  /// Parsed from a bank SMS (Android receiver or iPhone Shortcut).
+  sms,
+
+  /// Typed or spoken by the user in Quick add.
+  manual,
+}
+
+/// One payment. Immutable; use [copyWith] to change fields.
+class Transaction {
+  /// Creates a transaction. [amountPaise] must be positive; [direction] says
+  /// which way the money moved.
+  const Transaction({
+    required this.id,
+    required this.amountPaise,
+    required this.payee,
+    required this.category,
+    required this.date,
+    this.direction = Direction.debit,
+    this.source = TransactionSource.manual,
+    this.note,
+    this.rawSms,
+    this.needsReview = false,
+  }) : assert(amountPaise > 0, 'amountPaise must be positive');
+
+  /// Stable unique id.
+  final String id;
+
+  /// Amount in paise (₹1 = 100). Always positive.
+  final int amountPaise;
+
+  /// Who was paid or who paid, e.g. "Swiggy".
+  final String payee;
+
+  /// Assigned category.
+  final Category category;
+
+  /// When the payment happened (local time).
+  final DateTime date;
+
+  /// Debit (spent) or credit (received).
+  final Direction direction;
+
+  /// Where the transaction came from.
+  final TransactionSource source;
+
+  /// Optional user note.
+  final String? note;
+
+  /// Original SMS text, kept on the phone only so the user can check parsing.
+  final String? rawSms;
+
+  /// True when the app is unsure of the category or parse and wants the user
+  /// to confirm.
+  final bool needsReview;
+
+  /// True for money spent.
+  bool get isDebit => direction == Direction.debit;
+
+  /// Returns a copy with the given fields replaced.
+  Transaction copyWith({
+    int? amountPaise,
+    String? payee,
+    Category? category,
+    DateTime? date,
+    Direction? direction,
+    String? note,
+    bool? needsReview,
+  }) {
+    return Transaction(
+      id: id,
+      amountPaise: amountPaise ?? this.amountPaise,
+      payee: payee ?? this.payee,
+      category: category ?? this.category,
+      date: date ?? this.date,
+      direction: direction ?? this.direction,
+      source: source,
+      note: note ?? this.note,
+      rawSms: rawSms,
+      needsReview: needsReview ?? this.needsReview,
+    );
+  }
+}

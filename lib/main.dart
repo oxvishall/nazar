@@ -14,9 +14,7 @@ class NazarApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return const CupertinoApp(
       title: 'Nazar',
-      home: CupertinoPageScaffold(
-        child: Center(child: Text('nazar')),
-      ),
+      home: CupertinoPageScaffold(child: Center(child: Text('nazar'))),
     );
   }
 }
