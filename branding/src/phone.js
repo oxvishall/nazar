@@ -17,14 +17,29 @@ const svg = (p, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" 
 const row = (bg, ic, name, sub, amt) =>
   `<div class="row"><div class="tile" style="background:${bg}">${svg(icon[ic])}</div><div style="flex:1"><div style="font-size:15px">${name}</div><div class="muted" style="font-size:12px">${sub}</div></div><div class="amt">${amt}</div></div>`;
 
+// Mirrors the current Home screen: summary card, review chip, scrubbable
+// week chart, latest payments and the floating liquid-glass tab bar.
+const bars = [
+  ['M', 18], ['T', 30], ['W', 8], ['T', 52], ['F', 100], ['S', 78], ['S', 46, true],
+];
+const week = () => `
+  <div class="week">
+    <div class="wk-head"><div><div class="muted" style="font-size:11px">Today</div><div style="font-size:19px;font-weight:700">₹850</div></div>
+      <div style="text-align:right"><div class="muted" style="font-size:11px">Last 7 days</div><div style="font-size:13px;font-weight:600;color:#6C6C70">₹5,677</div></div></div>
+    <div class="wk-bars">${bars.map(([d, h, on]) => `
+      <div class="wk-col"><div class="wk-bar${on ? ' on' : ''}" style="height:${Math.max(h, 6)}%"></div>
+      <div class="wk-d${on ? ' on' : ''}">${d}</div></div>`).join('')}</div>
+  </div>`;
+
 const screen = () => `
 <div class="screen"><div class="island"></div>
-  <div class="lt">Home</div>
+  <div class="nav"><div class="lt">Home</div><div class="plus">+</div></div>
   <div class="card">
-    <div style="flex:1"><div class="muted" style="font-size:13px">Spent in November</div><div class="hero">₹18,240</div><div style="font-size:12px;color:#17785A;font-weight:600">₹11,760 left of ₹30,000</div></div>
-    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="#E5E5EA" stroke-width="8"/><circle cx="32" cy="32" r="26" fill="none" stroke="#34C759" stroke-width="8" stroke-linecap="round" stroke-dasharray="100 164" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#1C1C1E">61%</text></svg>
+    <div style="flex:1"><div class="muted" style="font-size:12px">Spent in November</div><div class="hero">₹18,240</div><div class="muted" style="font-size:11px">₹11,760 left of ₹30,000</div></div>
+    <svg width="60" height="60" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="none" stroke="#E5E5EA" stroke-width="7"/><circle cx="32" cy="32" r="27" fill="none" stroke="#34C759" stroke-width="7" stroke-linecap="round" stroke-dasharray="103 170" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#1C1C1E">61%</text></svg>
   </div>
-  <span class="chip">2 need review</span>
+  <span class="chip">✦ 2 need review ›</span>
+  ${week()}
   <div class="sec">Latest</div>
   <div class="list">
     ${row('#FFD6BA','cart','Swiggy','Food · 1:10 PM','₹250')}
