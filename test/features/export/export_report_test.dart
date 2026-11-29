@@ -27,15 +27,28 @@ void main() {
       expect(ExportRange.week.startFrom(now), DateTime(2026, 11, 22, 14, 30));
     });
 
-    test('month ranges keep day and time, clamping short months', () {
-      expect(ExportRange.month.startFrom(now), DateTime(2026, 10, 29, 14, 30));
+    test('this month and last month are calendar months', () {
+      expect(ExportRange.month.startFrom(now), DateTime(2026, 11));
+      expect(ExportRange.month.endFrom(now), now);
+      expect(ExportRange.lastMonth.startFrom(now), DateTime(2026, 10));
+      expect(
+        ExportRange.lastMonth.endFrom(now),
+        DateTime(2026, 11).subtract(const Duration(microseconds: 1)),
+      );
+      expect(
+        ExportRange.lastMonth.startFrom(DateTime(2026, 1, 5)),
+        DateTime(2025, 12),
+      );
+    });
+
+    test('long ranges keep day and time, clamping short months', () {
       expect(
         ExportRange.sixMonths.startFrom(now),
         DateTime(2026, 5, 29, 14, 30),
       );
       expect(ExportRange.year.startFrom(now), DateTime(2025, 11, 29, 14, 30));
       expect(
-        ExportRange.month.startFrom(DateTime(2026, 3, 31)),
+        ExportRange.sixMonths.startFrom(DateTime(2026, 8, 31)),
         DateTime(2026, 2, 28),
       );
     });
@@ -80,5 +93,33 @@ void main() {
       (DateTime(2026, 7), 300),
       (DateTime(2026, 11), 300),
     ]);
+  });
+
+  test('This month matches Home: calendar month, excluded left out', () {
+    final all = [
+      tx('a', 25000, DateTime(2026, 11, 1, 0, 5)),
+      tx('b', 10000, DateTime(2026, 10, 30)), // last month, within 30 days
+      tx('c', 300000, DateTime(2026, 11, 2), direction: Direction.credit),
+      tx('d', 50000, DateTime(2026, 11, 3)).copyWith(excluded: true),
+    ];
+    final report = ExportReport.build(
+      all: all,
+      range: ExportRange.month,
+      now: now,
+    );
+    expect(report.transactions.map((t) => t.id), ['a', 'c', 'd']);
+    expect(report.spentPaise, 25000);
+    expect(report.receivedPaise, 300000);
+    expect(report.netPaise, 275000);
+    expect(report.paymentCount, 1);
+    expect(report.fileStem, 'nazar-report-2026-11');
+
+    final last = ExportReport.build(
+      all: all,
+      range: ExportRange.lastMonth,
+      now: now,
+    );
+    expect(last.transactions.map((t) => t.id), ['b']);
+    expect(last.fileStem, 'nazar-report-2026-10');
   });
 }

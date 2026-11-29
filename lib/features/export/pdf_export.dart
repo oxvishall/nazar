@@ -165,11 +165,11 @@ pw.Widget _summary(ExportReport r) {
 
   return pw.Row(
     children: [
-      tile('Total spent', formatRupees(r.spentPaise), hero: true),
+      tile('Money out', formatRupees(r.spentPaise), hero: true),
       pw.SizedBox(width: 8),
-      tile('Received', formatRupees(r.receivedPaise)),
+      tile('Money in', formatRupees(r.receivedPaise)),
       pw.SizedBox(width: 8),
-      tile('Payments', '${r.paymentCount}'),
+      tile('Net', formatSignedRupees(r.netPaise)),
       pw.SizedBox(width: 8),
       tile('Average per day', formatRupees(r.averagePerDayPaise)),
     ],
@@ -343,12 +343,17 @@ pw.Widget _transactionsTable(ExportReport r) {
           children: [
             _cell(formatDateTime(t.date), style: _tdMuted),
             _cell(t.payee),
-            _cell(t.category.label),
+            _cell(
+              t.excluded
+                  ? '${t.category.label} (not counted)'
+                  : t.category.label,
+            ),
             _cell(t.note ?? '', style: _tdMuted),
             _cell(
-              t.isDebit
-                  ? formatRupees(t.amountPaise, showPaise: true)
-                  : '+${formatRupees(t.amountPaise, showPaise: true)}',
+              formatSignedRupees(
+                t.isDebit ? -t.amountPaise : t.amountPaise,
+                showPaise: true,
+              ),
               style: t.isDebit
                   ? _td
                   : pw.TextStyle(
@@ -365,7 +370,7 @@ pw.Widget _transactionsTable(ExportReport r) {
         '',
         '',
         '',
-        formatRupees(r.receivedPaise - r.spentPaise, showPaise: true),
+        formatSignedRupees(r.netPaise, showPaise: true),
       ], right),
     ],
   );

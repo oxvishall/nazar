@@ -36,15 +36,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Last 24 hours'), findsOneWidget);
-    expect(find.text('1 payment · ₹250'), findsNWidgets(2)); // 24 h, 7 days
-    expect(find.text('2 payments · ₹1,250'), findsNWidgets(3));
+    // 24 h, 7 days, this month (rent was in October)
+    expect(find.text('1 payment · ₹250'), findsNWidgets(3));
+    expect(find.text('1 payment · ₹1,000'), findsOneWidget); // last month
+    expect(find.text('2 payments · ₹1,250'), findsNWidgets(2));
     expect(find.text('Export Excel & share'), findsOneWidget);
-    expect(find.text('nazar-report-1m-2026-11-20.xlsx'), findsOneWidget);
+    expect(find.text('nazar-report-2026-11.xlsx'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel(RegExp('^PDF')));
     await tester.pumpAndSettle();
     expect(find.text('Export PDF & share'), findsOneWidget);
-    expect(find.text('nazar-report-1m-2026-11-20.pdf'), findsOneWidget);
+    expect(find.text('nazar-report-2026-11.pdf'), findsOneWidget);
 
     await tester.tap(find.text('Last 24 hours'));
     await tester.pumpAndSettle();

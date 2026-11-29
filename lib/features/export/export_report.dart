@@ -10,8 +10,12 @@ enum ExportRange {
   /// The last 7 days up to now.
   week('Last 7 days', '7d'),
 
-  /// The last month (same day and time last month) up to now.
-  month('Last month', '1m'),
+  /// This calendar month: the 1st at midnight up to now. Matches the
+  /// "Spent in November" number on Home.
+  month('This month', 'month'),
+
+  /// The whole previous calendar month.
+  lastMonth('Last month', 'last-month'),
 
   /// The last 6 months up to now.
   sixMonths('Last 6 months', '6m'),
@@ -27,14 +31,24 @@ enum ExportRange {
   /// Short tag used in file names, e.g. "1m".
   final String short;
 
-  /// Start of the range ending at [now] (inclusive).
+  /// Start of the range, as seen at [now] (inclusive).
   DateTime startFrom(DateTime now) => switch (this) {
     ExportRange.day => now.subtract(const Duration(hours: 24)),
     ExportRange.week => now.subtract(const Duration(days: 7)),
-    ExportRange.month => _monthsBack(now, 1),
+    ExportRange.month => DateTime(now.year, now.month),
+    ExportRange.lastMonth => DateTime(now.year, now.month - 1),
     ExportRange.sixMonths => _monthsBack(now, 6),
     ExportRange.year => _monthsBack(now, 12),
   };
+
+  /// End of the range, as seen at [now] (inclusive): now, or the last
+  /// moment of last month.
+  DateTime endFrom(DateTime now) => this == ExportRange.lastMonth
+      ? DateTime(now.year, now.month).subtract(const Duration(microseconds: 1))
+      : now;
+
+  /// True for ranges that are exactly one calendar month.
+  bool get isCalendarMonth => this == month || this == lastMonth;
 
   /// Whether the daily breakdown should be grouped by month instead (long
   /// ranges would otherwise give hundreds of rows).
@@ -113,13 +127,14 @@ class ExportReport {
     required DateTime now,
   }) {
     final from = range.startFrom(now);
+    final to = range.endFrom(now);
     final items =
-        all
-            .where((t) => !t.date.isBefore(from) && !t.date.isAfter(now))
-            .toList()
+        all.where((t) => !t.date.isBefore(from) && !t.date.isAfter(to)).toList()
           ..sort((a, b) => a.date.compareTo(b.date));
 
-    final debits = items.where((t) => t.isDebit);
+    // Same rule as Home and Insights: excluded payments are listed but not
+    // counted.
+    final debits = items.where((t) => t.countsAsSpend);
     final spent = debits.fold(0, (sum, t) => sum + t.amountPaise);
 
     final byCat = <Category, (int, int)>{};
@@ -154,7 +169,7 @@ class ExportReport {
     return ExportReport._(
       range: range,
       from: from,
-      to: now,
+      to: to,
       generatedAt: now,
       transactions: List.unmodifiable(items),
       categories: List.unmodifiable(categories),
@@ -183,16 +198,19 @@ class ExportReport {
   /// Spending per day (or per month for 6 months / 1 year), oldest first.
   final List<PeriodLine> periods;
 
-  /// Total spent (debits), in paise.
+  /// Money out (counted debits), in paise.
   int get spentPaise => categories.fold(0, (sum, c) => sum + c.paise);
 
-  /// Total received (credits: refunds, transfers in), in paise.
+  /// Money in (counted credits: salary, refunds, transfers in), in paise.
   int get receivedPaise => transactions
-      .where((t) => !t.isDebit)
+      .where((t) => t.countsAsIncome)
       .fold(0, (sum, t) => sum + t.amountPaise);
 
-  /// Number of debits.
-  int get paymentCount => transactions.where((t) => t.isDebit).length;
+  /// Money in minus money out: negative when more went out.
+  int get netPaise => receivedPaise - spentPaise;
+
+  /// Number of counted debits.
+  int get paymentCount => transactions.where((t) => t.countsAsSpend).length;
 
   /// Average spent per day over the range, in paise.
   int get averagePerDayPaise {
@@ -205,9 +223,13 @@ class ExportReport {
   /// True when there is nothing in the period.
   bool get isEmpty => transactions.isEmpty;
 
-  /// Suggested file name without extension, e.g. "nazar-report-1m-2026-11-29".
+  /// Suggested file name without extension: "nazar-report-2026-11" for a
+  /// calendar month, else e.g. "nazar-report-7d-2026-11-29".
   String get fileStem {
     String two(int v) => v.toString().padLeft(2, '0');
+    if (range.isCalendarMonth) {
+      return 'nazar-report-${from.year}-${two(from.month)}';
+    }
     return 'nazar-report-${range.short}-'
         '${to.year}-${two(to.month)}-${two(to.day)}';
   }

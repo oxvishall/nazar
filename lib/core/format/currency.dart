@@ -43,3 +43,10 @@ String _groupIndian(int value) {
   if (rest.isNotEmpty) pairs.insert(0, rest);
   return '${pairs.join(',')},$lastThree';
 }
+
+/// Like [formatRupees] but always shows the sign: "+₹500" for money in,
+/// "-₹500" for money out, "₹0" for zero.
+String formatSignedRupees(int paise, {bool showPaise = false}) {
+  final s = formatRupees(paise, showPaise: showPaise);
+  return paise > 0 ? '+$s' : s;
+}

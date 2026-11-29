@@ -65,7 +65,7 @@ void main() {
       expect(text(2, 7), 'Airport');
       expect(text(3, 4), 'Paid');
       expect(amount(3, 5), -250);
-      expect(text(4, 0), 'Net');
+      expect(text(4, 0), 'Net (counted)');
       expect(amount(4, 5), closeTo(500 - 439, 0.001));
     },
   );

@@ -109,12 +109,20 @@ void _summarySheet(Sheet s, ExportReport r) {
 
   var row = 4;
   final totals = <(String, CellValue, CellStyle)>[
-    ('Total spent', DoubleCellValue(_rs(r.spentPaise)), _money(bold: true)),
-    ('Total received', DoubleCellValue(_rs(r.receivedPaise)), _money()),
     (
-      'Net outflow',
-      DoubleCellValue(_rs(r.spentPaise - r.receivedPaise)),
-      _money(),
+      'Money out (spent)',
+      DoubleCellValue(_rs(r.spentPaise)),
+      _money(bold: true),
+    ),
+    ('Money in (received)', DoubleCellValue(_rs(r.receivedPaise)), _money()),
+    (
+      'Net (in minus out)',
+      DoubleCellValue(_rs(r.netPaise)),
+      _money().copyWith(
+        numberFormat: NumFormat.custom(
+          formatCode: r'"₹"#,##0.00;[Red]-"₹"#,##0.00',
+        ),
+      ),
     ),
     (
       'Payments',
@@ -221,8 +229,17 @@ void _transactionsSheet(Sheet s, ExportReport r) {
     _put(s, 1, row, TextCellValue(formatTime(t.date)));
     _put(s, 2, row, TextCellValue(t.payee));
     _put(s, 3, row, TextCellValue(t.category.label));
-    _put(s, 4, row, TextCellValue(t.isDebit ? 'Paid' : 'Received'));
-    // Paid amounts are negative so a column sum gives the net change.
+    _put(
+      s,
+      4,
+      row,
+      TextCellValue(
+        '${t.isDebit ? 'Paid' : 'Received'}'
+        '${t.excluded ? ' (not counted)' : ''}',
+      ),
+    );
+    // Paid amounts are negative so a column sum gives the net change
+    // (minus any "not counted" rows, which the Net row leaves out).
     _put(
       s,
       5,
@@ -250,7 +267,7 @@ void _transactionsSheet(Sheet s, ExportReport r) {
   if (r.transactions.isEmpty) {
     _put(s, 0, row, TextCellValue('No payments in this period.'), _muted());
   } else {
-    _put(s, 0, row, TextCellValue('Net'), _total());
+    _put(s, 0, row, TextCellValue('Net (counted)'), _total());
     for (var c = 1; c <= 7; c++) {
       if (c == 5) continue;
       _put(s, c, row, TextCellValue(''), _total());
@@ -259,7 +276,7 @@ void _transactionsSheet(Sheet s, ExportReport r) {
       s,
       5,
       row,
-      DoubleCellValue(_rs(r.receivedPaise - r.spentPaise)),
+      DoubleCellValue(_rs(r.netPaise)),
       _total().copyWith(
         numberFormat: NumFormat.custom(
           formatCode: r'"₹"#,##0.00;[Red]-"₹"#,##0.00',
