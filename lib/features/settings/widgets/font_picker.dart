@@ -1,0 +1,134 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/theme/theme.dart';
+import '../../../data/settings_store.dart';
+import '../../../widgets/pressable.dart';
+import '../../../widgets/theme_reveal.dart';
+
+/// Two cards, "Nazar" and "System", each written in its own font so you
+/// see the difference before choosing. Switching uses the same circular
+/// reveal as the appearance picker.
+class FontPicker extends StatelessWidget {
+  /// Creates the picker.
+  const FontPicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(NazarSpacing.md),
+      child: Row(
+        children: [
+          for (final (i, font) in AppFont.values.indexed) ...[
+            if (i > 0) const SizedBox(width: NazarSpacing.sm),
+            Expanded(
+              child: _FontCard(
+                font: font,
+                selected: settings.font == font,
+                onTap: (origin) {
+                  if (settings.font == font) return;
+                  HapticFeedback.selectionClick();
+                  ThemeReveal.of(
+                    context,
+                  ).run(() => settings.setFont(font), origin: origin);
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FontCard extends StatelessWidget {
+  const _FontCard({
+    required this.font,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppFont font;
+  final bool selected;
+  final ValueChanged<Offset> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
+    final track = CupertinoDynamicColor.resolve(NazarColors.track, context);
+    // The system font, explicitly (the app's default may be Poppins).
+    const systemFamily = 'CupertinoSystemText';
+    TextStyle inFont(TextStyle s) =>
+        s.copyWith(fontFamily: font.family ?? systemFamily).resolve(context);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${font.label} text style',
+      excludeSemantics: true,
+      child: Builder(
+        builder: (context) => Pressable(
+          haptic: false,
+          onTap: () {
+            final box = context.findRenderObject() as RenderBox?;
+            onTap(
+              box == null
+                  ? Offset.zero
+                  : box.localToGlobal(box.size.center(Offset.zero)),
+            );
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.all(NazarSpacing.sm),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(NazarRadius.card),
+              border: Border.all(
+                color: selected ? accent : track,
+                width: selected ? 2.5 : 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Aa',
+                      style: inFont(
+                        NazarText.largeTitle.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    AnimatedOpacity(
+                      opacity: selected ? 1 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
+                        CupertinoIcons.checkmark_circle_fill,
+                        color: accent,
+                        size: 22,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: NazarSpacing.xs),
+                Text('₹1,250 · Swiggy', style: inFont(NazarText.bodyStrong)),
+                Text(
+                  font == AppFont.nazar
+                      ? 'Nazar · default'
+                      : 'Your phone\'s font',
+                  style: inFont(NazarText.caption),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

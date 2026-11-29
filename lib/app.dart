@@ -43,9 +43,17 @@ class NazarApp extends StatelessWidget {
           builder: (context, _) => CupertinoApp(
             title: 'Nazar',
             debugShowCheckedModeBanner: false,
-            theme: buildNazarTheme(brightness: settings.themeMode.brightness),
-            builder: (context, child) => ThemeReveal(
-              child: IntroOverlay(enabled: showIntro, child: child!),
+            theme: buildNazarTheme(
+              brightness: settings.themeMode.brightness,
+              fontFamily: settings.font.family,
+            ),
+            // DefaultTextStyle makes text outside pages (intro, toasts) use
+            // the chosen font too.
+            builder: (context, child) => DefaultTextStyle(
+              style: CupertinoTheme.of(context).textTheme.textStyle,
+              child: ThemeReveal(
+                child: IntroOverlay(enabled: showIntro, child: child!),
+              ),
             ),
             home: const AppShell(),
           ),

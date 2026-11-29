@@ -31,13 +31,31 @@ void main() {
     expect(stores.settings.themeMode, AppThemeMode.dark);
   });
 
+  testWidgets('Nazar text style is the default; System can be picked', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1170, 4000)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final stores = await makeStores();
+    await tester.pumpWidget(wrapApp(stores, const SettingsScreen()));
+
+    expect(stores.settings.font, AppFont.nazar);
+    await tester.tap(find.bySemanticsLabel('System text style'));
+    await tester.pumpAndSettle();
+    expect(stores.settings.font, AppFont.system);
+  });
+
   test('theme and budget survive a reload', () async {
     final first = await makeStores();
     await first.settings.setThemeMode(AppThemeMode.light);
     await first.settings.setMonthlyBudget(1234500);
+    await first.settings.setFont(AppFont.system);
 
     final reloaded = await SettingsStore.load();
     expect(reloaded.themeMode, AppThemeMode.light);
     expect(reloaded.monthlyBudgetPaise, 1234500);
+    expect(reloaded.font, AppFont.system);
   });
 }

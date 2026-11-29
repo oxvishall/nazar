@@ -10,9 +10,10 @@ import '../../widgets/nazar_eye.dart';
 import '../export/export_screen.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import 'widgets/appearance_picker.dart';
+import 'widgets/font_picker.dart';
 
-/// Settings tab: appearance (System / Light / Dark), monthly budget, data and
-/// privacy, and about.
+/// Settings tab: appearance (System / Light / Dark), text style (Nazar or
+/// System), monthly budget, data and privacy, and about.
 ///
 /// Rows marked "Soon" are placeholders for later build steps (bank SMS,
 /// iPhone Shortcut, export, backup) so the layout is settled early.
@@ -75,6 +76,10 @@ class SettingsScreen extends StatelessWidget {
               CupertinoListSection.insetGrouped(
                 header: const Text('Appearance'),
                 children: const [AppearancePicker()],
+              ),
+              CupertinoListSection.insetGrouped(
+                header: const Text('Text style'),
+                children: const [FontPicker()],
               ),
               CupertinoListSection.insetGrouped(
                 header: const Text('Budget'),

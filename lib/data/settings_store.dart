@@ -28,7 +28,25 @@ enum AppThemeMode {
   };
 }
 
-/// User preferences that survive restarts: theme and monthly budget.
+/// Which typeface the app uses.
+enum AppFont {
+  /// Nazar's own style (Poppins): rounder, friendlier. The default.
+  nazar('Nazar', 'Poppins'),
+
+  /// The phone's font: SF Pro on iPhone, Roboto on Android.
+  system('System', null);
+
+  const AppFont(this.label, this.family);
+
+  /// Name shown in Settings.
+  final String label;
+
+  /// Bundled font family, or null for the system font.
+  final String? family;
+}
+
+/// User preferences that survive restarts: theme, text style and monthly
+/// budget.
 ///
 /// Backed by [SharedPreferences] (small key-value storage on the device).
 /// Every setter saves immediately and notifies listeners.
@@ -44,6 +62,7 @@ class SettingsStore extends ChangeNotifier {
 
   static const _themeKey = 'theme_mode';
   static const _budgetKey = 'monthly_budget_paise';
+  static const _fontKey = 'font';
 
   /// Budget used until the user sets one: ₹30,000.
   static const defaultBudgetPaise = 3000000;
@@ -57,6 +76,18 @@ class SettingsStore extends ChangeNotifier {
   /// Saves the theme choice.
   Future<void> setThemeMode(AppThemeMode mode) async {
     await _prefs.setString(_themeKey, mode.name);
+    notifyListeners();
+  }
+
+  /// Current text style. Defaults to [AppFont.nazar].
+  AppFont get font => AppFont.values.firstWhere(
+    (f) => f.name == _prefs.getString(_fontKey),
+    orElse: () => AppFont.nazar,
+  );
+
+  /// Saves the text style.
+  Future<void> setFont(AppFont font) async {
+    await _prefs.setString(_fontKey, font.name);
     notifyListeners();
   }
 
