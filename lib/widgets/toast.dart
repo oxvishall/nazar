@@ -20,7 +20,7 @@ void showToast(
   Duration duration = const Duration(milliseconds: 3500),
 }) {
   _current?.remove();
-  final overlay = Overlay.of(context, rootOverlay: true);
+  final overlay = Navigator.of(context, rootNavigator: true).overlay!;
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (_) => _Toast(

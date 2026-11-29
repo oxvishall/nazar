@@ -24,5 +24,22 @@ void main() {
     expect(saved.amountPaise, 20000);
     expect(saved.category, Category.fuel);
     expect(find.text('Quick add'), findsNothing);
+    expect(find.text('Added ₹200 · Petrol'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.transactions, isEmpty);
+  });
+
+  testWidgets('suggestion chip fills the field', (tester) async {
+    final stores = await makeStores();
+    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
+    await tester.tap(find.byIcon(CupertinoIcons.add_circled_solid));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('20 chai'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chai'), findsOneWidget);
+    expect(find.text('Food · today'), findsOneWidget);
   });
 }

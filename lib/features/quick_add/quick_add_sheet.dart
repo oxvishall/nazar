@@ -5,8 +5,9 @@ import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/models/category.dart';
-import '../../widgets/category_picker.dart';
 import '../../widgets/category_tile.dart';
+import '../../widgets/pressable.dart';
+import '../../widgets/toast.dart';
 import 'quick_add_parser.dart';
 
 /// Opens the Quick add bottom sheet over the current screen.
@@ -18,9 +19,11 @@ Future<void> showQuickAddSheet(BuildContext context) {
 }
 
 /// Bottom sheet with one field: type "200 petrol" and the app fills in the
-/// amount, payee and category. The guessed category can be tapped to change.
+/// amount, payee and category. Suggestion chips fill the field in one tap,
+/// and the category row lets you override the guess.
 ///
-/// Saving adds a manual debit dated now, plays a haptic and closes the sheet.
+/// Saving adds a manual debit dated now, closes the sheet with a haptic and
+/// shows an "Added" toast with Undo.
 class QuickAddSheet extends StatefulWidget {
   /// Creates the sheet.
   const QuickAddSheet({super.key});
@@ -44,24 +47,49 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
     super.dispose();
   }
 
-  Future<void> _pickCategory() async {
-    final choice = await showCategoryPicker(context, current: _category);
-    if (choice?.category != null) {
-      setState(() => _pickedCategory = choice!.category);
-    }
+  static const _suggestions = [
+    '20 chai',
+    '50 auto',
+    '200 petrol',
+    '600 milk',
+    '150 lunch',
+  ];
+
+  void _onChanged(String value) {
+    setState(() => _draft = parseQuickAdd(value));
+  }
+
+  void _useSuggestion(String text) {
+    HapticFeedback.selectionClick();
+    _controller
+      ..text = text
+      ..selection = TextSelection.collapsed(offset: text.length);
+    setState(() {
+      _pickedCategory = null;
+      _draft = parseQuickAdd(text);
+    });
   }
 
   Future<void> _save() async {
     if (!_draft.isValid) return;
     final store = AppScope.read(context);
     final navigator = Navigator.of(context);
-    await store.addManual(
+    final toastContext = navigator.context;
+    final saved = await store.addManual(
       amountPaise: _draft.amountPaise!,
       payee: _draft.payee,
       category: _category,
     );
     navigator.pop();
     HapticFeedback.mediumImpact();
+    if (toastContext.mounted) {
+      showToast(
+        toastContext,
+        'Added ${formatRupees(saved.amountPaise)} · ${saved.payee}',
+        actionLabel: 'Undo',
+        onAction: () => store.delete(saved.id),
+      );
+    }
   }
 
   @override
@@ -102,15 +130,31 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
               style: NazarText.title.resolve(context),
               padding: const EdgeInsets.all(NazarSpacing.md),
               textInputAction: TextInputAction.done,
-              onChanged: (value) =>
-                  setState(() => _draft = parseQuickAdd(value)),
+              onChanged: _onChanged,
               onSubmitted: (_) => _save(),
             ),
             const SizedBox(height: NazarSpacing.md),
-            _Preview(
-              draft: _draft,
-              category: _category,
-              onCategoryTap: _pickCategory,
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: _controller.text.isEmpty
+                  ? _Suggestions(
+                      key: const ValueKey('suggest'),
+                      items: _suggestions,
+                      onTap: _useSuggestion,
+                    )
+                  : _Preview(
+                      key: const ValueKey('preview'),
+                      draft: _draft,
+                      category: _category,
+                    ),
+            ),
+            const SizedBox(height: NazarSpacing.md),
+            _CategoryRow(
+              selected: _category,
+              onTap: (c) {
+                HapticFeedback.selectionClick();
+                setState(() => _pickedCategory = c);
+              },
             ),
             const SizedBox(height: NazarSpacing.lg),
             CupertinoButton.filled(
@@ -125,52 +169,190 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
   }
 }
 
-/// Live preview of what will be saved.
+/// Live preview of what will be saved. The amount pops slightly each time
+/// it changes.
 class _Preview extends StatelessWidget {
-  const _Preview({
-    required this.draft,
-    required this.category,
-    required this.onCategoryTap,
-  });
+  const _Preview({super.key, required this.draft, required this.category});
 
   final QuickAddDraft draft;
   final Category category;
-  final VoidCallback onCategoryTap;
 
   @override
   Widget build(BuildContext context) {
     if (!draft.isValid) {
-      return Text(
-        'Type an amount and what it was for.',
-        style: NazarText.secondary.resolve(context),
-      );
-    }
-    return Row(
-      children: [
-        CupertinoButton(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size.square(NazarSpacing.minTapTarget),
-          onPressed: onCategoryTap,
-          child: CategoryTile(category: category),
-        ),
-        const SizedBox(width: NazarSpacing.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(draft.payee, style: NazarText.body.resolve(context)),
-              Text(
-                '${category.label} · today · tap icon to change',
-                style: NazarText.caption.resolve(context),
-              ),
-            ],
+      return SizedBox(
+        height: 48,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Add an amount, like "250 swiggy".',
+            style: NazarText.secondary.resolve(context),
           ),
         ),
-        Text(
-          formatRupees(draft.amountPaise!),
-          style: NazarText.title.resolve(context),
-        ),
-      ],
+      );
+    }
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (child, a) =>
+                ScaleTransition(scale: a, child: child),
+            child: CategoryTile(key: ValueKey(category), category: category),
+          ),
+          const SizedBox(width: NazarSpacing.sm),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(draft.payee, style: NazarText.body.resolve(context)),
+                Text(
+                  '${category.label} · today',
+                  style: NazarText.caption.resolve(context),
+                ),
+              ],
+            ),
+          ),
+          TweenAnimationBuilder<double>(
+            key: ValueKey(draft.amountPaise),
+            tween: Tween(begin: 1.15, end: 1),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            builder: (context, s, child) =>
+                Transform.scale(scale: s, child: child),
+            child: Text(
+              formatRupees(draft.amountPaise!),
+              style: NazarText.title.resolve(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One-tap starters shown while the field is empty.
+class _Suggestions extends StatelessWidget {
+  const _Suggestions({super.key, required this.items, required this.onTap});
+
+  final List<String> items;
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = CupertinoDynamicColor.resolve(NazarColors.track, context);
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.only(right: NazarSpacing.xs),
+              child: Center(
+                child: Pressable(
+                  haptic: false,
+                  onTap: () => onTap(item),
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: NazarSpacing.sm,
+                    ),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      borderRadius: BorderRadius.circular(NazarRadius.pill),
+                    ),
+                    child: Text(
+                      item,
+                      style: NazarText.secondary
+                          .copyWith(color: NazarColors.ink)
+                          .resolve(context),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Horizontal row of category tiles; the chosen one is ringed in Deep Mint
+/// and lifts slightly.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.selected, required this.onTap});
+
+  final Category selected;
+  final ValueChanged<Category> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
+    return SizedBox(
+      height: 68,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final c in Category.values)
+            Pressable(
+              haptic: false,
+              onTap: () => onTap(c),
+              child: Semantics(
+                button: true,
+                selected: c == selected,
+                label: c.label,
+                excludeSemantics: true,
+                child: SizedBox(
+                  width: 64,
+                  child: Column(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        padding: const EdgeInsets.all(2),
+                        transform: Matrix4.translationValues(
+                          0,
+                          c == selected ? -2 : 0,
+                          0,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(
+                            NazarRadius.sm + 2,
+                          ),
+                          border: Border.all(
+                            color: c == selected
+                                ? accent
+                                : const Color(0x00000000),
+                            width: 2,
+                          ),
+                        ),
+                        child: CategoryTile(category: c),
+                      ),
+                      const SizedBox(height: NazarSpacing.xxs),
+                      Text(
+                        c.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: NazarText.caption
+                            .copyWith(
+                              fontSize: 11,
+                              color: c == selected ? accent : null,
+                              fontWeight: c == selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                            )
+                            .resolve(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
