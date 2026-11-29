@@ -1,0 +1,21 @@
+# nazar
+
+**Every rupee, noticed.** Nazar (नज़र, "watchful eye") logs every UPI payment by itself from bank SMS,
+categorizes it, and only asks you to tap to confirm or correct. Data stays on the phone unless you turn on backup.
+
+Built with Flutter + the Cupertino library (iOS look on both iPhone and Android).
+
+## Getting started
+
+```sh
+flutter pub get
+flutter run          # pick an iOS simulator or Android device
+flutter analyze      # must be clean
+flutter test
+```
+
+## Docs
+
+- [Build plan](docs/BUILD_PLAN.md): product idea, design system, screens, AI usage, build order
+- [Architecture](docs/ARCHITECTURE.md): folder layout and how the pieces fit
+- [CLAUDE.md](CLAUDE.md): rules for contributors (human or AI)
