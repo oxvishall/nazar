@@ -65,4 +65,14 @@ void main() {
     expect(store.byId('a'), isNull);
     expect(find.text('Swiggy'), findsNothing);
   });
+
+  testWidgets('tapping a row opens the detail screen', (tester) async {
+    final store = await pump(tester);
+    await tester.tap(find.text('Uber'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment'), findsOneWidget);
+    expect(find.text('₹189.00'), findsOneWidget);
+    expect(find.text('Travel'), findsOneWidget);
+    expect(store.byId('b'), isNotNull);
+  });
 }

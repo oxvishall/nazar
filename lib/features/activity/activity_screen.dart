@@ -9,6 +9,7 @@ import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/transaction_row.dart';
+import 'transaction_detail_screen.dart';
 
 /// Activity tab: every payment grouped by day, with search and a category
 /// filter.
@@ -191,7 +192,10 @@ class _SwipeableRow extends StatelessWidget {
         HapticFeedback.mediumImpact();
         AppScope.read(context).delete(transaction.id);
       },
-      child: TransactionRow(transaction: transaction),
+      child: TransactionRow(
+        transaction: transaction,
+        onTap: () => openTransactionDetail(context, transaction.id),
+      ),
     );
   }
 }

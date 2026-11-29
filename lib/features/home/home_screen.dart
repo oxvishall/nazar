@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../widgets/transaction_row.dart';
+import '../activity/transaction_detail_screen.dart';
 import 'widgets/month_summary_card.dart';
 
 /// Home tab: this month's total and budget ring, a "needs review" chip when
@@ -51,7 +52,11 @@ class HomeScreen extends StatelessWidget {
                 : CupertinoListSection.insetGrouped(
                     header: const Text('LATEST'),
                     children: [
-                      for (final t in latest) TransactionRow(transaction: t),
+                      for (final t in latest)
+                        TransactionRow(
+                          transaction: t,
+                          onTap: () => openTransactionDetail(context, t.id),
+                        ),
                     ],
                   ),
           ),
