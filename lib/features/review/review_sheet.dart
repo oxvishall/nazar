@@ -21,7 +21,8 @@ Future<void> showReviewSheet(BuildContext context) {
 
 /// Walks through each payment that needs review, one card at a time.
 ///
-/// Tap a category to fix it, or "Looks right" to keep the guess; the card
+/// One tap does it: the app's guess is pre-selected, and tapping any
+/// category (the guess included) confirms it. The card
 /// slides away and the next one slides in. Ends on an "All caught up"
 /// screen.
 class ReviewSheet extends StatelessWidget {
@@ -176,71 +177,122 @@ class _ReviewCard extends StatelessWidget {
         ),
         const SizedBox(height: NazarSpacing.md),
         Text('What was this?', style: NazarText.sectionHeader.resolve(context)),
-        const SizedBox(height: NazarSpacing.xs),
-        Wrap(
-          spacing: NazarSpacing.xs,
-          runSpacing: NazarSpacing.xs,
-          children: [
-            for (final c in Category.values)
-              _CategoryChip(
-                category: c,
-                selected: c == t.category,
-                onTap: () => _confirm(context, c),
-              ),
-          ],
+        const SizedBox(height: NazarSpacing.xxs),
+        Text(
+          'Our guess is highlighted. Tap the right one to confirm.',
+          style: NazarText.caption.resolve(context),
         ),
-        const SizedBox(height: NazarSpacing.md),
-        CupertinoButton.filled(
-          borderRadius: BorderRadius.circular(NazarRadius.pill),
-          onPressed: () => _confirm(context, t.category),
-          child: Text('Looks right · ${t.category.label}'),
+        const SizedBox(height: NazarSpacing.sm),
+        _CategorySelector(
+          guess: t.category,
+          onPicked: (c) => _confirm(context, c),
         ),
       ],
     );
   }
 }
 
-/// Pill with a category tile and label; the current guess is outlined.
+/// Single-tap selector: the guess starts selected; tapping a chip selects
+/// it (it fills in), then confirms a moment later so the choice is seen.
+class _CategorySelector extends StatefulWidget {
+  const _CategorySelector({required this.guess, required this.onPicked});
+
+  final Category guess;
+  final ValueChanged<Category> onPicked;
+
+  @override
+  State<_CategorySelector> createState() => _CategorySelectorState();
+}
+
+class _CategorySelectorState extends State<_CategorySelector> {
+  late Category _selected = widget.guess;
+  bool _locked = false;
+
+  Future<void> _pick(Category c) async {
+    if (_locked) return;
+    _locked = true;
+    setState(() => _selected = c);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (mounted) widget.onPicked(c);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: NazarSpacing.xs,
+      runSpacing: NazarSpacing.xs,
+      children: [
+        for (final c in Category.values)
+          _CategoryChip(
+            category: c,
+            selected: c == _selected,
+            isGuess: c == widget.guess,
+            onTap: () => _pick(c),
+          ),
+      ],
+    );
+  }
+}
+
+/// Pill with a category tile and label. Selected = filled Deep Mint.
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
     required this.category,
     required this.selected,
+    required this.isGuess,
     required this.onTap,
   });
 
   final Category category;
   final bool selected;
+  final bool isGuess;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
+    final onAccent = CupertinoDynamicColor.resolve(
+      NazarColors.onAccent,
+      context,
+    );
     return Pressable(
       onTap: onTap,
       haptic: false,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.fromLTRB(4, 4, NazarSpacing.sm, 4),
-        decoration: BoxDecoration(
-          color: CupertinoDynamicColor.resolve(NazarColors.card, context),
-          borderRadius: BorderRadius.circular(NazarRadius.pill),
-          border: Border.all(
-            color: selected ? accent : const Color(0x00000000),
-            width: 2,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: isGuess ? '${category.label}, suggested' : category.label,
+        excludeSemantics: true,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.fromLTRB(4, 4, NazarSpacing.sm, 4),
+          decoration: BoxDecoration(
+            color: selected
+                ? accent
+                : CupertinoDynamicColor.resolve(NazarColors.card, context),
+            borderRadius: BorderRadius.circular(NazarRadius.pill),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CategoryTile(category: category, size: 28),
-            const SizedBox(width: NazarSpacing.xs),
-            Text(
-              category.label,
-              style: NazarText.secondary
-                  .copyWith(color: NazarColors.ink)
-                  .resolve(context),
-            ),
-          ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CategoryTile(category: category, size: 28),
+              const SizedBox(width: NazarSpacing.xs),
+              Text(
+                category.label,
+                style: NazarText.secondary
+                    .copyWith(
+                      color: selected ? onAccent : NazarColors.ink,
+                      fontWeight: selected ? FontWeight.w600 : null,
+                    )
+                    .resolve(context),
+              ),
+              if (selected) ...[
+                const SizedBox(width: NazarSpacing.xxs),
+                Icon(CupertinoIcons.checkmark_alt, size: 16, color: onAccent),
+              ],
+            ],
+          ),
         ),
       ),
     );

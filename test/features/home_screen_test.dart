@@ -72,7 +72,37 @@ void main() {
     expect(find.text('What was this?'), findsOneWidget);
 
     await tester.tap(find.text('Shopping'));
+    await tester.pump(const Duration(milliseconds: 300)); // selection beat
     await tester.pumpAndSettle();
+    expect(stores.store.byId('b')!.category, Category.shopping);
+    expect(find.text('All caught up'), findsOneWidget);
+  });
+
+  testWidgets('tapping the highlighted guess confirms it in one tap', (
+    tester,
+  ) async {
+    final stores = await makeStores(
+      transactions: [
+        Transaction(
+          id: 'b',
+          amountPaise: 149900,
+          payee: 'AMZN Mktp',
+          category: Category.shopping,
+          date: testNow,
+          needsReview: true,
+        ),
+      ],
+    );
+    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 needs review'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Looks right'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Shopping, suggested'));
+    await tester.pump(const Duration(milliseconds: 300)); // selection beat
+    await tester.pumpAndSettle();
+    expect(stores.store.byId('b')!.needsReview, isFalse);
     expect(stores.store.byId('b')!.category, Category.shopping);
     expect(find.text('All caught up'), findsOneWidget);
   });
