@@ -1,5 +1,7 @@
 # nazar
 
+![Nazar: every rupee, noticed.](branding/export/cover-1200x630.png)
+
 **Every rupee, noticed.** Nazar (नज़र, "watchful eye") logs every UPI payment by itself from bank SMS,
 categorizes it, and only asks you to tap to confirm or correct. Data stays on the phone unless you turn on backup.
 
@@ -19,3 +21,4 @@ flutter test
 - [Build plan](docs/BUILD_PLAN.md): product idea, design system, screens, AI usage, build order
 - [Architecture](docs/ARCHITECTURE.md): folder layout and how the pieces fit
 - [CLAUDE.md](CLAUDE.md): rules for contributors (human or AI)
+- [Branding](branding/README.md): logo, palette, cover, poster and store graphics

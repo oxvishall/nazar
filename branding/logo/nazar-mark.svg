@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nazar">
+  <!-- Almond eye: Deep Mint rim, mint white of the eye, Deep Mint iris, light glint. -->
+  <path d="M6 32C16 15 48 15 58 32C48 49 16 49 6 32Z" fill="#A8E6CF" stroke="#17785A" stroke-width="4.5" stroke-linejoin="round"/>
+  <circle cx="32" cy="32" r="10" fill="#17785A"/>
+  <circle cx="35.5" cy="28.5" r="3.2" fill="#FFFFFF"/>
+</svg>
