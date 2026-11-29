@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import '../../../core/format/currency.dart';
 import '../../../core/format/date.dart';
 import '../../../core/theme/theme.dart';
+import '../../../widgets/animated_rupees.dart';
 import 'budget_ring.dart';
 
 /// The hero card on Home: this month's spend in large type, the budget ring,
@@ -53,8 +54,8 @@ class MonthSummaryCard extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    formatRupees(spentPaise),
+                  child: AnimatedRupees(
+                    paise: spentPaise,
                     style: NazarText.amountHero.resolve(context),
                   ),
                 ),

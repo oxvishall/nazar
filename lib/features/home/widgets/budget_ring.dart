@@ -29,22 +29,31 @@ class BudgetRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final percent = (used * 100).round();
+    final track = CupertinoDynamicColor.resolve(NazarColors.track, context);
     return Semantics(
       label: '$percent percent of budget used',
-      child: SizedBox.square(
-        dimension: size,
-        child: CustomPaint(
-          painter: _RingPainter(
-            used: used.clamp(0, 1).toDouble(),
-            color: CupertinoDynamicColor.resolve(budgetColor(used), context),
-            track: CupertinoDynamicColor.resolve(NazarColors.track, context),
-          ),
-          child: Center(
-            child: Text(
-              '$percent%',
-              style: NazarText.caption
-                  .copyWith(fontWeight: FontWeight.w700, color: NazarColors.ink)
-                  .resolve(context),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: used),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, value, _) => SizedBox.square(
+          dimension: size,
+          child: CustomPaint(
+            painter: _RingPainter(
+              used: value.clamp(0, 1).toDouble(),
+              color: CupertinoDynamicColor.resolve(budgetColor(value), context),
+              track: track,
+            ),
+            child: Center(
+              child: Text(
+                '${(value * 100).round()}%',
+                style: NazarText.caption
+                    .copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: NazarColors.ink,
+                    )
+                    .resolve(context),
+              ),
             ),
           ),
         ),
