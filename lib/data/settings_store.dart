@@ -45,8 +45,8 @@ enum AppFont {
   final String? family;
 }
 
-/// User preferences that survive restarts: theme, text style, monthly budget
-/// and bank SMS settings.
+/// User preferences that survive restarts: theme, text style, monthly
+/// income and budget, and bank SMS settings.
 ///
 /// Backed by [SharedPreferences] (small key-value storage on the device).
 /// Every setter saves immediately and notifies listeners.
@@ -62,6 +62,7 @@ class SettingsStore extends ChangeNotifier {
 
   static const _themeKey = 'theme_mode';
   static const _budgetKey = 'monthly_budget_paise';
+  static const _incomeKey = 'monthly_income_paise';
   static const _fontKey = 'font';
   static const _smsKey = 'sms_enabled';
   static const _smsScanKey = 'sms_last_scan_ms';
@@ -118,6 +119,20 @@ class SettingsStore extends ChangeNotifier {
 
   /// Monthly spending budget in paise.
   int get monthlyBudgetPaise => _prefs.getInt(_budgetKey) ?? defaultBudgetPaise;
+
+  /// Monthly income the user entered (salary…), in paise; 0 when not set.
+  /// Home shows income minus this month's spending, which can go negative.
+  int get monthlyIncomePaise => _prefs.getInt(_incomeKey) ?? 0;
+
+  /// True once the user entered an income.
+  bool get hasIncome => monthlyIncomePaise > 0;
+
+  /// Saves the monthly income; 0 removes it. Negative values are ignored.
+  Future<void> setMonthlyIncome(int paise) async {
+    if (paise < 0) return;
+    await _prefs.setInt(_incomeKey, paise);
+    notifyListeners();
+  }
 
   /// Saves the monthly budget. Negative values are ignored.
   Future<void> setMonthlyBudget(int paise) async {

@@ -21,6 +21,26 @@ void main() {
     expect(find.text('₹25,000'), findsOneWidget);
   });
 
+  testWidgets('monthly income can be set and removed', (tester) async {
+    final stores = await makeStores();
+    await tester.pumpWidget(wrapApp(stores, const SettingsScreen()));
+
+    expect(find.text('Not set'), findsOneWidget);
+    await tester.tap(find.text('Monthly income'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField), '45000');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(stores.settings.monthlyIncomePaise, 4500000);
+    expect(find.text('₹45,000'), findsOneWidget);
+
+    await tester.tap(find.text('Monthly income'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(stores.settings.hasIncome, isFalse);
+  });
+
   testWidgets('picking Dark saves the theme', (tester) async {
     final stores = await makeStores();
     await tester.pumpWidget(wrapApp(stores, const SettingsScreen()));

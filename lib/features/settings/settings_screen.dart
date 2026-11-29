@@ -1,13 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
-import 'package:flutter/services.dart';
 
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/category_store.dart';
 import '../../data/models/category.dart';
 import '../../data/settings_store.dart';
+import '../../widgets/amount_dialog.dart';
 import '../../widgets/nazar_eye.dart';
 import '../categories/categories_screen.dart';
 import '../export/export_screen.dart';
@@ -17,7 +17,7 @@ import 'widgets/appearance_picker.dart';
 import 'widgets/font_picker.dart';
 
 /// Settings tab: appearance (System / Light / Dark), text style (Nazar or
-/// System), monthly budget, data and privacy, and about.
+/// System), monthly income and budget, data and privacy, and about.
 ///
 /// Rows marked "Soon" are placeholders for later build steps (bank SMS,
 /// iPhone Shortcut, export, backup) so the layout is settled early.
@@ -27,44 +27,12 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _editBudget(BuildContext context) async {
     final settings = SettingsScope.read(context);
-    final controller = TextEditingController(
-      text: (settings.monthlyBudgetPaise ~/ 100).toString(),
+    final paise = await showAmountDialog(
+      context,
+      title: 'Monthly budget',
+      initialPaise: settings.monthlyBudgetPaise,
     );
-    final value = await showCupertinoDialog<String>(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('Monthly budget'),
-        content: Padding(
-          padding: const EdgeInsets.only(top: NazarSpacing.sm),
-          child: CupertinoTextField(
-            controller: controller,
-            autofocus: true,
-            prefix: const Padding(
-              padding: EdgeInsets.only(left: NazarSpacing.xs),
-              child: Text('₹'),
-            ),
-            keyboardType: TextInputType.number,
-          ),
-        ),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    final rupees = int.tryParse(value?.replaceAll(',', '').trim() ?? '');
-    if (rupees != null && rupees >= 0) {
-      HapticFeedback.selectionClick();
-      await settings.setMonthlyBudget(rupees * 100);
-    }
+    if (paise != null) await settings.setMonthlyBudget(paise);
   }
 
   @override
@@ -87,8 +55,22 @@ class SettingsScreen extends StatelessWidget {
                 children: const [FontPicker()],
               ),
               CupertinoListSection.insetGrouped(
-                header: const Text('Budget'),
+                header: const Text('Money'),
                 children: [
+                  CupertinoListTile(
+                    title: const Text('Monthly income'),
+                    additionalInfo: Text(
+                      settings.hasIncome
+                          ? formatRupees(settings.monthlyIncomePaise)
+                          : 'Not set',
+                    ),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => editMonthlyIncome(
+                      context,
+                      currentPaise: settings.monthlyIncomePaise,
+                      save: settings.setMonthlyIncome,
+                    ),
+                  ),
                   CupertinoListTile(
                     title: const Text('Monthly budget'),
                     additionalInfo: Text(
