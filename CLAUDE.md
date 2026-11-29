@@ -91,6 +91,8 @@ flutter run
 - Before any text goes to an AI API, mask account/card numbers and strip anything not needed for the task.
 - Ask sends only totals and categories, never raw SMS.
 - Never log raw SMS or amounts to the console in release builds.
+- SMS: only business senders (IDs containing letters) may be read; never read or store personal SMS.
+  New parser rules need a test with a made-up example of that bank's format first.
 
 ## Keeping docs current
 

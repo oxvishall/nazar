@@ -30,6 +30,7 @@ lib/
     review/                     Card-by-card review of payments that need a category check
     export/                     Export report model + Excel/PDF builders + share (Settings → Export)
     intro/                      Animated logo played once at launch
+    sms/                        Bank SMS: parser, importer (de-dup), sync service, Android source, Settings UI
     settings/                   Appearance, budget, about
   widgets/                      Shared widgets: rows, tiles, Pressable, AnimatedRupees, FadeSlideIn,
                                 toast, NazarEye (live logo), ThemeReveal
@@ -54,6 +55,18 @@ nazar.sqlite (on device)  ⇄  DriftTransactionRepository  ⇄  TransactionStore
 - Schema changes: edit `lib/data/db/database.dart`, bump `schemaVersion`, add a migration step, then run
   `dart run build_runner build --delete-conflicting-outputs` and commit the regenerated `database.g.dart`.
 
+## Bank SMS flow (Android)
+
+```
+SmsBridge.kt (READ_SMS / RECEIVE_SMS, business senders only)
+   → PlatformSmsSource → SmsSync (on enable: 6 months; on launch/resume: since last scan; live while open)
+   → SmsImporter (SmsParser + de-dup) → TransactionStore.addAll → SQLite
+```
+
+The parser is pure Dart (`lib/features/sms/sms_parser.dart`) and fully unit-tested; add a test case for every
+new bank format before changing a rule. The raw SMS is stored with the payment (on device only) so the user
+can see what was parsed.
+
 ## Packages
 
 | Package | Why |
@@ -65,6 +78,7 @@ nazar.sqlite (on device)  ⇄  DriftTransactionRepository  ⇄  TransactionStore
 | share_plus | System share sheet to save or send an export |
 | path_provider | Temporary folder for export files |
 | drift, drift_flutter (+ drift_dev, build_runner) | On-device SQLite database for payments |
+| androidx.core (Android) | Permission helpers for the SMS bridge |
 
 No state-management package: `ChangeNotifier` + `InheritedNotifier` is enough at this size.
 
@@ -87,6 +101,12 @@ Build order from the plan:
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option
 - [ ] 2. SMS on Android
+  - [x] Rule-based parser (HDFC, SBI, ICICI, Axis, SBI Card, Paytm formats + generic), 34 format tests
+  - [x] Import with de-duplication (stable id, reference, 3-minute window)
+  - [x] Android bridge (permission, inbox read, live receiver; business senders only)
+  - [x] Settings: on/off, first import (6 months), scan now, banks detected; live toast
+  - [ ] Log while the app is closed + notification ("₹250 · Swiggy · Food")
+  - [ ] Validate against more real SMS from testers
 - [ ] 3. AI layer
 - [ ] 4. Insights
 - [ ] 5. iPhone path and polish
