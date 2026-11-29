@@ -1,4 +1,6 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
@@ -79,7 +81,8 @@ class SettingsScreen extends StatelessWidget {
                 header: const Text('Payments'),
                 children: [
                   const _SoonTile(title: 'Banks detected'),
-                  const _SoonTile(title: 'iPhone Shortcut setup'),
+                  if (defaultTargetPlatform == TargetPlatform.iOS)
+                    const _SoonTile(title: 'iPhone Shortcut setup'),
                   const _SoonTile(title: 'Categories'),
                 ],
               ),
