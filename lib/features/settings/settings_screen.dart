@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart'
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
+import '../../widgets/nazar_eye.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 
 /// Settings tab: monthly budget, data and privacy, and about.
@@ -96,9 +97,9 @@ class SettingsScreen extends StatelessWidget {
                   const _SoonTile(title: 'Backup'),
                 ],
               ),
+              const _BrandHeader(),
               CupertinoListSection.insetGrouped(
                 header: const Text('About'),
-                footer: const Text('Every rupee, noticed.'),
                 children: [
                   const CupertinoListTile(
                     title: Text('Version'),
@@ -126,6 +127,39 @@ class _SoonTile extends StatelessWidget {
     return CupertinoListTile(
       title: Text(title),
       additionalInfo: const Text('Soon'),
+    );
+  }
+}
+
+/// Logo, wordmark and tagline above the About section. The eye is live:
+/// tap it to blink, drag over it and it follows your finger.
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: NazarSpacing.xl),
+      child: Column(
+        children: [
+          const NazarEye(size: 88),
+          const SizedBox(height: NazarSpacing.xs),
+          Text(
+            'nazar',
+            style: NazarText.title
+                .copyWith(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                )
+                .resolve(context),
+          ),
+          Text(
+            'Every rupee, noticed.',
+            style: NazarText.caption.resolve(context),
+          ),
+        ],
+      ),
     );
   }
 }
