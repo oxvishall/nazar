@@ -1,82 +1,156 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/theme.dart';
 import '../data/models/category.dart';
-import '../features/categories/category_editor.dart';
-import 'category_tile.dart';
+import 'category_choice_tile.dart';
 
-/// Shows an action sheet listing every category and returns the one picked,
-/// or null if the user cancelled.
+/// Shows a sheet with every category as a grid of tiles (the same tiles
+/// as Quick add) and returns the one picked, or null if dismissed. Fits on
+/// one screen; only scrolls if there are many custom categories.
 ///
-/// [current] is marked with a checkmark. When [allowAll] is true an extra
-/// "All categories" option is shown first; picking it returns
-/// [CategoryChoice.all].
+/// [current] is ringed. When [allowAll] is true an "All" tile comes first
+/// and picking it returns [CategoryChoice.all]; otherwise a "+ New" tile
+/// comes last and creates a category.
 Future<CategoryChoice?> showCategoryPicker(
   BuildContext context, {
   Category? current,
   bool allowAll = false,
   String title = 'Category',
-}) async {
-  final choice = await showCupertinoModalPopup<CategoryChoice>(
+}) {
+  return showCupertinoModalPopup<CategoryChoice>(
     context: context,
-    builder: (context) => CupertinoActionSheet(
-      title: Text(title),
-      actions: [
-        if (allowAll)
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context, CategoryChoice.all),
-            child: Text(
-              current == null ? 'All categories  ✓' : 'All categories',
-            ),
-          ),
-        if (!allowAll)
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context, CategoryChoice._create),
-            child: const Text('+ New category'),
-          ),
-        for (final c in Category.all)
-          CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(context, CategoryChoice(c)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CategoryTile(category: c, size: 24),
-                const SizedBox(width: NazarSpacing.sm),
-                Text(c == current ? '${c.label}  ✓' : c.label),
-              ],
-            ),
-          ),
-      ],
-      cancelButton: CupertinoActionSheetAction(
-        isDefaultAction: true,
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-    ),
+    builder: (context) =>
+        _CategorySheet(current: current, allowAll: allowAll, title: title),
   );
-  if ((choice?._isCreate ?? false) && context.mounted) {
-    final created = await showCategoryEditor(context);
-    return created == null ? null : CategoryChoice(created);
+}
+
+class _CategorySheet extends StatelessWidget {
+  const _CategorySheet({
+    required this.current,
+    required this.allowAll,
+    required this.title,
+  });
+
+  final Category? current;
+  final bool allowAll;
+  final String title;
+
+  void _pick(BuildContext context, CategoryChoice choice) {
+    HapticFeedback.selectionClick();
+    Navigator.pop(context, choice);
   }
-  return choice;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
+      decoration: BoxDecoration(
+        color: CupertinoDynamicColor.resolve(NazarColors.background, context),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(NazarRadius.sheet),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                NazarSpacing.lg,
+                NazarSpacing.xs,
+                NazarSpacing.xs,
+                0,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(title, style: NazarText.title.resolve(context)),
+                  ),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  NazarSpacing.md,
+                  NazarSpacing.xs,
+                  NazarSpacing.md,
+                  NazarSpacing.lg,
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: NazarSpacing.xxs,
+                  runSpacing: NazarSpacing.sm,
+                  children: [
+                    if (allowAll)
+                      _AllTile(
+                        selected: current == null,
+                        onTap: () => _pick(context, CategoryChoice.all),
+                      ),
+                    for (final c in Category.all)
+                      CategoryChoiceTile(
+                        category: c,
+                        selected: c == current,
+                        onTap: () => _pick(context, CategoryChoice(c)),
+                      ),
+                    if (!allowAll)
+                      NewCategoryChoiceTile(
+                        onCreated: (c) => _pick(context, CategoryChoice(c)),
+                      ),
+                    // Keeps the last row left-aligned under spaceBetween.
+                    for (var i = 0; i < 4; i++)
+                      const SizedBox(width: categoryChoiceWidth),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "All" tile for filter use.
+class _AllTile extends StatelessWidget {
+  const _AllTile({required this.selected, required this.onTap});
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => CategoryChoiceTile(
+    category: const Category(
+      id: 'all',
+      label: 'All',
+      iconKey: 'grid',
+      tileColor: NazarColors.neutralTile,
+      description: 'Every category',
+    ),
+    selected: selected,
+    onTap: onTap,
+  );
 }
 
 /// Result of [showCategoryPicker]: a specific category, or "all" when the
 /// picker was used as a filter.
 class CategoryChoice {
   /// A specific category.
-  const CategoryChoice(Category this.category) : _isCreate = false;
+  const CategoryChoice(Category this.category);
 
-  const CategoryChoice._all() : category = null, _isCreate = false;
-
-  const CategoryChoice._newOne() : category = null, _isCreate = true;
+  const CategoryChoice._all() : category = null;
 
   /// The "All categories" option.
   static const all = CategoryChoice._all();
-
-  static const _create = CategoryChoice._newOne();
-
-  final bool _isCreate;
 
   /// The picked category, or null for "all".
   final Category? category;
