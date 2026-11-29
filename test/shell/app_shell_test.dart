@@ -13,6 +13,10 @@ void main() {
     await tester.pumpWidget(
       NazarApp(store: stores.store, settings: stores.settings),
     );
+    // The launch logo plays first, then reveals the app.
+    expect(find.text('Every rupee, noticed.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Every rupee, noticed.'), findsNothing);
 
     expect(find.byType(GlassTabBar), findsOneWidget);
     for (final label in ['Home', 'Activity', 'Insights', 'Settings']) {

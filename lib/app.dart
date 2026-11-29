@@ -4,6 +4,7 @@ import 'core/theme/theme.dart';
 import 'data/app_scope.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
+import 'features/intro/intro_overlay.dart';
 import 'shell/app_shell.dart';
 import 'widgets/theme_reveal.dart';
 
@@ -11,16 +12,25 @@ import 'widgets/theme_reveal.dart';
 /// shell.
 ///
 /// The theme follows [SettingsStore.themeMode] (system, light or dark);
-/// changes made through [ThemeReveal] animate with a circular reveal.
+/// changes made through [ThemeReveal] animate with a circular reveal. The
+/// animated logo ([IntroOverlay]) plays once at launch.
 class NazarApp extends StatelessWidget {
   /// Creates the app around already-loaded stores.
-  const NazarApp({super.key, required this.store, required this.settings});
+  const NazarApp({
+    super.key,
+    required this.store,
+    required this.settings,
+    this.showIntro = true,
+  });
 
   /// Transactions every screen reads from.
   final TransactionStore store;
 
   /// User preferences (theme, budget).
   final SettingsStore settings;
+
+  /// Whether to play the animated logo at launch.
+  final bool showIntro;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +44,9 @@ class NazarApp extends StatelessWidget {
             title: 'Nazar',
             debugShowCheckedModeBanner: false,
             theme: buildNazarTheme(brightness: settings.themeMode.brightness),
-            builder: (context, child) => ThemeReveal(child: child!),
+            builder: (context, child) => ThemeReveal(
+              child: IntroOverlay(enabled: showIntro, child: child!),
+            ),
             home: const AppShell(),
           ),
         ),

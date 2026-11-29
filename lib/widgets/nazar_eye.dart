@@ -86,18 +86,12 @@ class _NazarEyeState extends State<NazarEye> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
     final painter = AnimatedBuilder(
       animation: Listenable.merge([_blink, _look]),
-      builder: (context, _) => CustomPaint(
-        size: Size.square(widget.size),
-        painter: _EyePainter(
-          openness: 1 - Curves.easeInOut.transform(_blink.value),
-          look: _currentLook,
-          rim: dark ? NazarColors.mint : const Color(0xFF17785A),
-          white: dark ? const Color(0xFF1C1C1E) : NazarColors.mint,
-          glint: dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
-        ),
+      builder: (context, _) => NazarEyeMark(
+        size: widget.size,
+        openness: 1 - Curves.easeInOut.transform(_blink.value),
+        look: _currentLook,
       ),
     );
 
@@ -115,6 +109,55 @@ class _NazarEyeState extends State<NazarEye> with TickerProviderStateMixin {
         onPanUpdate: (d) => _lookAt(d.localPosition),
         onPanEnd: (_) => _lookAt(Offset(widget.size / 2, widget.size / 2)),
         child: painter,
+      ),
+    );
+  }
+}
+
+/// The eye drawn at one moment: [openness] (1 open, 0 shut) and [look]
+/// (iris direction, each axis −1..1). Stateless, so animations (the logo
+/// intro, [NazarEye]) can drive it frame by frame.
+///
+/// [onMint] draws the white-eyed variant used on mint backgrounds (the app
+/// icon and splash); otherwise colours follow light/dark mode.
+class NazarEyeMark extends StatelessWidget {
+  /// Creates the mark, [size] points wide.
+  const NazarEyeMark({
+    super.key,
+    this.size = 64,
+    this.openness = 1,
+    this.look = Offset.zero,
+    this.onMint = false,
+  });
+
+  /// Width of the square box (the eye spans 52/64 of it).
+  final double size;
+
+  /// 1 = fully open, 0 = closed.
+  final double openness;
+
+  /// Iris direction, each axis −1..1.
+  final Offset look;
+
+  /// Use the white-eye variant for mint backgrounds.
+  final bool onMint;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+    final useDark = dark && !onMint;
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _EyePainter(
+        openness: openness,
+        look: look,
+        rim: useDark ? NazarColors.mint : const Color(0xFF17785A),
+        white: useDark
+            ? const Color(0xFF1C1C1E)
+            : onMint
+            ? const Color(0xFFFFFFFF)
+            : NazarColors.mint,
+        glint: useDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
       ),
     );
   }
@@ -180,5 +223,6 @@ class _EyePainter extends CustomPainter {
       old.openness != openness ||
       old.look != look ||
       old.rim != rim ||
-      old.white != white;
+      old.white != white ||
+      old.glint != glint;
 }
