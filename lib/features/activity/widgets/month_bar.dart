@@ -46,7 +46,7 @@ class MonthBar extends StatelessWidget {
         children: [
           _Chip(
             title: 'All time',
-            subtitle: null,
+            subtitle: formatRupees(months.fold(0, (sum, m) => sum + m.$2)),
             selected: selected == null,
             onTap: () => onChanged(null),
           ),

@@ -117,6 +117,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   },
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
+                    // Keep the numbers left-aligned while they slide.
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topLeft,
+                      children: [...previous, ?current],
+                    ),
                     transitionBuilder: (child, a) {
                       final incoming =
                           child.key == ValueKey('$_period$_offset');
