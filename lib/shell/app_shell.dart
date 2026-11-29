@@ -26,7 +26,8 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
   static const _items = [
     GlassTabItem(
       icon: CupertinoIcons.house,
@@ -56,11 +57,31 @@ class _AppShellState extends State<AppShell> {
   );
   int _index = 0;
 
+  /// Drives the fade-through when switching tabs.
+  late final AnimationController _switch;
+
+  @override
+  void initState() {
+    super.initState();
+    _switch = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+      value: 1,
+    );
+  }
+
+  @override
+  void dispose() {
+    _switch.dispose();
+    super.dispose();
+  }
+
   void _select(int index) {
     if (index == _index) {
       _navigatorKeys[index].currentState?.popUntil((r) => r.isFirst);
     } else {
       setState(() => _index = index);
+      _switch.forward(from: 0);
     }
   }
 
@@ -88,15 +109,18 @@ class _AppShellState extends State<AppShell> {
             data: media.copyWith(
               padding: media.padding.copyWith(bottom: contentInset),
             ),
-            child: IndexedStack(
-              index: _index,
-              children: [
-                for (var i = 0; i < _items.length; i++)
-                  CupertinoTabView(
-                    navigatorKey: _navigatorKeys[i],
-                    builder: (_) => _buildTab(i),
-                  ),
-              ],
+            child: _FadeThrough(
+              animation: _switch,
+              child: IndexedStack(
+                index: _index,
+                children: [
+                  for (var i = 0; i < _items.length; i++)
+                    CupertinoTabView(
+                      navigatorKey: _navigatorKeys[i],
+                      builder: (_) => _buildTab(i),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -111,6 +135,32 @@ class _AppShellState extends State<AppShell> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Fades the new tab in from 40% while it rises a few points into place.
+class _FadeThrough extends StatelessWidget {
+  const _FadeThrough({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.4, end: 1).animate(curved),
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.012),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
     );
   }
 }

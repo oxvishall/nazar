@@ -8,6 +8,7 @@ import '../../data/app_scope.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/category_tile.dart';
+import '../../widgets/transaction_row.dart' show categoryHeroTag;
 import 'activity_screen.dart' show deleteWithUndo;
 
 /// Opens the detail screen for the transaction with [id] on the current
@@ -104,7 +105,12 @@ class TransactionDetailScreen extends StatelessWidget {
         child: ListView(
           children: [
             const SizedBox(height: NazarSpacing.xl),
-            Center(child: CategoryTile(category: t.category, size: 56)),
+            Center(
+              child: Hero(
+                tag: categoryHeroTag(t.id),
+                child: CategoryTile(category: t.category, size: 56),
+              ),
+            ),
             const SizedBox(height: NazarSpacing.sm),
             Center(
               child: Text(

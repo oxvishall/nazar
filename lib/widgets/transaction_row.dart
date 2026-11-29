@@ -6,6 +6,10 @@ import '../core/theme/theme.dart';
 import '../data/models/transaction.dart';
 import 'category_tile.dart';
 
+/// Hero tag shared by a transaction's category tile in rows and on its
+/// detail screen, so the tile flies between them.
+String categoryHeroTag(String transactionId) => 'category-$transactionId';
+
 /// One transaction as a list row: category tile, payee, "Category · time",
 /// and the amount on the right.
 ///
@@ -27,7 +31,10 @@ class TransactionRow extends StatelessWidget {
     final amount = formatRupees(t.amountPaise);
     return CupertinoListTile(
       onTap: onTap,
-      leading: CategoryTile(category: t.category, size: 32),
+      leading: Hero(
+        tag: categoryHeroTag(t.id),
+        child: CategoryTile(category: t.category, size: 32),
+      ),
       leadingSize: 32,
       title: Row(
         children: [

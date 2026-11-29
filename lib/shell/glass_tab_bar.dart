@@ -161,10 +161,22 @@ class _TabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              selected ? item.activeIcon : item.icon,
-              size: 24,
-              color: color,
+            TweenAnimationBuilder<double>(
+              key: ValueKey(selected),
+              tween: Tween(begin: selected ? 0.7 : 1, end: 1),
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.elasticOut,
+              builder: (context, s, child) =>
+                  Transform.scale(scale: s, child: child),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 160),
+                child: Icon(
+                  selected ? item.activeIcon : item.icon,
+                  key: ValueKey(selected),
+                  size: 24,
+                  color: color,
+                ),
+              ),
             ),
             const SizedBox(height: 2),
             Text(item.label, style: NazarText.tabLabel.copyWith(color: color)),
