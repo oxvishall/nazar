@@ -1,18 +1,35 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/app.dart';
 import 'package:nazar/data/models/category.dart';
-import 'package:nazar/features/home/home_screen.dart';
 
 import '../../helpers.dart';
 
 void main() {
-  testWidgets('+ opens Quick add and saving adds a payment', (tester) async {
+  Future<TestStores> pumpApp(WidgetTester tester) async {
     final stores = await makeStores();
-    final store = stores.store;
-    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
-
-    await tester.tap(find.byIcon(CupertinoIcons.add_circled_solid));
+    await tester.pumpWidget(
+      NazarApp(
+        store: stores.store,
+        settings: stores.settings,
+        showIntro: false,
+      ),
+    );
     await tester.pumpAndSettle();
+    return stores;
+  }
+
+  Future<void> openQuickAdd(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsLabel('Quick add'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('centre + opens Quick add; saving adds a payment with Undo', (
+    tester,
+  ) async {
+    final store = (await pumpApp(tester)).store;
+    await openQuickAdd(tester);
+
     await tester.enterText(find.byType(CupertinoTextField), '200 petrol');
     await tester.pump();
     expect(find.text('Petrol'), findsOneWidget);
@@ -23,7 +40,6 @@ void main() {
     final saved = store.transactions.single;
     expect(saved.amountPaise, 20000);
     expect(saved.category, Category.fuel);
-    expect(find.text('Quick add'), findsNothing);
     expect(find.text('Added ₹200 · Petrol'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
@@ -31,11 +47,17 @@ void main() {
     expect(store.transactions, isEmpty);
   });
 
-  testWidgets('suggestion chip fills the field', (tester) async {
-    final stores = await makeStores();
-    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
-    await tester.tap(find.byIcon(CupertinoIcons.add_circled_solid));
+  testWidgets('Quick add works from another tab', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.bySemanticsLabel('Insights'));
     await tester.pumpAndSettle();
+    await openQuickAdd(tester);
+    expect(find.text('Quick add'), findsWidgets);
+  });
+
+  testWidgets('suggestion chip fills the field', (tester) async {
+    await pumpApp(tester);
+    await openQuickAdd(tester);
 
     await tester.tap(find.text('20 chai'));
     await tester.pumpAndSettle();

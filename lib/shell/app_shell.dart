@@ -5,10 +5,12 @@ import '../features/activity/activity_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/insights/insights_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/quick_add/quick_add_sheet.dart';
 import 'glass_tab_bar.dart';
 
 /// The 4-tab layout (Home, Activity, Insights, Settings) with a floating
-/// [GlassTabBar] over the content.
+/// [GlassTabBar] over the content. The bar's centre + opens Quick add from
+/// any tab.
 ///
 /// Each tab has its own [CupertinoTabView] (own navigation stack), is built
 /// the first time it is opened and then kept alive in an [IndexedStack], so switching tabs keeps scroll position and
@@ -140,6 +142,8 @@ class _AppShellState extends State<AppShell>
             items: _items,
             currentIndex: _index,
             onTap: _select,
+            onCenterTap: () => showQuickAddSheet(context),
+            centerLabel: 'Quick add',
           ),
         ),
       ],

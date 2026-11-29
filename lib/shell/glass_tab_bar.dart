@@ -29,6 +29,9 @@ class GlassTabItem {
 /// rim and a soft shadow. The selected tab sits on a mint glass pill that
 /// slides between tabs.
 ///
+/// With [onCenterTap] set, a round + button sits in the middle (between the
+/// first and second half of [items]) for the app's main action, Quick add.
+///
 /// Drawn entirely in Flutter, so it looks the same on Android and iPhone.
 /// Place it in a [Stack] above the content; it does not position itself.
 class GlassTabBar extends StatelessWidget {
@@ -38,10 +41,19 @@ class GlassTabBar extends StatelessWidget {
     required this.items,
     required this.currentIndex,
     required this.onTap,
+    this.onCenterTap,
+    this.centerLabel = 'Add',
   });
 
   /// Height of the bar in points. The shell uses this to inset content.
   static const double height = 64;
+
+  /// Called when the centre action (the round + button) is tapped. When
+  /// null there is no centre button.
+  final VoidCallback? onCenterTap;
+
+  /// VoiceOver/TalkBack label for the centre button.
+  final String centerLabel;
 
   /// Tabs, left to right.
   final List<GlassTabItem> items;
@@ -86,13 +98,28 @@ class GlassTabBar extends StatelessWidget {
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final slot = constraints.maxWidth / items.length;
+                final hasCenter = onCenterTap != null;
+                final half = items.length ~/ 2;
+                final slots = items.length + (hasCenter ? 1 : 0);
+                final slot = constraints.maxWidth / slots;
+                // Tabs after the centre button sit one slot further right.
+                int slotOf(int i) => hasCenter && i >= half ? i + 1 : i;
+                Widget tab(int i) => Expanded(
+                  child: _TabButton(
+                    item: items[i],
+                    selected: i == currentIndex,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      onTap(i);
+                    },
+                  ),
+                );
                 return Stack(
                   children: [
                     AnimatedPositioned(
                       duration: const Duration(milliseconds: 320),
                       curve: Curves.easeOutBack,
-                      left: slot * currentIndex,
+                      left: slot * slotOf(currentIndex),
                       top: 0,
                       bottom: 0,
                       width: slot,
@@ -109,22 +136,86 @@ class GlassTabBar extends StatelessWidget {
                     ),
                     Row(
                       children: [
-                        for (final (i, item) in items.indexed)
+                        for (
+                          var i = 0;
+                          i < (hasCenter ? half : items.length);
+                          i++
+                        )
+                          tab(i),
+                        if (hasCenter) ...[
                           Expanded(
-                            child: _TabButton(
-                              item: item,
-                              selected: i == currentIndex,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                onTap(i);
-                              },
+                            child: _CenterButton(
+                              label: centerLabel,
+                              onTap: onCenterTap!,
                             ),
                           ),
+                          for (var i = half; i < items.length; i++) tab(i),
+                        ],
                       ],
                     ),
                   ],
                 );
               },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The round Deep Mint + in the middle of the bar. Springs down when
+/// pressed and gives a firm haptic, since it starts the app's main action.
+class _CenterButton extends StatefulWidget {
+  const _CenterButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_CenterButton> createState() => _CenterButtonState();
+}
+
+class _CenterButtonState extends State<_CenterButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
+    final onFill = CupertinoDynamicColor.resolve(NazarColors.onAccent, context);
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          widget.onTap();
+        },
+        child: Center(
+          child: AnimatedScale(
+            scale: _down ? 0.86 : 1,
+            duration: Duration(milliseconds: _down ? 90 : 320),
+            curve: _down ? Curves.easeOut : Curves.elasticOut,
+            child: Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: fill,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: fill.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Icon(CupertinoIcons.add, color: onFill, size: 28),
             ),
           ),
         ),
