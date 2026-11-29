@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
+import '../../data/settings_store.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
 import '../quick_add/quick_add_sheet.dart';
@@ -47,7 +48,7 @@ class HomeScreen extends StatelessWidget {
                 MonthSummaryCard(
                   month: store.now,
                   spentPaise: store.spentInMonth(),
-                  budgetPaise: store.monthlyBudgetPaise,
+                  budgetPaise: SettingsScope.of(context).monthlyBudgetPaise,
                 ),
                 if (reviewCount > 0) ...[
                   const SizedBox(height: NazarSpacing.sm),

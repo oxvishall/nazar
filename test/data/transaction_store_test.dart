@@ -29,7 +29,6 @@ void main() {
     final store = TransactionStore(
       repository: InMemoryTransactionRepository(seed),
       clock: () => now,
-      monthlyBudgetPaise: 100000,
     );
     await store.load();
     return store;
@@ -51,7 +50,6 @@ void main() {
       tx('c', 9900, DateTime(2026, 10, 30)),
     ]);
     expect(store.spentInMonth(), 25000);
-    expect(store.budgetUsed, 0.25);
   });
 
   test('groupedByDay groups and filters', () async {

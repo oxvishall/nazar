@@ -1,0 +1,97 @@
+import 'package:flutter/cupertino.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Which colour scheme the app uses.
+enum AppThemeMode {
+  /// Follow the phone's light/dark setting.
+  system('System', CupertinoIcons.circle_lefthalf_fill),
+
+  /// Always light.
+  light('Light', CupertinoIcons.sun_max_fill),
+
+  /// Always dark.
+  dark('Dark', CupertinoIcons.moon_fill);
+
+  const AppThemeMode(this.label, this.icon);
+
+  /// Name shown in Settings.
+  final String label;
+
+  /// Icon shown in Settings.
+  final IconData icon;
+
+  /// The forced brightness, or null to follow the system.
+  Brightness? get brightness => switch (this) {
+    AppThemeMode.system => null,
+    AppThemeMode.light => Brightness.light,
+    AppThemeMode.dark => Brightness.dark,
+  };
+}
+
+/// User preferences that survive restarts: theme and monthly budget.
+///
+/// Backed by [SharedPreferences] (small key-value storage on the device).
+/// Every setter saves immediately and notifies listeners.
+class SettingsStore extends ChangeNotifier {
+  /// Creates a store over already-loaded [prefs].
+  SettingsStore(this._prefs);
+
+  /// Loads preferences from the device.
+  static Future<SettingsStore> load() async =>
+      SettingsStore(await SharedPreferences.getInstance());
+
+  final SharedPreferences _prefs;
+
+  static const _themeKey = 'theme_mode';
+  static const _budgetKey = 'monthly_budget_paise';
+
+  /// Budget used until the user sets one: ₹30,000.
+  static const defaultBudgetPaise = 3000000;
+
+  /// Current theme choice. Defaults to [AppThemeMode.system].
+  AppThemeMode get themeMode => AppThemeMode.values.firstWhere(
+    (m) => m.name == _prefs.getString(_themeKey),
+    orElse: () => AppThemeMode.system,
+  );
+
+  /// Saves the theme choice.
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    await _prefs.setString(_themeKey, mode.name);
+    notifyListeners();
+  }
+
+  /// Monthly spending budget in paise.
+  int get monthlyBudgetPaise => _prefs.getInt(_budgetKey) ?? defaultBudgetPaise;
+
+  /// Saves the monthly budget. Negative values are ignored.
+  Future<void> setMonthlyBudget(int paise) async {
+    if (paise < 0) return;
+    await _prefs.setInt(_budgetKey, paise);
+    notifyListeners();
+  }
+}
+
+/// Exposes the [SettingsStore] to the widget tree and rebuilds dependents
+/// when a setting changes.
+class SettingsScope extends InheritedNotifier<SettingsStore> {
+  /// Wraps [child] with access to [settings].
+  const SettingsScope({
+    super.key,
+    required SettingsStore settings,
+    required super.child,
+  }) : super(notifier: settings);
+
+  /// Returns the nearest settings and subscribes [context] to changes.
+  static SettingsStore of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<SettingsScope>();
+    assert(scope != null, 'No SettingsScope found above this widget.');
+    return scope!.notifier!;
+  }
+
+  /// Returns the nearest settings without subscribing (for callbacks).
+  static SettingsStore read(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<SettingsScope>();
+    assert(scope != null, 'No SettingsScope found above this widget.');
+    return scope!.notifier!;
+  }
+}

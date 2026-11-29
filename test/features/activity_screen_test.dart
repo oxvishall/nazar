@@ -1,18 +1,18 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nazar/data/app_scope.dart';
 import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
-import 'package:nazar/data/repositories/transaction_repository.dart';
 import 'package:nazar/data/transaction_store.dart';
 import 'package:nazar/features/activity/activity_screen.dart';
 
+import '../helpers.dart';
+
 void main() {
-  final now = DateTime(2026, 11, 20, 12);
+  final now = testNow;
 
   Future<TransactionStore> pump(WidgetTester tester) async {
-    final store = TransactionStore(
-      repository: InMemoryTransactionRepository([
+    final stores = await makeStores(
+      transactions: [
         Transaction(
           id: 'a',
           amountPaise: 25000,
@@ -27,17 +27,10 @@ void main() {
           category: Category.travel,
           date: now.subtract(const Duration(days: 1)),
         ),
-      ]),
-      clock: () => now,
+      ],
     );
-    await store.load();
-    await tester.pumpWidget(
-      AppScope(
-        store: store,
-        child: const CupertinoApp(home: ActivityScreen()),
-      ),
-    );
-    return store;
+    await tester.pumpWidget(wrapApp(stores, const ActivityScreen()));
+    return stores.store;
   }
 
   testWidgets('groups by day with day totals', (tester) async {

@@ -10,13 +10,15 @@ export 'text_styles.dart';
 
 /// Builds the app-wide [CupertinoThemeData].
 ///
-/// Brightness is left unset so the app follows the system light/dark setting.
-CupertinoThemeData buildNazarTheme() {
-  return const CupertinoThemeData(
+/// Pass [brightness] to force light or dark; leave it null to follow the
+/// phone's setting.
+CupertinoThemeData buildNazarTheme({Brightness? brightness}) {
+  return CupertinoThemeData(
+    brightness: brightness,
     primaryColor: NazarColors.deepMint,
     scaffoldBackgroundColor: NazarColors.groupedBackground,
     barBackgroundColor: CupertinoColors.systemGroupedBackground,
-    textTheme: CupertinoTextThemeData(
+    textTheme: const CupertinoTextThemeData(
       primaryColor: NazarColors.deepMint,
       textStyle: NazarText.body,
       navLargeTitleTextStyle: NazarText.largeTitle,

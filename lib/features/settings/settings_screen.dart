@@ -1,14 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/services.dart';
 
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
-import '../../data/app_scope.dart';
+import '../../data/settings_store.dart';
 import '../../widgets/nazar_eye.dart';
 import '../../widgets/sliver_bottom_inset.dart';
+import 'widgets/appearance_picker.dart';
 
-/// Settings tab: monthly budget, data and privacy, and about.
+/// Settings tab: appearance (System / Light / Dark), monthly budget, data and
+/// privacy, and about.
 ///
 /// Rows marked "Soon" are placeholders for later build steps (bank SMS,
 /// iPhone Shortcut, export, backup) so the layout is settled early.
@@ -17,9 +20,9 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   Future<void> _editBudget(BuildContext context) async {
-    final store = AppScope.read(context);
+    final settings = SettingsScope.read(context);
     final controller = TextEditingController(
-      text: (store.monthlyBudgetPaise ~/ 100).toString(),
+      text: (settings.monthlyBudgetPaise ~/ 100).toString(),
     );
     final value = await showCupertinoDialog<String>(
       context: context,
@@ -52,12 +55,15 @@ class SettingsScreen extends StatelessWidget {
     );
     controller.dispose();
     final rupees = int.tryParse(value?.replaceAll(',', '').trim() ?? '');
-    if (rupees != null && rupees >= 0) store.setMonthlyBudget(rupees * 100);
+    if (rupees != null && rupees >= 0) {
+      HapticFeedback.selectionClick();
+      await settings.setMonthlyBudget(rupees * 100);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = AppScope.of(context);
+    final settings = SettingsScope.of(context);
 
     return CupertinoPageScaffold(
       child: CustomScrollView(
@@ -66,12 +72,16 @@ class SettingsScreen extends StatelessWidget {
           SliverList.list(
             children: [
               CupertinoListSection.insetGrouped(
+                header: const Text('Appearance'),
+                children: const [AppearancePicker()],
+              ),
+              CupertinoListSection.insetGrouped(
                 header: const Text('Budget'),
                 children: [
                   CupertinoListTile(
                     title: const Text('Monthly budget'),
                     additionalInfo: Text(
-                      formatRupees(store.monthlyBudgetPaise),
+                      formatRupees(settings.monthlyBudgetPaise),
                     ),
                     trailing: const CupertinoListTileChevron(),
                     onTap: () => _editBudget(context),
@@ -92,16 +102,16 @@ class SettingsScreen extends StatelessWidget {
                 footer: const Text(
                   'Your payments stay on this phone unless you turn on backup.',
                 ),
-                children: [
-                  const _SoonTile(title: 'Export to Excel or PDF'),
-                  const _SoonTile(title: 'Backup'),
+                children: const [
+                  _SoonTile(title: 'Export to Excel or PDF'),
+                  _SoonTile(title: 'Backup'),
                 ],
               ),
               const _BrandHeader(),
               CupertinoListSection.insetGrouped(
                 header: const Text('About'),
-                children: [
-                  const CupertinoListTile(
+                children: const [
+                  CupertinoListTile(
                     title: Text('Version'),
                     additionalInfo: Text('0.1.0'),
                   ),

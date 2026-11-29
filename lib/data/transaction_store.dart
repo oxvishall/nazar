@@ -14,16 +14,12 @@ class TransactionStore extends ChangeNotifier {
   ///
   /// [clock] defaults to `DateTime.now`; tests pass a fixed clock so
   /// "this month" is predictable.
-  TransactionStore({
-    required this._repository,
-    DateTime Function()? clock,
-    this._monthlyBudgetPaise = 3000000,
-  }) : _clock = clock ?? DateTime.now;
+  TransactionStore({required this._repository, DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final TransactionRepository _repository;
   final DateTime Function() _clock;
   List<Transaction> _transactions = const [];
-  int _monthlyBudgetPaise;
   bool _loaded = false;
   int _idCounter = 0;
 
@@ -32,9 +28,6 @@ class TransactionStore extends ChangeNotifier {
 
   /// True once [load] has finished.
   bool get isLoaded => _loaded;
-
-  /// The user's monthly spending budget, in paise.
-  int get monthlyBudgetPaise => _monthlyBudgetPaise;
 
   /// The current time according to the store's clock.
   DateTime get now => _clock();
@@ -58,10 +51,6 @@ class TransactionStore extends ChangeNotifier {
         )
         .fold(0, (sum, t) => sum + t.amountPaise);
   }
-
-  /// Fraction of the monthly budget spent this month. Can exceed 1.0.
-  double get budgetUsed =>
-      _monthlyBudgetPaise == 0 ? 0 : spentInMonth() / _monthlyBudgetPaise;
 
   /// The [count] most recent transactions.
   List<Transaction> latest([int count = 5]) =>
@@ -161,12 +150,6 @@ class TransactionStore extends ChangeNotifier {
   Future<void> delete(String id) async {
     await _repository.delete(id);
     _setTransactions(_transactions.where((t) => t.id != id).toList());
-    notifyListeners();
-  }
-
-  /// Sets the monthly budget. Not persisted yet (settings storage is TODO).
-  void setMonthlyBudget(int paise) {
-    _monthlyBudgetPaise = paise;
     notifyListeners();
   }
 

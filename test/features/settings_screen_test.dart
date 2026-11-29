@@ -1,23 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nazar/data/app_scope.dart';
-import 'package:nazar/data/repositories/transaction_repository.dart';
-import 'package:nazar/data/transaction_store.dart';
+import 'package:nazar/data/settings_store.dart';
 import 'package:nazar/features/settings/settings_screen.dart';
 
+import '../helpers.dart';
+
 void main() {
-  testWidgets('editing the monthly budget updates the store', (tester) async {
-    final store = TransactionStore(
-      repository: InMemoryTransactionRepository(),
-      monthlyBudgetPaise: 3000000,
-    );
-    await store.load();
-    await tester.pumpWidget(
-      AppScope(
-        store: store,
-        child: const CupertinoApp(home: SettingsScreen()),
-      ),
-    );
+  testWidgets('editing the monthly budget saves it', (tester) async {
+    final stores = await makeStores();
+    await tester.pumpWidget(wrapApp(stores, const SettingsScreen()));
 
     expect(find.text('₹30,000'), findsOneWidget);
     await tester.tap(find.text('Monthly budget'));
@@ -26,7 +17,27 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(store.monthlyBudgetPaise, 2500000);
+    expect(stores.settings.monthlyBudgetPaise, 2500000);
     expect(find.text('₹25,000'), findsOneWidget);
+  });
+
+  testWidgets('picking Dark saves the theme', (tester) async {
+    final stores = await makeStores();
+    await tester.pumpWidget(wrapApp(stores, const SettingsScreen()));
+
+    expect(stores.settings.themeMode, AppThemeMode.system);
+    await tester.tap(find.bySemanticsLabel('Dark appearance'));
+    await tester.pumpAndSettle();
+    expect(stores.settings.themeMode, AppThemeMode.dark);
+  });
+
+  test('theme and budget survive a reload', () async {
+    final first = await makeStores();
+    await first.settings.setThemeMode(AppThemeMode.light);
+    await first.settings.setMonthlyBudget(1234500);
+
+    final reloaded = await SettingsStore.load();
+    expect(reloaded.themeMode, AppThemeMode.light);
+    expect(reloaded.monthlyBudgetPaise, 1234500);
   });
 }
