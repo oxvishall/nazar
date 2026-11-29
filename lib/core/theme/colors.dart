@@ -66,6 +66,18 @@ abstract final class NazarColors {
   /// Education tile.
   static const rose = Color(0xFFFFD3DC);
 
+  /// A category's colour strong enough for bars and lines: the pastel
+  /// [tile] in dark mode (it glows on black), a deeper, more saturated shade
+  /// in light mode (pastels vanish on white).
+  static Color strong(Color tile, Brightness brightness) {
+    if (brightness == Brightness.dark) return tile;
+    final hsl = HSLColor.fromColor(tile);
+    return hsl
+        .withLightness((hsl.lightness * 0.62).clamp(0.32, 0.55))
+        .withSaturation((hsl.saturation * 0.85 + 0.15).clamp(0.35, 0.8))
+        .toColor();
+  }
+
   /// Pastel tiles a custom category can pick from, in picker order.
   static const tilePalette = [
     mint,

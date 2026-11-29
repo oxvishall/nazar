@@ -31,11 +31,30 @@ class _InsightsScreenState extends State<InsightsScreen> {
   ReportPeriod _period = ReportPeriod.month;
   Category? _expanded;
 
+  /// Steps back from the current period (0 = this week/month/year).
+  int _offset = 0;
+
+  /// Direction of the last step, for the slide animation.
+  int _direction = 0;
+
+  void _step(int by) {
+    final next = _offset + by;
+    if (next > 0) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _direction = by;
+      _offset = next;
+      _expanded = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    final (from, to) = _period.rangeAround(store.now);
-    final (prevFrom, prevTo) = _period.previousRangeAround(store.now);
+    final anchor = _period.shift(store.now, _offset);
+    final (from, to) = _period.rangeAround(anchor);
+    final (prevFrom, prevTo) = _period.previousRangeAround(anchor);
+    final title = _period.title(anchor, store.now);
     final totals = store.totalsByCategory(from, to);
     final total = totals.fold(0, (sum, t) => sum + t.amountPaise);
     final previous = store
@@ -60,6 +79,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     HapticFeedback.selectionClick();
                     setState(() {
                       _period = p;
+                      _offset = 0;
                       _expanded = null;
                     });
                   },
@@ -73,31 +93,85 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       ),
                   },
                 ),
-                const SizedBox(height: NazarSpacing.xl),
-                Text(
-                  'Spent this ${_period.name}',
-                  style: NazarText.secondary.resolve(context),
+                const SizedBox(height: NazarSpacing.md),
+                _PeriodNavigator(
+                  title: title,
+                  canGoForward: _offset < 0,
+                  onBack: () => _step(-1),
+                  onForward: () => _step(1),
+                  onToday: _offset == 0
+                      ? null
+                      : () => setState(() {
+                          _direction = 1;
+                          _offset = 0;
+                        }),
                 ),
-                AnimatedRupees(
-                  paise: total,
-                  style: NazarText.amountHero.resolve(context),
-                ),
-                _Comparison(
-                  current: total,
-                  previous: previous,
-                  label: _period.previousLabel,
+                const SizedBox(height: NazarSpacing.md),
+                // Swipe left/right anywhere on the numbers to change period.
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragEnd: (d) {
+                    final v = d.primaryVelocity ?? 0;
+                    if (v > 250) _step(-1);
+                    if (v < -250) _step(1);
+                  },
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    transitionBuilder: (child, a) {
+                      final incoming =
+                          child.key == ValueKey('$_period$_offset');
+                      final dx = (incoming ? 0.12 : -0.12) * -_direction;
+                      return FadeTransition(
+                        opacity: a,
+                        child: SlideTransition(
+                          position: Tween(
+                            begin: Offset(dx, 0),
+                            end: Offset.zero,
+                          ).animate(a),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Column(
+                      key: ValueKey('$_period$_offset'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _offset == 0
+                              ? 'Spent this ${_period.name}'
+                              : title.startsWith('Last')
+                              ? 'Spent ${title.toLowerCase()}'
+                              : 'Spent in $title',
+                          style: NazarText.secondary.resolve(context),
+                        ),
+                        AnimatedRupees(
+                          paise: total,
+                          style: NazarText.amountHero.resolve(context),
+                        ),
+                        _Comparison(
+                          current: total,
+                          previous: previous,
+                          label: _offset == 0
+                              ? _period.previousLabel
+                              : 'the ${_period.name} before',
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 const SizedBox(height: NazarSpacing.xl),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 250),
                   child: totals.isEmpty
                       ? Text(
-                          'Nothing spent in this period yet.',
+                          _offset == 0
+                              ? 'Nothing spent in this period yet.'
+                              : 'Nothing spent in $title.',
                           key: const ValueKey('empty'),
                           style: NazarText.secondary.resolve(context),
                         )
                       : _CategoryBars(
-                          key: ValueKey(_period),
+                          key: ValueKey('$_period$_offset'),
                           totals: totals,
                           total: total,
                           expanded: _expanded,
@@ -112,6 +186,77 @@ class _InsightsScreenState extends State<InsightsScreen> {
             ),
           ),
           const SliverBottomInset(),
+        ],
+      ),
+    );
+  }
+}
+
+/// "‹  October 2026  ›" with a "Today" shortcut back to the current period.
+class _PeriodNavigator extends StatelessWidget {
+  const _PeriodNavigator({
+    required this.title,
+    required this.canGoForward,
+    required this.onBack,
+    required this.onForward,
+    required this.onToday,
+  });
+
+  final String title;
+  final bool canGoForward;
+  final VoidCallback onBack;
+  final VoidCallback onForward;
+  final VoidCallback? onToday;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
+    final muted = CupertinoDynamicColor.resolve(NazarColors.track, context);
+    Widget arrow(IconData icon, String label, VoidCallback? onTap) =>
+        CupertinoButton(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size.square(NazarSpacing.minTapTarget),
+          onPressed: onTap,
+          child: Icon(
+            icon,
+            semanticLabel: label,
+            color: onTap == null ? muted : accent,
+          ),
+        );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: CupertinoDynamicColor.resolve(NazarColors.card, context),
+        borderRadius: BorderRadius.circular(NazarRadius.pill),
+      ),
+      child: Row(
+        children: [
+          arrow(CupertinoIcons.chevron_left, 'Previous', onBack),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: Text(
+                title,
+                key: ValueKey(title),
+                textAlign: TextAlign.center,
+                style: NazarText.body
+                    .copyWith(fontWeight: FontWeight.w600)
+                    .resolve(context),
+              ),
+            ),
+          ),
+          if (onToday != null)
+            CupertinoButton(
+              padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.xs),
+              minimumSize: const Size.square(NazarSpacing.minTapTarget),
+              onPressed: onToday,
+              child: const Text('Today', style: TextStyle(fontSize: 15)),
+            ),
+          arrow(
+            CupertinoIcons.chevron_right,
+            'Next',
+            canGoForward ? onForward : null,
+          ),
         ],
       ),
     );
@@ -197,6 +342,7 @@ class _CategoryBars extends StatelessWidget {
     final max = totals.first.amountPaise;
     final card = CupertinoDynamicColor.resolve(NazarColors.card, context);
     final track = CupertinoDynamicColor.resolve(NazarColors.track, context);
+    final brightness = CupertinoTheme.brightnessOf(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: NazarSpacing.xs),
@@ -277,7 +423,10 @@ class _CategoryBars extends StatelessWidget {
                                           widthFactor: f,
                                           child: Container(
                                             height: 6,
-                                            color: t.category.tileColor,
+                                            color: NazarColors.strong(
+                                              t.category.tileColor,
+                                              brightness,
+                                            ),
                                           ),
                                         ),
                                   ),
