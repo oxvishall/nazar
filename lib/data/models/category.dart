@@ -161,6 +161,60 @@ class Category {
     description: 'Mutual funds, SIP, stocks, gold, PPF, NPS, fixed deposits',
   );
 
+  /// Salon, grooming, spa, cosmetics.
+  static const personalCare = Category(
+    id: 'personal_care',
+    label: 'Personal care',
+    iconKey: 'scissors',
+    tileColor: NazarColors.rose,
+    description: 'Salon, haircut, spa, grooming, cosmetics, laundry',
+  );
+
+  /// Loan EMIs and credit card dues paid from the account.
+  static const emi = Category(
+    id: 'emi',
+    label: 'EMI & loans',
+    iconKey: 'creditcard',
+    tileColor: NazarColors.butter,
+    description: 'Loan EMIs, Bajaj Finserv, home or car loan, BNPL repayments',
+  );
+
+  /// Presents and charity.
+  static const gifts = Category(
+    id: 'gifts',
+    label: 'Gifts & donations',
+    iconKey: 'gift',
+    tileColor: NazarColors.rose,
+    description: 'Gifts, donations, temple, charity, shagun',
+  );
+
+  /// Cash withdrawn at ATMs.
+  static const cash = Category(
+    id: 'cash',
+    label: 'Cash',
+    iconKey: 'cash',
+    tileColor: NazarColors.sage,
+    description: 'ATM withdrawals',
+  );
+
+  /// Bank charges, fees, penalties, taxes.
+  static const charges = Category(
+    id: 'charges',
+    label: 'Fees & charges',
+    iconKey: 'percent',
+    tileColor: NazarColors.neutralTile,
+    description: 'Bank charges, service fees, late fees, GST, taxes',
+  );
+
+  /// Money received: salary, refunds, interest.
+  static const income = Category(
+    id: 'income',
+    label: 'Income',
+    iconKey: 'income',
+    tileColor: NazarColors.mint,
+    description: 'Salary, refunds, interest, cashback, money received',
+  );
+
   /// Movies, games, outings.
   static const entertainment = Category(
     id: 'entertainment',
@@ -191,7 +245,8 @@ class Category {
   /// Built-in categories, in display order (Other last).
   static const builtIns = [
     food, groceries, shopping, travel, fuel, bills, home, health, //
-    education, investment, entertainment, transfer, other,
+    personalCare, education, investment, emi, entertainment, gifts, //
+    transfer, cash, charges, income, other,
   ];
 
   // ---- Registry -------------------------------------------------------------
@@ -256,4 +311,8 @@ const categoryIcons = <String, IconData>{
   'scissors': CupertinoIcons.scissors,
   'star': CupertinoIcons.star_fill,
   'tag': CupertinoIcons.tag_fill,
+  'creditcard': CupertinoIcons.creditcard_fill,
+  'cash': CupertinoIcons.tray_arrow_up_fill,
+  'percent': CupertinoIcons.percent,
+  'income': CupertinoIcons.arrow_down_circle_fill,
 };

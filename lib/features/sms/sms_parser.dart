@@ -113,9 +113,11 @@ abstract final class SmsParser {
     final parsedDate = _date(text);
     final date = _combine(parsedDate, received);
 
-    final category = channel == PaymentChannel.atm
-        ? Category.other
-        : guessCategory(payee);
+    final category = const Categorizer().categorize(
+      found ?? '',
+      direction: direction,
+      text: text,
+    );
 
     return ParsedSms(
       amountPaise: amount,

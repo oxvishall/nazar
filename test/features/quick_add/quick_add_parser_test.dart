@@ -25,8 +25,9 @@ void main() {
 
   test('unknown words fall back to Other; no number is invalid', () {
     final d = parseQuickAdd('350 gift for priya');
-    expect(d.category, Category.other);
+    expect(d.category, Category.gifts);
     expect(d.payee, 'Gift Priya');
+    expect(parseQuickAdd('350 random thing').category, Category.other);
     expect(parseQuickAdd('petrol').isValid, isFalse);
     expect(parseQuickAdd('').payee, 'Expense');
   });
