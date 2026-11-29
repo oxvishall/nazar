@@ -1,16 +1,126 @@
 import 'package:flutter/cupertino.dart';
 
-/// Settings tab. Budget, categories, iPhone Shortcut setup, export, privacy and backup.
+import '../../core/format/currency.dart';
+import '../../core/theme/theme.dart';
+import '../../data/app_scope.dart';
+
+/// Settings tab: monthly budget, data and privacy, and about.
+///
+/// Rows marked "Soon" are placeholders for later build steps (bank SMS,
+/// iPhone Shortcut, export, backup) so the layout is settled early.
 class SettingsScreen extends StatelessWidget {
   /// Creates the Settings tab.
   const SettingsScreen({super.key});
 
+  Future<void> _editBudget(BuildContext context) async {
+    final store = AppScope.read(context);
+    final controller = TextEditingController(
+      text: (store.monthlyBudgetPaise ~/ 100).toString(),
+    );
+    final value = await showCupertinoDialog<String>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('Monthly budget'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: NazarSpacing.sm),
+          child: CupertinoTextField(
+            controller: controller,
+            autofocus: true,
+            prefix: const Padding(
+              padding: EdgeInsets.only(left: NazarSpacing.xs),
+              child: Text('₹'),
+            ),
+            keyboardType: TextInputType.number,
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final rupees = int.tryParse(value?.replaceAll(',', '').trim() ?? '');
+    if (rupees != null && rupees >= 0) store.setMonthlyBudget(rupees * 100);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const CupertinoPageScaffold(
+    final store = AppScope.of(context);
+
+    return CupertinoPageScaffold(
       child: CustomScrollView(
-        slivers: [CupertinoSliverNavigationBar(largeTitle: Text('Settings'))],
+        slivers: [
+          const CupertinoSliverNavigationBar(largeTitle: Text('Settings')),
+          SliverList.list(
+            children: [
+              CupertinoListSection.insetGrouped(
+                header: const Text('BUDGET'),
+                children: [
+                  CupertinoListTile(
+                    title: const Text('Monthly budget'),
+                    additionalInfo: Text(
+                      formatRupees(store.monthlyBudgetPaise),
+                    ),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => _editBudget(context),
+                  ),
+                ],
+              ),
+              CupertinoListSection.insetGrouped(
+                header: const Text('PAYMENTS'),
+                children: [
+                  const _SoonTile(title: 'Banks detected'),
+                  const _SoonTile(title: 'iPhone Shortcut setup'),
+                  const _SoonTile(title: 'Categories'),
+                ],
+              ),
+              CupertinoListSection.insetGrouped(
+                header: const Text('DATA'),
+                footer: const Text(
+                  'Your payments stay on this phone unless you turn on backup.',
+                ),
+                children: [
+                  const _SoonTile(title: 'Export to Excel or PDF'),
+                  const _SoonTile(title: 'Backup'),
+                ],
+              ),
+              CupertinoListSection.insetGrouped(
+                header: const Text('ABOUT'),
+                footer: const Text('Every rupee, noticed.'),
+                children: [
+                  const CupertinoListTile(
+                    title: Text('Version'),
+                    additionalInfo: Text('0.1.0'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// A row for a feature that is planned but not built yet.
+class _SoonTile extends StatelessWidget {
+  const _SoonTile({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return CupertinoListTile(
+      title: Text(title),
+      additionalInfo: const Text('Soon'),
     );
   }
 }
