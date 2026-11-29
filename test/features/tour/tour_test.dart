@@ -1,0 +1,112 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/app.dart';
+import 'package:nazar/data/models/category.dart';
+import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/features/tour/quests_card.dart';
+import 'package:nazar/features/tour/tour_overlay.dart';
+
+import '../../helpers.dart';
+
+void main() {
+  Future<TestStores> pumpApp(
+    WidgetTester tester,
+    Map<String, Object> prefs,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final stores = await makeStores(
+      prefs: prefs,
+      transactions: [
+        Transaction(
+          id: 'a',
+          amountPaise: 2500000,
+          payee: 'Rent',
+          category: Category.home,
+          date: testNow,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      NazarApp(
+        store: stores.store,
+        settings: stores.settings,
+        sms: stores.sms,
+        categories: stores.categories,
+        showIntro: false,
+      ),
+    );
+    await _settle(tester);
+    return stores;
+  }
+
+  testWidgets('tour spotlights each part, earns XP and unlocks a badge', (
+    tester,
+  ) async {
+    final stores = await pumpApp(tester, {
+      'tour_done': false,
+      'quests_hidden': false,
+    });
+    expect(find.byType(TourOverlay), findsOneWidget);
+    expect(find.text('Your month at a glance'), findsOneWidget);
+    expect(find.text('+20 XP'), findsOneWidget);
+
+    for (final title in [
+      "What's left of your income",
+      'Nazar noticed',
+      'Add in a second',
+      'Every payment',
+      'Where it all goes',
+    ]) {
+      await tester.tap(
+        find.text(title == 'Where it all goes' ? 'Next' : 'Next'),
+      );
+      await _settle(tester);
+      expect(find.text(title), findsWidgets, reason: title);
+    }
+    await tester.tap(find.text('Finish'));
+    await _settle(tester);
+    expect(find.text('Badge unlocked'), findsOneWidget);
+    expect(find.text(TourOverlay.badge), findsOneWidget);
+
+    await tester.tap(find.text("Let's go"));
+    await _settle(tester);
+    expect(stores.settings.tourDone, isTrue);
+    expect(find.byType(TourOverlay), findsNothing);
+    expect(find.text('Getting started · Level 1'), findsOneWidget);
+  });
+
+  testWidgets('Skip tour ends it straight away', (tester) async {
+    final stores = await pumpApp(tester, {'tour_done': false});
+    await tester.tap(find.text('Skip tour'));
+    await _settle(tester);
+    expect(stores.settings.tourDone, isTrue);
+    expect(find.byType(TourOverlay), findsNothing);
+  });
+
+  testWidgets('quests tick themselves off from real app state', (tester) async {
+    final stores = await pumpApp(tester, {'quests_hidden': false});
+    expect(find.byType(QuestsCard), findsOneWidget);
+    // The seeded payment was added by hand, so that quest is done.
+    expect(find.text('20 / 100 XP'), findsOneWidget);
+
+    await stores.settings.setMonthlyIncome(4000000);
+    await stores.settings.setInsightsVisited();
+    await _settle(tester);
+    expect(find.text('60 / 100 XP'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Close getting started'));
+    await _settle(tester);
+    expect(stores.settings.questsHidden, isTrue);
+    expect(find.byType(QuestsCard), findsNothing);
+  });
+}
+
+/// Like pumpAndSettle, but tolerates the logo's looping blink.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}

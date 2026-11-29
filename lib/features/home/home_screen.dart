@@ -12,6 +12,8 @@ import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
 import '../review/review_sheet.dart';
+import '../tour/quests_card.dart';
+import '../tour/tour_keys.dart';
 import 'nudges.dart';
 import 'widgets/income_card.dart';
 import 'widgets/nudge_cards.dart';
@@ -76,6 +78,7 @@ class HomeScreen extends StatelessWidget {
               children: [
                 FadeSlideIn(
                   child: MonthSummaryCard(
+                    key: TourKeys.summary,
                     month: store.now,
                     spentPaise: spent,
                     receivedPaise: store.receivedInMonth(),
@@ -86,6 +89,7 @@ class HomeScreen extends StatelessWidget {
                 FadeSlideIn(
                   index: 1,
                   child: IncomeCard(
+                    key: TourKeys.income,
                     incomePaise: settings.monthlyIncomePaise,
                     spentPaise: spent,
                     onEdit: () => editMonthlyIncome(
@@ -112,10 +116,12 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                 ),
+                const QuestsSlot(),
                 const SizedBox(height: NazarSpacing.lg),
                 FadeSlideIn(
                   index: 2,
                   child: NudgeCards(
+                    key: TourKeys.nudges,
                     nudges: NudgeEngine.build(
                       transactions: store.transactions,
                       now: store.now,

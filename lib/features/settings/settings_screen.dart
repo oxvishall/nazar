@@ -97,6 +97,24 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               CupertinoListSection.insetGrouped(
+                header: const Text('Help'),
+                children: [
+                  CupertinoListTile(
+                    leading: const Icon(CupertinoIcons.sparkles),
+                    title: const Text('Take the tour again'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => settings.setTourDone(done: false),
+                  ),
+                  if (settings.questsHidden)
+                    CupertinoListTile(
+                      leading: const Icon(CupertinoIcons.bolt),
+                      title: const Text('Show getting-started quests'),
+                      trailing: const CupertinoListTileChevron(),
+                      onTap: () => settings.setQuestsHidden(hidden: false),
+                    ),
+                ],
+              ),
+              CupertinoListSection.insetGrouped(
                 header: const Text('Data'),
                 footer: const Text(
                   'Your payments stay on this phone unless you turn on backup.',

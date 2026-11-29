@@ -10,6 +10,9 @@ import '../features/activity/transaction_detail_screen.dart';
 import '../features/quick_add/quick_add_sheet.dart';
 import '../features/sms/sms_sync.dart';
 import '../widgets/toast.dart';
+import '../data/settings_store.dart';
+import '../features/tour/tour_keys.dart';
+import '../features/tour/tour_overlay.dart';
 import 'glass_tab_bar.dart';
 
 /// The 4-tab layout (Home, Activity, Insights, Settings) with a floating
@@ -126,6 +129,7 @@ class _AppShellState extends State<AppShell>
   }
 
   void _select(int index) {
+    if (index == 2) SettingsScope.read(context).setInsightsVisited();
     if (index == _index) {
       _navigatorKeys[index].currentState?.popUntil((r) => r.isFirst);
     } else {
@@ -147,6 +151,16 @@ class _AppShellState extends State<AppShell>
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    // The tour runs on Home's first screen (also when replayed from
+    // Settings, which switches back to Home first).
+    final showTour = !SettingsScope.of(context).tourDone;
+    if (showTour && (_index != 0 || _depths[0] != 0)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _navigatorKeys[0].currentState?.popUntil((r) => r.isFirst);
+        if (_index != 0) _select(0);
+      });
+    }
     final barBottom = media.padding.bottom > 0
         ? media.padding.bottom
         : NazarSpacing.md;
@@ -196,6 +210,7 @@ class _AppShellState extends State<AppShell>
                 opacity: _barVisible ? 1 : 0,
                 duration: const Duration(milliseconds: 220),
                 child: GlassTabBar(
+                  key: TourKeys.tabBar,
                   items: _items,
                   currentIndex: _index,
                   onTap: _select,
@@ -206,6 +221,12 @@ class _AppShellState extends State<AppShell>
             ),
           ),
         ),
+        if (showTour)
+          Positioned.fill(
+            child: TourOverlay(
+              onDone: () => SettingsScope.read(context).setTourDone(),
+            ),
+          ),
       ],
     );
   }
