@@ -33,7 +33,7 @@ const week = () => `
 
 const screen = () => `
 <div class="screen"><div class="island"></div>
-  <div class="nav"><div class="lt">Home</div><div class="plus">+</div></div>
+  <div class="nav"><div class="lt">Good evening</div><div class="mini-eye">${eye('#A8E6CF', '#17785A', '#17785A', '#FFFFFF')}</div></div>
   <div class="card">
     <div style="flex:1"><div class="muted" style="font-size:12px">Spent in November</div><div class="hero">₹18,240</div><div class="muted" style="font-size:11px">₹11,760 left of ₹30,000</div></div>
     <svg width="60" height="60" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="none" stroke="#E5E5EA" stroke-width="7"/><circle cx="32" cy="32" r="27" fill="none" stroke="#34C759" stroke-width="7" stroke-linecap="round" stroke-dasharray="103 170" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#1C1C1E">61%</text></svg>
@@ -50,6 +50,7 @@ const screen = () => `
   <div class="glassbar">
     <div class="tab on">${svg(icon.home,20)}Home</div>
     <div class="tab">${svg(icon.list,20)}Activity</div>
+    <div class="tab center"><div class="plus">+</div></div>
     <div class="tab">${svg(icon.chart,20)}Insights</div>
     <div class="tab">${svg(icon.gear,20)}Settings</div>
   </div>
