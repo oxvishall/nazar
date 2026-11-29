@@ -79,4 +79,52 @@ void main() {
     expect(find.text('Travel'), findsOneWidget);
     expect(store.byId('b'), isNotNull);
   });
+
+  testWidgets('Money in / Money out narrows the list and sums both', (
+    tester,
+  ) async {
+    final store = await pump(tester);
+    await store.addManual(
+      amountPaise: 300000,
+      payee: 'Salary',
+      category: Category.income,
+      direction: Direction.credit,
+      date: now,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('+₹3,000'), findsWidgets); // row and day header
+
+    await tester.tap(find.text('Money in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salary'), findsOneWidget);
+    expect(find.text('Swiggy'), findsNothing);
+    expect(find.text('1 payment · ₹3,000 in'), findsOneWidget);
+
+    await tester.tap(find.text('Money out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Salary'), findsNothing);
+    expect(find.text('2 payments · ₹439 out'), findsOneWidget);
+  });
+
+  testWidgets('detail flips Paid/Received and can stop counting it', (
+    tester,
+  ) async {
+    final store = await pump(tester);
+    await tester.tap(find.text('Swiggy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Paid to Swiggy'), findsOneWidget);
+
+    await tester.tap(find.text('Received'));
+    await tester.pumpAndSettle();
+    expect(store.byId('a')!.direction, Direction.credit);
+    expect(find.text('Received from Swiggy'), findsOneWidget);
+    expect(store.receivedInMonth(), 25000);
+
+    await tester.ensureVisible(find.byType(CupertinoSwitch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CupertinoSwitch));
+    await tester.pumpAndSettle();
+    expect(store.byId('a')!.excluded, isTrue);
+    expect(store.receivedInMonth(), 0);
+  });
 }

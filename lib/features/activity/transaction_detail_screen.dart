@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/format/currency.dart';
 import '../../core/format/date.dart';
@@ -23,7 +24,8 @@ void openTransactionDetail(BuildContext context, String id) {
 }
 
 /// One payment in full: amount, payee, category, date, source, note and the
-/// original SMS. The category and note can be changed here.
+/// original SMS. The category, note, direction (Paid / Received) and whether
+/// it counts in totals can be changed here.
 ///
 /// Looks the transaction up by id on every build, so edits made elsewhere
 /// show immediately; if it gets deleted the screen closes.
@@ -114,11 +116,47 @@ class TransactionDetailScreen extends StatelessWidget {
             Center(
               child: Text(
                 t.isDebit ? amount : '+$amount',
-                style: NazarText.amountHero.resolve(context),
+                style: NazarText.amountHero
+                    .copyWith(
+                      color: t.excluded
+                          ? NazarColors.inkSecondary
+                          : t.isDebit
+                          ? null
+                          : NazarColors.deepMint,
+                      decoration: t.excluded
+                          ? TextDecoration.lineThrough
+                          : null,
+                    )
+                    .resolve(context),
               ),
             ),
             Center(
-              child: Text(t.payee, style: NazarText.secondary.resolve(context)),
+              child: Text(
+                '${t.isDebit ? 'Paid to' : 'Received from'} ${t.payee}',
+                style: NazarText.secondary.resolve(context),
+              ),
+            ),
+            const SizedBox(height: NazarSpacing.md),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.lg),
+              child: CupertinoSlidingSegmentedControl<Direction>(
+                groupValue: t.direction,
+                onValueChanged: (d) {
+                  if (d == null) return;
+                  HapticFeedback.selectionClick();
+                  store.setDirection(t.id, d);
+                },
+                children: const {
+                  Direction.debit: _SegmentLabel(
+                    icon: CupertinoIcons.arrow_up_right,
+                    label: 'Paid',
+                  ),
+                  Direction.credit: _SegmentLabel(
+                    icon: CupertinoIcons.arrow_down_left,
+                    label: 'Received',
+                  ),
+                },
+              ),
             ),
             if (t.needsReview)
               Padding(
@@ -148,10 +186,6 @@ class TransactionDetailScreen extends StatelessWidget {
                   additionalInfo: Text(formatDateTime(t.date)),
                 ),
                 CupertinoListTile(
-                  title: const Text('Type'),
-                  additionalInfo: Text(t.isDebit ? 'Paid' : 'Received'),
-                ),
-                CupertinoListTile(
                   title: const Text('Logged from'),
                   additionalInfo: Text(
                     t.source == TransactionSource.sms
@@ -166,6 +200,28 @@ class TransactionDetailScreen extends StatelessWidget {
                   ),
                   trailing: const CupertinoListTileChevron(),
                   onTap: () => _editNote(context, t),
+                ),
+              ],
+            ),
+            CupertinoListSection.insetGrouped(
+              footer: const Text(
+                'Turn off for money moved between your own accounts, a '
+                'reversal or a card bill, so it is not counted twice.',
+              ),
+              children: [
+                CupertinoListTile(
+                  title: Text(t.isDebit ? 'Count as spent' : 'Count as income'),
+                  trailing: CupertinoSwitch(
+                    value: !t.excluded,
+                    activeTrackColor: CupertinoDynamicColor.resolve(
+                      NazarColors.deepMint,
+                      context,
+                    ),
+                    onChanged: (on) {
+                      HapticFeedback.selectionClick();
+                      store.setExcluded(t.id, excluded: !on);
+                    },
+                  ),
                 ),
               ],
             ),
@@ -201,4 +257,25 @@ class TransactionDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Icon + word inside the Paid / Received control.
+class _SegmentLabel extends StatelessWidget {
+  const _SegmentLabel({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: NazarSpacing.xs),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 16),
+        const SizedBox(width: NazarSpacing.xxs),
+        Text(label),
+      ],
+    ),
+  );
 }

@@ -121,11 +121,13 @@ class TransactionStore extends ChangeNotifier {
 
   /// Transactions grouped by calendar day, newest day first. Each day's list
   /// keeps newest-first order. Optionally filtered by [query] (matches payee
-  /// or note, case-insensitive) and [category].
+  /// or note, case-insensitive), [category], [month] and [direction]
+  /// (only money out or only money in).
   List<DayGroup> groupedByDay({
     String query = '',
     Category? category,
     DateTime? month,
+    Direction? direction,
   }) {
     final q = query.trim().toLowerCase();
     final groups = <DayGroup>[];
@@ -135,6 +137,7 @@ class TransactionStore extends ChangeNotifier {
         continue;
       }
       if (category != null && t.category != category) continue;
+      if (direction != null && t.direction != direction) continue;
       if (q.isNotEmpty &&
           !t.payee.toLowerCase().contains(q) &&
           !(t.note?.toLowerCase().contains(q) ?? false)) {
@@ -186,11 +189,13 @@ class TransactionStore extends ChangeNotifier {
 
   // ---- Mutations -----------------------------------------------------------
 
-  /// Adds a manually entered debit and returns it.
+  /// Adds a manually entered payment (a debit unless [direction] says
+  /// money was received) and returns it.
   Future<Transaction> addManual({
     required int amountPaise,
     required String payee,
     required Category category,
+    Direction direction = Direction.debit,
     DateTime? date,
     String? note,
   }) async {
@@ -200,6 +205,7 @@ class TransactionStore extends ChangeNotifier {
       payee: payee,
       category: category,
       date: date ?? now,
+      direction: direction,
       note: note,
     );
     await _repository.save(t);

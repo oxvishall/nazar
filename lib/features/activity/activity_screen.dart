@@ -35,6 +35,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   String _query = '';
   Category? _filter;
   DateTime? _month;
+  Direction? _direction;
 
   @override
   Widget build(BuildContext context) {
@@ -44,9 +45,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
       query: _query,
       category: _filter,
       month: _month,
+      direction: _direction,
     );
     final shown = groups.expand((g) => g.transactions);
     final shownSpent = groups.fold(0, (sum, g) => sum + g.spentPaise);
+    final shownReceived = groups.fold(0, (sum, g) => sum + g.receivedPaise);
+    final filtered =
+        _month != null ||
+        _filter != null ||
+        _query.isNotEmpty ||
+        _direction != null;
 
     return CupertinoPageScaffold(
       child: CustomScrollView(
@@ -75,12 +83,39 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           ),
           SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                NazarSpacing.md,
+                NazarSpacing.xxs,
+                NazarSpacing.md,
+                NazarSpacing.xxs,
+              ),
+              child: CupertinoSlidingSegmentedControl<_Flow>(
+                groupValue: switch (_direction) {
+                  null => _Flow.all,
+                  Direction.debit => _Flow.out,
+                  Direction.credit => _Flow.into,
+                },
+                onValueChanged: (f) {
+                  if (f == null) return;
+                  HapticFeedback.selectionClick();
+                  setState(() => _direction = f.direction);
+                },
+                children: const {
+                  _Flow.all: Text('All'),
+                  _Flow.out: Text('Money out'),
+                  _Flow.into: Text('Money in'),
+                },
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
             child: CategoryFilterBar(
               selected: _filter,
               onChanged: (c) => setState(() => _filter = c),
             ),
           ),
-          if (_month != null || _filter != null || _query.isNotEmpty)
+          if (filtered)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -92,9 +127,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: Text(
-                    '${shown.length} payment${shown.length == 1 ? '' : 's'} · '
-                    '${formatRupees(shownSpent)} spent',
-                    key: ValueKey('$_month$_filter$_query${shown.length}'),
+                    [
+                      '${shown.length} payment${shown.length == 1 ? '' : 's'}',
+                      if (_direction != Direction.credit)
+                        '${formatRupees(shownSpent)} out',
+                      if (_direction != Direction.debit)
+                        '${formatRupees(shownReceived)} in',
+                    ].join(' · '),
+                    key: ValueKey(
+                      '$_month$_filter$_query$_direction${shown.length}',
+                    ),
                     style: NazarText.secondary
                         .copyWith(fontWeight: FontWeight.w600)
                         .resolve(context),
@@ -128,7 +170,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           for (final (i, group) in groups.indexed)
             SliverToBoxAdapter(
-              key: ValueKey('${group.day}-$_filter-$_query-$_month'),
+              key: ValueKey(
+                '${group.day}-$_filter-$_query-$_month-$_direction',
+              ),
               child: FadeSlideIn(
                 index: i,
                 child: CupertinoListSection.insetGrouped(
@@ -136,8 +180,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(formatDayLabel(group.day, store.now)),
-                      if (group.spentPaise > 0)
-                        Text(formatRupees(group.spentPaise)),
+                      _DayTotals(
+                        spentPaise: group.spentPaise,
+                        receivedPaise: group.receivedPaise,
+                      ),
                     ],
                   ),
                   children: [
@@ -287,6 +333,48 @@ class _SwipeBackground extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Choices in the All / Money out / Money in control.
+enum _Flow {
+  all(null),
+  out(Direction.debit),
+  into(Direction.credit);
+
+  const _Flow(this.direction);
+
+  final Direction? direction;
+}
+
+/// Right side of a day header: what went out ("₹450") and what came in
+/// ("+₹2,000", Deep Mint) that day. Empty sides are left out.
+class _DayTotals extends StatelessWidget {
+  const _DayTotals({required this.spentPaise, required this.receivedPaise});
+
+  final int spentPaise;
+  final int receivedPaise;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (spentPaise > 0) Text(formatRupees(spentPaise)),
+        if (spentPaise > 0 && receivedPaise > 0)
+          const SizedBox(width: NazarSpacing.xs),
+        if (receivedPaise > 0)
+          Text(
+            '+${formatRupees(receivedPaise)}',
+            style: TextStyle(
+              color: CupertinoDynamicColor.resolve(
+                NazarColors.deepMint,
+                context,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

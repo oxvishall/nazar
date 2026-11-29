@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Zerodha'), findsOneWidget);
     expect(find.text('Swiggy'), findsNothing);
-    expect(find.text('1 payment · ₹1,200 spent'), findsOneWidget);
+    expect(find.text('1 payment · ₹1,200 out · ₹0 in'), findsOneWidget);
 
     await tester.tap(find.text('All time'));
     await tester.pumpAndSettle();

@@ -13,8 +13,9 @@ String categoryHeroTag(String transactionId) => 'category-$transactionId';
 /// One transaction as a list row: category tile, payee, "Category · time",
 /// and the amount on the right.
 ///
-/// Credits show as "+₹500" in Deep Mint. Rows the app wants reviewed show a
-/// small orange dot next to the payee.
+/// Credits show as "+₹500" in Deep Mint, debits as "₹500" in ink. Payments
+/// left out of totals show "Not counted" and a struck-through grey amount.
+/// Rows the app wants reviewed show a small orange dot next to the payee.
 class TransactionRow extends StatelessWidget {
   /// Creates a row for [transaction]. [onTap] opens its detail screen.
   const TransactionRow({super.key, required this.transaction, this.onTap});
@@ -55,11 +56,22 @@ class TransactionRow extends StatelessWidget {
           ],
         ],
       ),
-      subtitle: Text('${t.category.label} · ${formatTime(t.date)}'),
+      subtitle: Text(
+        t.excluded
+            ? 'Not counted · ${formatTime(t.date)}'
+            : '${t.category.label} · ${formatTime(t.date)}',
+      ),
       additionalInfo: Text(
         t.isDebit ? amount : '+$amount',
         style: NazarText.bodyStrong
-            .copyWith(color: t.isDebit ? NazarColors.ink : NazarColors.deepMint)
+            .copyWith(
+              color: t.excluded
+                  ? NazarColors.inkSecondary
+                  : t.isDebit
+                  ? NazarColors.ink
+                  : NazarColors.deepMint,
+              decoration: t.excluded ? TextDecoration.lineThrough : null,
+            )
             .resolve(context),
       ),
       trailing: onTap == null ? null : const CupertinoListTileChevron(),
