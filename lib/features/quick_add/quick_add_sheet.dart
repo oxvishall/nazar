@@ -6,8 +6,8 @@ import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
+import '../../widgets/category_choice_tile.dart';
 import '../../widgets/category_tile.dart';
-import '../categories/category_editor.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/toast.dart';
 import 'quick_add_parser.dart';
@@ -336,8 +336,7 @@ class _Suggestions extends StatelessWidget {
   }
 }
 
-/// Horizontal row of category tiles; the chosen one is ringed in Deep Mint
-/// and lifts slightly.
+/// Horizontal row of category tiles (see [CategoryChoiceTile]).
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({required this.selected, required this.onTap});
 
@@ -346,7 +345,6 @@ class _CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
     return SizedBox(
       height: 80,
       child: ListView(
@@ -357,116 +355,13 @@ class _CategoryRow extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           for (final c in Category.all)
-            Pressable(
-              haptic: false,
+            CategoryChoiceTile(
+              category: c,
+              selected: c == selected,
               onTap: () => onTap(c),
-              child: Semantics(
-                button: true,
-                selected: c == selected,
-                label: c.label,
-                excludeSemantics: true,
-                child: SizedBox(
-                  width: 64,
-                  child: Column(
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        padding: const EdgeInsets.all(2),
-                        transform: Matrix4.translationValues(
-                          0,
-                          c == selected ? -2 : 0,
-                          0,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(
-                            NazarRadius.sm + 2,
-                          ),
-                          border: Border.all(
-                            color: c == selected
-                                ? accent
-                                : const Color(0x00000000),
-                            width: 2,
-                          ),
-                        ),
-                        child: CategoryTile(category: c),
-                      ),
-                      const SizedBox(height: NazarSpacing.xxs),
-                      Text(
-                        c.label,
-                        overflow: TextOverflow.ellipsis,
-                        style: NazarText.caption
-                            .copyWith(
-                              fontSize: 11,
-                              color: c == selected ? accent : null,
-                              fontWeight: c == selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                            )
-                            .resolve(context),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ),
-          _NewCategoryTile(onCreated: onTap),
+          NewCategoryChoiceTile(onCreated: onTap),
         ],
-      ),
-    );
-  }
-}
-
-/// Last tile in the category row: create a category without leaving.
-class _NewCategoryTile extends StatelessWidget {
-  const _NewCategoryTile({required this.onCreated});
-
-  final ValueChanged<Category> onCreated;
-
-  @override
-  Widget build(BuildContext context) {
-    final line = CupertinoDynamicColor.resolve(NazarColors.track, context);
-    return Pressable(
-      haptic: false,
-      onTap: () async {
-        final created = await showCategoryEditor(context);
-        if (created != null) onCreated(created);
-      },
-      child: Semantics(
-        button: true,
-        label: 'New category',
-        excludeSemantics: true,
-        child: SizedBox(
-          width: 64,
-          child: Column(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                margin: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(NazarRadius.sm),
-                  border: Border.all(color: line, width: 1.5),
-                ),
-                child: Icon(
-                  CupertinoIcons.add,
-                  size: 20,
-                  color: CupertinoDynamicColor.resolve(
-                    NazarColors.deepMint,
-                    context,
-                  ),
-                ),
-              ),
-              const SizedBox(height: NazarSpacing.xxs),
-              Text(
-                'New',
-                style: NazarText.caption
-                    .copyWith(fontSize: 11)
-                    .resolve(context),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
