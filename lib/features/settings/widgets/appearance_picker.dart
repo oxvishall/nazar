@@ -144,8 +144,12 @@ class _Preview extends StatelessWidget {
       AppThemeMode.dark => const _MiniScreen(dark: true),
       AppThemeMode.system => const Row(
         children: [
-          Expanded(child: _MiniScreen(dark: false, clipRight: true)),
-          Expanded(child: _MiniScreen(dark: true, clipLeft: true)),
+          Expanded(
+            child: ClipRect(child: _MiniScreen(dark: false, clipRight: true)),
+          ),
+          Expanded(
+            child: ClipRect(child: _MiniScreen(dark: true, clipLeft: true)),
+          ),
         ],
       ),
     };
