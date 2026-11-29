@@ -1,0 +1,154 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/data/models/category.dart';
+import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/features/home/nudges.dart';
+
+void main() {
+  final now = DateTime(2026, 11, 20, 18);
+  var n = 0;
+
+  Transaction pay(
+    int rupees,
+    DateTime date, {
+    String payee = 'Shop',
+    Category category = Category.shopping,
+    bool excluded = false,
+  }) => Transaction(
+    id: 't${n++}',
+    amountPaise: rupees * 100,
+    payee: payee,
+    category: category,
+    date: date,
+    excluded: excluded,
+  );
+
+  List<Nudge> run(
+    List<Transaction> all, {
+    int budget = 3000000,
+    int income = 0,
+  }) => NudgeEngine.build(
+    transactions: all,
+    now: now,
+    budgetPaise: budget,
+    incomePaise: income,
+  );
+
+  Iterable<String> ids(List<Nudge> list) => list.map((x) => x.id);
+
+  test('nothing to say without payments this month', () {
+    expect(run([pay(500, DateTime(2026, 10, 3))]), isEmpty);
+  });
+
+  test('over budget comes first and names the biggest want', () {
+    final list = run([
+      pay(25000, DateTime(2026, 11, 2), category: Category.shopping),
+      pay(8000, DateTime(2026, 11, 3), category: Category.food),
+    ]);
+    expect(list.first.id, 'budget-over');
+    expect(list.first.title, "You're ₹3,000 past your budget");
+    expect(list.first.body, contains('Shopping'));
+  });
+
+  test('projects the month and gives a daily amount', () {
+    final list = run([pay(24000, DateTime(2026, 11, 10))]);
+    final pace = list.firstWhere((x) => x.id == 'budget-pace');
+    expect(pace.title, 'On pace for ₹36,000 this month');
+    expect(pace.body, contains('₹545 a day for the next 11 days'));
+  });
+
+  test('income: spending ahead of it, or how much is kept', () {
+    final over = run([pay(32000, DateTime(2026, 11, 5))], income: 3000000);
+    expect(ids(over), contains('income-over'));
+
+    final kept = run([pay(6000, DateTime(2026, 11, 5))], income: 3000000);
+    final win = kept.firstWhere((x) => x.id == 'income-saved');
+    expect(win.title, '80% of your income is still yours');
+  });
+
+  test('category up and down vs the same point last month', () {
+    final list = run([
+      pay(3000, DateTime(2026, 11, 4), category: Category.shopping),
+      pay(1000, DateTime(2026, 10, 4), category: Category.shopping),
+      pay(500, DateTime(2026, 11, 6), category: Category.travel),
+      pay(2500, DateTime(2026, 10, 6), category: Category.travel),
+      // after 20 Oct: not part of the comparison
+      pay(9000, DateTime(2026, 10, 28), category: Category.shopping),
+    ]);
+    final up = list.firstWhere((x) => x.id == 'cat-up-shopping');
+    expect(up.title, 'Shopping is up 200% vs October');
+    expect(up.body, startsWith('₹2,000 more than by this time in October'));
+    expect(ids(list), contains('cat-down-travel'));
+  });
+
+  test('delivery apps, late nights and small spends', () {
+    final list = run([
+      for (var d = 1; d <= 4; d++)
+        pay(
+          300,
+          DateTime(2026, 11, d, 23),
+          payee: d.isEven ? 'Swiggy' : 'Zomato Ltd',
+          category: Category.food,
+        ),
+      for (var d = 1; d <= 15; d++) pay(40, DateTime(2026, 11, d, 9)),
+    ]);
+    final delivery = list.firstWhere((x) => x.id == 'delivery');
+    expect(delivery.title, 'Swiggy & Zomato know you by name 🛵');
+    expect(delivery.body, contains('4 orders this month, ₹1,200'));
+    expect(ids(list), containsAll(['late', 'small']));
+  });
+
+  test('repeat payments of the same amount look like subscriptions', () {
+    final list = run([
+      for (final m in [9, 10, 11]) ...[
+        pay(
+          649,
+          DateTime(2026, m, 5),
+          payee: 'Netflix',
+          category: Category.entertainment,
+        ),
+        pay(
+          119,
+          DateTime(2026, m, 8),
+          payee: 'Spotify',
+          category: Category.entertainment,
+        ),
+      ],
+    ]);
+    final subs = list.firstWhere((x) => x.id == 'subs');
+    expect(subs.title, '2 repeat payments ≈ ₹768 a month');
+  });
+
+  test('excluded payments never count', () {
+    final list = run([
+      pay(50000, DateTime(2026, 11, 2), excluded: true),
+      pay(100, DateTime(2026, 11, 2)),
+    ]);
+    expect(ids(list), isNot(contains('budget-over')));
+  });
+
+  test('never more than the maximum, best first', () {
+    final list = run([
+      for (var d = 1; d <= 20; d++) ...[
+        pay(
+          400,
+          DateTime(2026, 11, d, 23),
+          payee: 'Swiggy',
+          category: Category.food,
+        ),
+        pay(50, DateTime(2026, 11, d, 8)),
+        pay(
+          300,
+          DateTime(2026, 11, d, 12),
+          payee: 'Blinkit',
+          category: Category.groceries,
+        ),
+      ],
+      pay(5000, DateTime(2026, 11, 3), category: Category.cash),
+      pay(236, DateTime(2026, 11, 3), category: Category.charges),
+    ], income: 1000000);
+    expect(list.length, NudgeEngine.maxNudges);
+    for (var i = 1; i < list.length; i++) {
+      expect(list[i - 1].priority, greaterThanOrEqualTo(list[i].priority));
+    }
+  });
+}
