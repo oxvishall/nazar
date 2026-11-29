@@ -35,8 +35,9 @@ flutter run
   widgets (`Scaffold`, `ElevatedButton`, `Card`…). `uses-material-design` is off.
 - **Never hard-code colours, sizes, spacing or radii in screens.** Use the tokens in `lib/core/theme/`:
   `NazarColors`, `NazarText`, `NazarSpacing`, `NazarRadius`. Add a token there if one is missing.
-- Colours that must adapt to dark mode use `CupertinoDynamicColor` and are resolved with
-  `CupertinoDynamicColor.resolve(color, context)`.
+- Colours that must adapt to dark mode use `CupertinoDynamicColor`. Plain `Text` and `BoxDecoration` do
+  **not** resolve them: use `NazarText.x.resolve(context)` for text styles (after any `copyWith`) and
+  `CupertinoDynamicColor.resolve(color, context)` for paints and decorations. Check every new screen in dark mode.
 - Mint `#A8E6CF` is for fills/highlights only. Text and buttons on light backgrounds use Deep Mint `#17785A`.
 - Red only for overspending. Orange = close to budget. Green = on track.
 - The amount is always the largest, boldest thing on a screen. Everything else is quiet grey.

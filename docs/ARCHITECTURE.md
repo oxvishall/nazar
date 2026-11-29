@@ -22,7 +22,8 @@ lib/
   features/
     home/                       Dashboard (month total, budget ring, latest payments)
     activity/                   Transactions list + transaction detail
-    insights/                   Reports
+    insights/                   Reports (Week / Month / Year by category)
+    quick_add/                  Quick add sheet + rule-based phrase parser
     settings/                   Settings
   widgets/                      Widgets shared by 2+ features
 test/                           Mirrors lib/
@@ -53,8 +54,15 @@ No state-management package: `ChangeNotifier` + `InheritedNotifier` is enough at
 
 Build order from the plan:
 
-- [ ] 1. Core without AI: design system, tab shell, home dashboard, transaction list, manual add,
-  local database (Drift)
+- [ ] 1. Core without AI
+  - [x] Design system (tokens, theme, dark mode)
+  - [x] Tab shell
+  - [x] Home dashboard
+  - [x] Transaction list + detail (search, filter, swipe actions)
+  - [x] Manual add (Quick add sheet, rule-based parser)
+  - [x] Basic Insights report and Settings (budget)
+  - [ ] Local database (Drift); budget persistence
+  - [ ] Inter font on Android
 - [ ] 2. SMS on Android
 - [ ] 3. AI layer
 - [ ] 4. Insights
