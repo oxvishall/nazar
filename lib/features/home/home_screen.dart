@@ -4,10 +4,12 @@ import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
+import '../quick_add/quick_add_sheet.dart';
 import 'widgets/month_summary_card.dart';
 
 /// Home tab: this month's total and budget ring, a "needs review" chip when
-/// the app is unsure about some payments, and the 5 latest payments.
+/// the app is unsure about some payments, and the 5 latest payments. The +
+/// button opens Quick add.
 class HomeScreen extends StatelessWidget {
   /// Creates the Home tab.
   const HomeScreen({super.key});
@@ -21,7 +23,17 @@ class HomeScreen extends StatelessWidget {
     return CupertinoPageScaffold(
       child: CustomScrollView(
         slivers: [
-          const CupertinoSliverNavigationBar(largeTitle: Text('Home')),
+          CupertinoSliverNavigationBar(
+            largeTitle: const Text('Home'),
+            trailing: CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => showQuickAddSheet(context),
+              child: Semantics(
+                label: 'Quick add',
+                child: const Icon(CupertinoIcons.add_circled_solid, size: 28),
+              ),
+            ),
+          ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
               NazarSpacing.lg,
