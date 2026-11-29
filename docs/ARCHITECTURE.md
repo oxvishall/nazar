@@ -106,6 +106,8 @@ Build order from the plan:
   - [x] Interaction pass: week chart, review flow, undo toasts, context menu, hero, motion
   - [x] Animated launch logo
   - [x] Export to Excel / PDF (24 h, 7 days, this month, last month, 6 months, year)
+  - [x] "Nazar noticed" nudges on Home (`lib/features/home/nudges.dart`, rule-based, tested)
+  - [x] Onboarding (`lib/features/onboarding/`) and gamified tour + quests (`lib/features/tour/`)
   - [x] Money in / out everywhere (red ↗ / green ↙ arrows), monthly income on Home, automatic "not counted"
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option

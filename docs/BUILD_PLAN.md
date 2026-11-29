@@ -94,14 +94,15 @@ the user only taps if something is wrong.
 
 | Tab | Screen | What it shows | Key iOS elements |
 | --- | --- | --- | --- |
-| Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), 5 latest payments, "Needs review" chip | Large title, card, list tiles |
+| Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), "Nazar noticed" cards (budget pace, category up/down vs last month, habits, tips; rule-based on device), 5 latest payments, "Needs review" chip | Large title, card, swipeable cards, list tiles |
 | Home | Quick add (+ button) | One field: type or speak "200 petrol"; Paid / Received switch; AI fills amount and category | Bottom sheet, mic button, haptic on save |
 | Activity | Transactions | Payments grouped by day (out and in per day), search, filter by category and by money out / money in | Search field, segmented control, swipe left = change category, swipe right = delete |
 | Activity | Transaction detail | Amount, payee with direction arrow, category, note, original SMS | Inset grouped list, context menu |
 | Insights | Reports | Week / Month / Year spend by category, AI summary in two sentences | Segmented control, bar chart |
 | Insights | Ask | "How much on food in November?" with the answer and matching payments | Chat-style sheet, suggested questions |
 | Settings | Settings | Monthly income, budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
-| (first run) | Onboarding | 3 screens: what it does, why SMS permission is safe, set a monthly budget | Page dots, one big button per screen |
+| (first run) | Onboarding | 4 screens: what it does, privacy + turn on bank SMS, monthly income (optional), monthly budget (suggested at 70% of income) | Page dots, one big button per screen |
+| (first run) | Product tour | Gamified spotlight tour over Home and the tab bar (+20 XP a step, "Sharp Eye" badge), then a "Getting started" quests card on Home (Level 2 / "Money Master" badge). Replay from Settings → Help | Dim overlay with spotlight, XP bar, confetti once |
 
 **Where AI is used**
 
