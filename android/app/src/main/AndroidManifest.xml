@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <application
         android:label="Nazar"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
