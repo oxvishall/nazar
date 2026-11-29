@@ -5,8 +5,11 @@ import 'package:flutter/services.dart';
 
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
+import '../../data/category_store.dart';
+import '../../data/models/category.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/nazar_eye.dart';
+import '../categories/categories_screen.dart';
 import '../export/export_screen.dart';
 import '../sms/sms_settings_section.dart';
 import '../../widgets/sliver_bottom_inset.dart';
@@ -67,6 +70,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
+    CategoryScope.of(context); // rebuild when categories change
 
     return CupertinoPageScaffold(
       child: CustomScrollView(
@@ -101,7 +105,13 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   if (defaultTargetPlatform == TargetPlatform.iOS)
                     const _SoonTile(title: 'iPhone Shortcut setup'),
-                  const _SoonTile(title: 'Categories'),
+                  CupertinoListTile(
+                    leading: const Icon(CupertinoIcons.square_grid_2x2),
+                    title: const Text('Categories'),
+                    additionalInfo: Text('${Category.all.length}'),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => openCategoriesScreen(context),
+                  ),
                 ],
               ),
               CupertinoListSection.insetGrouped(

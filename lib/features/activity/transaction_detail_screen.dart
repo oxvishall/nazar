@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/format/currency.dart';
 import '../../core/format/date.dart';
@@ -7,6 +6,7 @@ import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
+import '../categories/apply_category.dart';
 import '../../widgets/category_tile.dart';
 import '../../widgets/transaction_row.dart' show categoryHeroTag;
 import 'activity_screen.dart' show deleteWithUndo;
@@ -34,12 +34,10 @@ class TransactionDetailScreen extends StatelessWidget {
   final String transactionId;
 
   Future<void> _pickCategory(BuildContext context, Transaction t) async {
-    final store = AppScope.read(context);
     final choice = await showCategoryPicker(context, current: t.category);
     final picked = choice?.category;
-    if (picked == null) return;
-    HapticFeedback.selectionClick();
-    await store.setCategory(t.id, picked);
+    if (picked == null || !context.mounted) return;
+    await applyCategory(context, t, picked);
   }
 
   Future<void> _editNote(BuildContext context, Transaction t) async {

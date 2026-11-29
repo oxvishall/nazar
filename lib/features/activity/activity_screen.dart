@@ -5,9 +5,11 @@ import '../../core/format/currency.dart';
 import '../../core/format/date.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
+import '../../data/category_store.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
+import '../categories/apply_category.dart';
 import '../../widgets/fade_slide_in.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/toast.dart';
@@ -35,6 +37,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
+    CategoryScope.of(context); // rebuild filter pills when categories change
     final groups = store.groupedByDay(query: _query, category: _filter);
 
     return CupertinoPageScaffold(
@@ -129,15 +132,10 @@ void deleteWithUndo(BuildContext context, Transaction t) {
 
 /// Opens the category picker for [t] and saves the choice.
 Future<void> changeCategory(BuildContext context, Transaction t) async {
-  final store = AppScope.read(context);
   final choice = await showCategoryPicker(context, current: t.category);
   final picked = choice?.category;
-  if (picked == null || picked == t.category) return;
-  HapticFeedback.selectionClick();
-  await store.setCategory(t.id, picked);
-  if (context.mounted) {
-    showToast(context, '${t.payee} moved to ${picked.label}');
-  }
+  if (picked == null || picked == t.category || !context.mounted) return;
+  await applyCategory(context, t, picked);
 }
 
 /// A [TransactionRow] with swipe actions and a long-press context menu.

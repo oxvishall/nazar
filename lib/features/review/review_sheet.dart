@@ -8,6 +8,7 @@ import '../../data/app_scope.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_tile.dart';
+import '../categories/apply_category.dart';
 import '../../widgets/nazar_eye.dart';
 import '../../widgets/pressable.dart';
 
@@ -130,7 +131,7 @@ class _ReviewCard extends StatelessWidget {
 
   Future<void> _confirm(BuildContext context, Category category) async {
     HapticFeedback.mediumImpact();
-    await AppScope.read(context).setCategory(transaction.id, category);
+    await applyCategory(context, transaction, category);
   }
 
   @override

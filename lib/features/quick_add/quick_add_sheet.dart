@@ -6,6 +6,7 @@ import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/models/category.dart';
 import '../../widgets/category_tile.dart';
+import '../categories/category_editor.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/toast.dart';
 import 'quick_add_parser.dart';
@@ -355,7 +356,63 @@ class _CategoryRow extends StatelessWidget {
                 ),
               ),
             ),
+          _NewCategoryTile(onCreated: onTap),
         ],
+      ),
+    );
+  }
+}
+
+/// Last tile in the category row: create a category without leaving.
+class _NewCategoryTile extends StatelessWidget {
+  const _NewCategoryTile({required this.onCreated});
+
+  final ValueChanged<Category> onCreated;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = CupertinoDynamicColor.resolve(NazarColors.track, context);
+    return Pressable(
+      haptic: false,
+      onTap: () async {
+        final created = await showCategoryEditor(context);
+        if (created != null) onCreated(created);
+      },
+      child: Semantics(
+        button: true,
+        label: 'New category',
+        excludeSemantics: true,
+        child: SizedBox(
+          width: 64,
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                margin: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(NazarRadius.sm),
+                  border: Border.all(color: line, width: 1.5),
+                ),
+                child: Icon(
+                  CupertinoIcons.add,
+                  size: 20,
+                  color: CupertinoDynamicColor.resolve(
+                    NazarColors.deepMint,
+                    context,
+                  ),
+                ),
+              ),
+              const SizedBox(height: NazarSpacing.xxs),
+              Text(
+                'New',
+                style: NazarText.caption
+                    .copyWith(fontSize: 11)
+                    .resolve(context),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
