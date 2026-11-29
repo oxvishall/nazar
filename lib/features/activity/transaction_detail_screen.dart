@@ -8,6 +8,7 @@ import '../../data/app_scope.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
 import '../../widgets/category_tile.dart';
+import 'activity_screen.dart' show deleteWithUndo;
 
 /// Opens the detail screen for the transaction with [id] on the current
 /// tab's navigation stack.
@@ -72,30 +73,12 @@ class TransactionDetailScreen extends StatelessWidget {
     if (note != null) await store.update(t.copyWith(note: note));
   }
 
-  Future<void> _delete(BuildContext context, Transaction t) async {
-    final store = AppScope.read(context);
+  /// Closes the screen and deletes [t], offering Undo in a toast.
+  void _delete(BuildContext context, Transaction t) {
     final navigator = Navigator.of(context);
-    final ok = await showCupertinoDialog<bool>(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('Delete this payment?'),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final toastContext = navigator.context;
     navigator.pop();
-    HapticFeedback.mediumImpact();
-    await store.delete(t.id);
+    deleteWithUndo(toastContext, t);
   }
 
   @override

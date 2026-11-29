@@ -49,14 +49,25 @@ void main() {
     expect(find.text('Uber'), findsOneWidget);
   });
 
-  testWidgets('swipe right and confirm deletes', (tester) async {
+  testWidgets('swipe right deletes, Undo brings it back', (tester) async {
     final store = await pump(tester);
     await tester.drag(find.text('Swiggy'), const Offset(500, 0));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
     expect(store.byId('a'), isNull);
+    expect(find.text('Deleted ₹250 · Swiggy'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.byId('a'), isNotNull);
+    expect(find.text('Swiggy'), findsOneWidget);
+  });
+
+  testWidgets('filter pills narrow by category', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Travel').first);
+    await tester.pumpAndSettle();
     expect(find.text('Swiggy'), findsNothing);
+    expect(find.text('Uber'), findsOneWidget);
   });
 
   testWidgets('tapping a row opens the detail screen', (tester) async {

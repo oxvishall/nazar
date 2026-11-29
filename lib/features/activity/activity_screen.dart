@@ -8,14 +8,18 @@ import '../../data/app_scope.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_picker.dart';
+import '../../widgets/fade_slide_in.dart';
+import '../../widgets/sliver_bottom_inset.dart';
+import '../../widgets/toast.dart';
 import '../../widgets/transaction_row.dart';
 import 'transaction_detail_screen.dart';
-import '../../widgets/sliver_bottom_inset.dart';
+import 'widgets/category_filter_bar.dart';
 
-/// Activity tab: every payment grouped by day, with search and a category
-/// filter.
+/// Activity tab: every payment grouped by day, with search and category
+/// filter pills.
 ///
-/// Swipe a row left to change its category, right to delete it.
+/// Swipe a row right to delete it (with Undo), left to change its category.
+/// Long-press a row for a context menu.
 class ActivityScreen extends StatefulWidget {
   /// Creates the Activity tab.
   const ActivityScreen({super.key});
@@ -28,16 +32,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
   String _query = '';
   Category? _filter;
 
-  Future<void> _pickFilter() async {
-    final choice = await showCategoryPicker(
-      context,
-      current: _filter,
-      allowAll: true,
-      title: 'Show',
-    );
-    if (choice != null) setState(() => _filter = choice.category);
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
@@ -46,28 +40,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
     return CupertinoPageScaffold(
       child: CustomScrollView(
         slivers: [
-          CupertinoSliverNavigationBar(
-            largeTitle: const Text('Activity'),
-            trailing: CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: _pickFilter,
-              child: Semantics(
-                label: 'Filter by category',
-                child: Icon(
-                  _filter == null
-                      ? CupertinoIcons.line_horizontal_3_decrease_circle
-                      : CupertinoIcons.line_horizontal_3_decrease_circle_fill,
-                ),
-              ),
-            ),
-          ),
+          const CupertinoSliverNavigationBar(largeTitle: Text('Activity')),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 NazarSpacing.md,
                 NazarSpacing.xs,
                 NazarSpacing.md,
-                0,
+                NazarSpacing.xs,
               ),
               child: CupertinoSearchTextField(
                 placeholder: 'Search payee or note',
@@ -75,51 +55,57 @@ class _ActivityScreenState extends State<ActivityScreen> {
               ),
             ),
           ),
-          if (_filter != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  NazarSpacing.lg,
-                  NazarSpacing.sm,
-                  NazarSpacing.lg,
-                  0,
-                ),
-                child: Text(
-                  'Showing ${_filter!.label} only',
-                  style: NazarText.caption.resolve(context),
-                ),
-              ),
+          SliverToBoxAdapter(
+            child: CategoryFilterBar(
+              selected: _filter,
+              onChanged: (c) => setState(() => _filter = c),
             ),
+          ),
           if (groups.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
-                child: Text(
-                  'No payments found',
-                  style: NazarText.secondary.resolve(context),
-                ),
-              ),
-            ),
-          for (final group in groups)
-            SliverToBoxAdapter(
-              child: CupertinoListSection.insetGrouped(
-                header: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(formatDayLabel(group.day, store.now)),
-                    if (group.spentPaise > 0)
-                      Text(formatRupees(group.spentPaise)),
+                    Icon(
+                      CupertinoIcons.search,
+                      size: 40,
+                      color: CupertinoDynamicColor.resolve(
+                        NazarColors.inkSecondary,
+                        context,
+                      ),
+                    ),
+                    const SizedBox(height: NazarSpacing.xs),
+                    Text(
+                      'No payments found',
+                      style: NazarText.secondary.resolve(context),
+                    ),
                   ],
                 ),
-                children: [
-                  for (final t in group.transactions)
-                    _SwipeableRow(key: ValueKey(t.id), transaction: t),
-                ],
               ),
             ),
-          const SliverPadding(
-            padding: EdgeInsets.only(bottom: NazarSpacing.xl),
-          ),
+          for (final (i, group) in groups.indexed)
+            SliverToBoxAdapter(
+              key: ValueKey('${group.day}-$_filter-$_query'),
+              child: FadeSlideIn(
+                index: i,
+                child: CupertinoListSection.insetGrouped(
+                  header: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(formatDayLabel(group.day, store.now)),
+                      if (group.spentPaise > 0)
+                        Text(formatRupees(group.spentPaise)),
+                    ],
+                  ),
+                  children: [
+                    for (final t in group.transactions)
+                      _SwipeableRow(key: ValueKey(t.id), transaction: t),
+                  ],
+                ),
+              ),
+            ),
           const SliverBottomInset(),
         ],
       ),
@@ -127,79 +113,102 @@ class _ActivityScreenState extends State<ActivityScreen> {
   }
 }
 
-/// A [TransactionRow] with swipe actions: right deletes (after a confirm),
-/// left opens the category picker. The row never actually slides away on a
-/// left swipe; it snaps back once the category is chosen.
+/// Deletes [t] and shows a toast with Undo.
+void deleteWithUndo(BuildContext context, Transaction t) {
+  final store = AppScope.read(context);
+  HapticFeedback.mediumImpact();
+  store.delete(t.id);
+  showToast(
+    context,
+    'Deleted ${formatRupees(t.amountPaise)} · ${t.payee}',
+    icon: CupertinoIcons.trash_fill,
+    actionLabel: 'Undo',
+    onAction: () => store.restore(t),
+  );
+}
+
+/// Opens the category picker for [t] and saves the choice.
+Future<void> changeCategory(BuildContext context, Transaction t) async {
+  final store = AppScope.read(context);
+  final choice = await showCategoryPicker(context, current: t.category);
+  final picked = choice?.category;
+  if (picked == null || picked == t.category) return;
+  HapticFeedback.selectionClick();
+  await store.setCategory(t.id, picked);
+  if (context.mounted) {
+    showToast(context, '${t.payee} moved to ${picked.label}');
+  }
+}
+
+/// A [TransactionRow] with swipe actions and a long-press context menu.
 class _SwipeableRow extends StatelessWidget {
   const _SwipeableRow({super.key, required this.transaction});
 
   final Transaction transaction;
 
-  Future<bool> _confirmDelete(BuildContext context) async {
-    final ok = await showCupertinoDialog<bool>(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: const Text('Delete this payment?'),
-        content: Text(
-          '${formatRupees(transaction.amountPaise)} · ${transaction.payee}',
-        ),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    return ok ?? false;
-  }
-
-  Future<void> _changeCategory(BuildContext context) async {
-    final store = AppScope.read(context);
-    final choice = await showCategoryPicker(
-      context,
-      current: transaction.category,
-    );
-    final picked = choice?.category;
-    if (picked != null) {
-      await HapticFeedback.selectionClick();
-      await store.setCategory(transaction.id, picked);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final row = TransactionRow(
+      transaction: transaction,
+      onTap: () => openTransactionDetail(context, transaction.id),
+    );
+
     return Dismissible(
       key: ValueKey('dismiss-${transaction.id}'),
       background: const _SwipeBackground(
         color: NazarColors.overBudget,
         icon: CupertinoIcons.delete,
+        label: 'Delete',
         alignment: Alignment.centerLeft,
       ),
       secondaryBackground: const _SwipeBackground(
         color: NazarColors.deepMint,
         icon: CupertinoIcons.tag,
+        label: 'Category',
         alignment: Alignment.centerRight,
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.endToStart) {
-          await _changeCategory(context);
+          await changeCategory(context, transaction);
           return false;
         }
-        return _confirmDelete(context);
+        return true;
       },
-      onDismissed: (_) {
-        HapticFeedback.mediumImpact();
-        AppScope.read(context).delete(transaction.id);
-      },
-      child: TransactionRow(
-        transaction: transaction,
-        onTap: () => openTransactionDetail(context, transaction.id),
+      onDismissed: (_) => deleteWithUndo(context, transaction),
+      child: CupertinoContextMenu.builder(
+        actions: [
+          CupertinoContextMenuAction(
+            trailingIcon: CupertinoIcons.doc_text,
+            onPressed: () {
+              Navigator.pop(context);
+              openTransactionDetail(context, transaction.id);
+            },
+            child: const Text('Open'),
+          ),
+          CupertinoContextMenuAction(
+            trailingIcon: CupertinoIcons.tag,
+            onPressed: () {
+              Navigator.pop(context);
+              changeCategory(context, transaction);
+            },
+            child: const Text('Change category'),
+          ),
+          CupertinoContextMenuAction(
+            isDestructiveAction: true,
+            trailingIcon: CupertinoIcons.delete,
+            onPressed: () {
+              Navigator.pop(context);
+              deleteWithUndo(context, transaction);
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+        builder: (context, animation) => ColoredBox(
+          color: CupertinoDynamicColor.resolve(NazarColors.card, context),
+          child: animation.value > CupertinoContextMenu.animationOpensAt
+              ? SizedBox(width: 320, child: row)
+              : row,
+        ),
       ),
     );
   }
@@ -209,11 +218,13 @@ class _SwipeBackground extends StatelessWidget {
   const _SwipeBackground({
     required this.color,
     required this.icon,
+    required this.label,
     required this.alignment,
   });
 
   final Color color;
   final IconData icon;
+  final String label;
   final Alignment alignment;
 
   @override
@@ -224,7 +235,20 @@ class _SwipeBackground extends StatelessWidget {
         alignment: alignment,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.lg),
-          child: Icon(icon, color: CupertinoColors.white),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: CupertinoColors.white),
+              const SizedBox(width: NazarSpacing.xs),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: CupertinoColors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
