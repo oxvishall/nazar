@@ -293,11 +293,15 @@ class _CategoryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
     return SizedBox(
-      height: 68,
+      height: 80,
       child: ListView(
         scrollDirection: Axis.horizontal,
+        // Room above the selected tile, which lifts 2pt with a 2pt ring;
+        // without it the ring was clipped at the top.
+        padding: const EdgeInsets.only(top: 6),
+        clipBehavior: Clip.none,
         children: [
-          for (final c in Category.values)
+          for (final c in Category.all)
             Pressable(
               haptic: false,
               onTap: () => onTap(c),
