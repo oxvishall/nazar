@@ -115,7 +115,8 @@ class _TourOverlayState extends State<TourOverlay>
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    // Let Home's cards finish sliding in before measuring them.
+    Future<void>.delayed(const Duration(milliseconds: 900), _start);
   }
 
   @override
@@ -148,6 +149,8 @@ class _TourOverlayState extends State<TourOverlay>
         curve: Curves.easeOutCubic,
       );
     }
+    // Measure after the scroll has settled for a frame.
+    await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     setState(() {
       _index = i;

@@ -179,6 +179,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         : 'A monthly budget. Nazar tells you when you are '
                               'getting close.',
                     field: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _AmountField(
                           controller: _budget,
@@ -192,7 +193,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             children: [
                               for (final p in const [50, 70, 80])
                                 _Chip(
-                                  label: '$p%',
+                                  label: '$p% of income',
                                   selected:
                                       _budgetRupees ==
                                       (_incomeRupees * p / 100 / 1000).round() *
@@ -386,7 +387,7 @@ class _Chip extends StatelessWidget {
         borderRadius: BorderRadius.circular(NazarRadius.pill),
       ),
       child: Text(
-        '$label of income',
+        label,
         style: NazarText.caption
             .copyWith(
               fontWeight: FontWeight.w600,
