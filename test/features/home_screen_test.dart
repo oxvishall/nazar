@@ -11,6 +11,10 @@ void main() {
   testWidgets('shows month total, budget status and review chip', (
     tester,
   ) async {
+    tester.view
+      ..physicalSize = const Size(1170, 5000)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     final stores = await makeStores(
       transactions: [
         Transaction(
@@ -158,6 +162,8 @@ void main() {
     expect(find.text('Over your income'), findsOneWidget);
     expect(find.text('-₹2,000'), findsOneWidget);
     expect(find.text('You spent ₹2,000 more than your income'), findsOneWidget);
+    expect(find.text('Nazar noticed'), findsOneWidget);
+    expect(find.text('Spending is ahead of your income'), findsOneWidget);
   });
 
   testWidgets('without an income Home offers to add one', (tester) async {

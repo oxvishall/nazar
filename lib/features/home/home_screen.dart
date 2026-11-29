@@ -12,14 +12,17 @@ import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
 import '../review/review_sheet.dart';
+import 'nudges.dart';
 import 'widgets/income_card.dart';
+import 'widgets/nudge_cards.dart';
 import 'widgets/month_summary_card.dart';
 import 'widgets/week_chart.dart';
 
 /// Home tab: a short greeting with the live eye logo (no "Home" title: the
 /// tab bar already says where you are), this month's total (counts up),
 /// budget ring (fills in) and money in / out, what's left of the monthly
-/// income (or a prompt to add one), a "needs review" chip that opens the review flow,
+/// income (or a prompt to add one), "Nazar noticed" cards (budget pace,
+/// category changes, habits, tips; see `NudgeEngine`), a "needs review" chip that opens the review flow,
 /// a 7-day chart you can scrub, and the 5 latest payments.
 ///
 /// Quick add lives in the centre of the tab bar, reachable from every tab.
@@ -109,9 +112,21 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                 ),
-                const SizedBox(height: NazarSpacing.sm),
+                const SizedBox(height: NazarSpacing.lg),
                 FadeSlideIn(
                   index: 2,
+                  child: NudgeCards(
+                    nudges: NudgeEngine.build(
+                      transactions: store.transactions,
+                      now: store.now,
+                      budgetPaise: settings.monthlyBudgetPaise,
+                      incomePaise: settings.monthlyIncomePaise,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: NazarSpacing.md),
+                FadeSlideIn(
+                  index: 3,
                   child: WeekChart(days: store.dailySpend(), now: store.now),
                 ),
               ],
@@ -126,7 +141,7 @@ class HomeScreen extends StatelessWidget {
                       for (final (i, t) in latest.indexed)
                         FadeSlideIn(
                           key: ValueKey(t.id),
-                          index: 3 + i,
+                          index: 4 + i,
                           child: TransactionRow(
                             transaction: t,
                             onTap: () => openTransactionDetail(context, t.id),

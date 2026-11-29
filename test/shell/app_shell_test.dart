@@ -71,7 +71,11 @@ void main() {
         .opacity;
 
     expect(barOpacity(), 1);
-    await tester.ensureVisible(find.text('Swiggy'));
+    await tester.scrollUntilVisible(
+      find.text('Swiggy'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Swiggy'));
     await tester.pumpAndSettle();
