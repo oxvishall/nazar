@@ -28,4 +28,16 @@ void main() {
       DateTime(2027),
     );
   });
+
+  test('previous period', () {
+    expect(ReportPeriod.month.previousRangeAround(now), (
+      DateTime(2026, 10),
+      DateTime(2026, 11),
+    ));
+    expect(
+      ReportPeriod.week.previousRangeAround(now).$1,
+      DateTime(2026, 11, 9),
+    );
+    expect(ReportPeriod.year.previousLabel, 'last year');
+  });
 }

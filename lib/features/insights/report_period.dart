@@ -34,4 +34,14 @@ enum ReportPeriod {
         return (DateTime(now.year), DateTime(now.year + 1));
     }
   }
+
+  /// The `[from, to)` range of the period just before the current one
+  /// (last week, last month, last year).
+  (DateTime, DateTime) previousRangeAround(DateTime now) {
+    final (from, _) = rangeAround(now);
+    return rangeAround(from.subtract(const Duration(days: 1)));
+  }
+
+  /// Name of the previous period, e.g. "last month".
+  String get previousLabel => 'last $name';
 }
