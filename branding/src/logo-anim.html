@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="brand.css">
+<style>
+/* One frame of the animated logo. ?t=0..1 picks the moment; ?dark for the dark variant.
+   Same timeline as lib/features/intro/intro_overlay.dart (minus the exit zoom). */
+.stage{width:600px;height:600px;background:var(--mint);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.dark .stage{background:#1C1C1E}
+.word{font-size:72px;font-weight:800;letter-spacing:-2.4px;color:var(--forest);line-height:1;margin-top:6px}
+.tag{font-size:26px;font-weight:500;color:rgba(15,61,46,.75);margin-top:10px}
+.dark .word{color:#fff}.dark .tag{color:rgba(255,255,255,.75)}
+</style></head><body>
+<div id="root"><div class="stage">
+  <svg id="eye" width="240" height="240" viewBox="0 0 64 64" aria-hidden="true">
+    <defs><clipPath id="c"><path id="cp"/></clipPath></defs>
+    <path id="white"/>
+    <g clip-path="url(#c)"><circle id="iris" r="10"/><circle id="glint" r="3.2"/></g>
+    <path id="rim" fill="none" stroke-width="4.5" stroke-linejoin="round"/>
+  </svg>
+  <div class="word" id="word">nazar</div>
+  <div class="tag" id="tag">Every rupee, noticed.</div>
+</div></div>
+<script>
+const q = new URLSearchParams(location.search);
+const t = parseFloat(q.get('t') || '0');
+const dark = q.has('dark');
+if (dark) document.getElementById('root').classList.add('dark');
+
+const clamp = (v) => Math.max(0, Math.min(1, v));
+const iv = (a, b, f = (x) => x) => (x) => f(clamp((x - a) / (b - a)));
+const inOut = (x) => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+
+const blink = iv(.10, .24), left = iv(.26, .38, inOut), right = iv(.38, .54, inOut),
+      back = iv(.54, .64, outCubic), word = iv(.40, .66, outCubic), tag = iv(.50, .74, outCubic);
+
+const b = blink(t);
+const v = b <= 0 || b >= 1 ? 0 : (b < .5 ? b * 2 : (1 - b) * 2);
+const o = Math.max(.06, 1 - inOut(v));
+const dx = -left(t) + 2 * right(t) - back(t);
+const dy = -0.15 * (right(t) - back(t));
+
+const eyePath = `M6 32C16 ${32-17*o} 48 ${32-17*o} 58 32C48 ${32+17*o} 16 ${32+17*o} 6 32Z`;
+const rimC = dark ? '#A8E6CF' : '#17785A', whiteC = dark ? '#1C1C1E' : '#FFFFFF', glintC = dark ? '#1C1C1E' : '#FFFFFF';
+for (const id of ['white', 'rim', 'cp']) document.getElementById(id).setAttribute('d', eyePath);
+document.getElementById('white').setAttribute('fill', whiteC);
+document.getElementById('rim').setAttribute('stroke', rimC);
+const cx = 32 + dx * 9, cy = 32 + dy * 5;
+const iris = document.getElementById('iris'); iris.setAttribute('cx', cx); iris.setAttribute('cy', cy); iris.setAttribute('fill', rimC);
+const g = document.getElementById('glint'); g.setAttribute('cx', cx + 3.5); g.setAttribute('cy', cy - 3.5); g.setAttribute('fill', glintC);
+
+const w = word(t), tg = tag(t);
+document.getElementById('eye').style.transform = `translateY(${56 * (1 - w)}px)`;
+const we = document.getElementById('word'); we.style.opacity = w; we.style.transform = `translateY(${24*(1-w)}px)`;
+const te = document.getElementById('tag'); te.style.opacity = tg; te.style.transform = `translateY(${18*(1-tg)}px)`;
+</script>
+</body></html>

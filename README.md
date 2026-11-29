@@ -1,3 +1,5 @@
+<p align="center"><img src="branding/export/logo-animated.gif" width="200" alt="Nazar animated logo"></p>
+
 # nazar
 
 ![Nazar: every rupee, noticed.](branding/export/cover-1200x630.png)

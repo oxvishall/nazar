@@ -42,6 +42,7 @@ Wordmark: "nazar", lowercase, Inter ExtraBold (800), tight tracking (−3%).
 | `github-social-1280x640.png` | 1280×640 | GitHub → Settings → Social preview |
 | `play-feature-1024x500.png` | 1024×500 | Google Play feature graphic |
 | `poster-1080x1920.png` | 1080×1920 | Portrait poster: stories, launch posts, Play promo |
+| `logo-animated.gif`, `logo-animated-dark.gif` | 480², looping | Animated logo (same motion as the in-app launch intro) |
 
 ## Regenerating
 
@@ -51,5 +52,6 @@ Everything in `export/` is rendered from the HTML in `src/` with headless Chrome
 branding/render.sh
 ```
 
+Rendering takes about 2 minutes (the GIFs are 60 frames each, encoded with ffmpeg).
 Edit `src/*.html` (shared styles in `src/brand.css`, the phone mockup in `src/phone.js`), then re-run.
 App icons in `android/` and `ios/` are generated from `export/app-icon-1024.png` (see `tool/make_icons.sh`).
