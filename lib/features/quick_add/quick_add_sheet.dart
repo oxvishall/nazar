@@ -5,6 +5,7 @@ import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/models/category.dart';
+import '../../data/models/transaction.dart';
 import '../../widgets/category_tile.dart';
 import '../categories/category_editor.dart';
 import '../../widgets/pressable.dart';
@@ -41,7 +42,14 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
   /// Category the user picked by hand; overrides the guess while set.
   Category? _pickedCategory;
 
-  Category get _category => _pickedCategory ?? _draft.category;
+  /// Paid (default) or Received.
+  Direction _direction = Direction.debit;
+
+  Category get _category =>
+      _pickedCategory ??
+      (_direction == Direction.credit && _draft.category == Category.other
+          ? Category.income
+          : _draft.category);
 
   @override
   void dispose() {
@@ -81,13 +89,17 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
       amountPaise: _draft.amountPaise!,
       payee: _draft.payee,
       category: _category,
+      direction: _direction,
     );
     navigator.pop();
     HapticFeedback.mediumImpact();
     if (toastContext.mounted) {
       showToast(
         toastContext,
-        'Added ${formatRupees(saved.amountPaise)} · ${saved.payee}',
+        saved.isDebit
+            ? 'Added ${formatRupees(saved.amountPaise)} · ${saved.payee}'
+            : 'Added +${formatRupees(saved.amountPaise)} received · '
+                  '${saved.payee}',
         actionLabel: 'Undo',
         onAction: () => store.delete(saved.id),
       );
@@ -123,12 +135,45 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
           children: [
             const _Grabber(),
             const SizedBox(height: NazarSpacing.md),
-            Text('Quick add', style: NazarText.title.resolve(context)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Quick add',
+                    style: NazarText.title.resolve(context),
+                  ),
+                ),
+                CupertinoSlidingSegmentedControl<Direction>(
+                  groupValue: _direction,
+                  onValueChanged: (d) {
+                    if (d == null) return;
+                    HapticFeedback.selectionClick();
+                    setState(() => _direction = d);
+                  },
+                  children: const {
+                    Direction.debit: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: NazarSpacing.xs,
+                      ),
+                      child: Text('Paid'),
+                    ),
+                    Direction.credit: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: NazarSpacing.xs,
+                      ),
+                      child: Text('Received'),
+                    ),
+                  },
+                ),
+              ],
+            ),
             const SizedBox(height: NazarSpacing.md),
             CupertinoTextField(
               controller: _controller,
               autofocus: true,
-              placeholder: 'e.g. 200 petrol',
+              placeholder: _direction == Direction.debit
+                  ? 'e.g. 200 petrol'
+                  : 'e.g. 30000 salary',
               style: NazarText.title.resolve(context),
               padding: const EdgeInsets.all(NazarSpacing.md),
               textInputAction: TextInputAction.done,
@@ -148,6 +193,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                       key: const ValueKey('preview'),
                       draft: _draft,
                       category: _category,
+                      incoming: _direction == Direction.credit,
                     ),
             ),
             const SizedBox(height: NazarSpacing.md),
@@ -173,7 +219,15 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
 /// Live preview of what will be saved. The amount pops slightly each time
 /// it changes.
 class _Preview extends StatelessWidget {
-  const _Preview({super.key, required this.draft, required this.category});
+  const _Preview({
+    super.key,
+    required this.draft,
+    required this.category,
+    required this.incoming,
+  });
+
+  /// True when the money was received: the amount shows as "+₹…".
+  final bool incoming;
 
   final QuickAddDraft draft;
   final Category category;
@@ -224,7 +278,7 @@ class _Preview extends StatelessWidget {
             builder: (context, s, child) =>
                 Transform.scale(scale: s, child: child),
             child: Text(
-              formatRupees(draft.amountPaise!),
+              '${incoming ? '+' : ''}${formatRupees(draft.amountPaise!)}',
               style: NazarText.title.resolve(context),
             ),
           ),
