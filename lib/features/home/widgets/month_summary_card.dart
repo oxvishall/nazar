@@ -43,7 +43,7 @@ class MonthSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(NazarSpacing.md),
       decoration: BoxDecoration(
-        color: CupertinoDynamicColor.resolve(NazarColors.card, context),
+        color: CupertinoDynamicColor.resolve(NazarColors.glassCard, context),
         borderRadius: BorderRadius.circular(NazarRadius.card),
       ),
       child: Column(

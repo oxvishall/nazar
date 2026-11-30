@@ -125,6 +125,13 @@ abstract final class NazarColors {
   /// Card surface on a grouped background.
   static const card = CupertinoColors.secondarySystemGroupedBackground;
 
+  /// Home's top cards: the card colour, slightly see-through so the
+  /// illustrated backdrop tints them.
+  static const glassCard = CupertinoDynamicColor.withBrightness(
+    color: Color(0xD9FFFFFF),
+    darkColor: Color(0xE01C1C1E),
+  );
+
   /// Track behind progress rings and bars.
   static const track = CupertinoColors.systemFill;
 }

@@ -33,7 +33,7 @@ class IncomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final decoration = BoxDecoration(
-      color: CupertinoDynamicColor.resolve(NazarColors.card, context),
+      color: CupertinoDynamicColor.resolve(NazarColors.glassCard, context),
       borderRadius: BorderRadius.circular(NazarRadius.card),
     );
     final secondary = CupertinoDynamicColor.resolve(

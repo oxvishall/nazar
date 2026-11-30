@@ -16,22 +16,35 @@ import '../tour/progress_sheet.dart';
 import '../tour/quests_card.dart';
 import '../tour/tour_keys.dart';
 import 'nudges.dart';
+import 'widgets/home_backdrop.dart';
 import 'widgets/income_card.dart';
 import 'widgets/nudge_cards.dart';
 import 'widgets/month_summary_card.dart';
 import 'widgets/week_chart.dart';
 
-/// Home tab: a short greeting with the live eye logo (no "Home" title: the
-/// tab bar already says where you are), this month's total (counts up),
-/// budget ring (fills in) and money in / out, what's left of the monthly
-/// income (or a prompt to add one), "Nazar noticed" cards (budget pace,
-/// category changes, habits, tips; see `NudgeEngine`), a "needs review" chip that opens the review flow,
-/// a 7-day chart you can scrub, and the 5 latest payments.
+/// Home tab, top to bottom: a greeting with the XP chip and live eye logo
+/// over a soft illustrated backdrop ([HomeBackdrop], parallax); this month's
+/// total, budget ring and money in / out; what's left of the income; a
+/// "needs review" chip; getting-started quests; the 7-day chart you can
+/// scrub; "Nazar noticed" tiles (see `NudgeEngine`); the 5 latest payments.
 ///
 /// Quick add lives in the centre of the tab bar, reachable from every tab.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   /// Creates the Home tab.
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,129 +59,163 @@ class HomeScreen extends StatelessWidget {
     final spent = store.spentBetween(from, to);
 
     return CupertinoPageScaffold(
-      child: CustomScrollView(
-        slivers: [
-          SliverSafeArea(
-            bottom: false,
-            sliver: SliverToBoxAdapter(
-              child: Padding(
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: HomeBackdrop(scroll: _scroll),
+          ),
+          CustomScrollView(
+            controller: _scroll,
+            slivers: [
+              SliverSafeArea(
+                bottom: false,
+                sliver: SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      NazarSpacing.lg,
+                      NazarSpacing.md,
+                      NazarSpacing.lg,
+                      NazarSpacing.lg,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                formatLongDate(store.now).toUpperCase(),
+                                style: NazarText.caption
+                                    .copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1,
+                                    )
+                                    .resolve(context),
+                              ),
+                              Text(
+                                greetingFor(store.now),
+                                style: NazarText.title
+                                    .copyWith(fontSize: 26)
+                                    .resolve(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (settings.tourDone) ...[
+                          const XpChip(),
+                          const SizedBox(width: NazarSpacing.xs),
+                        ],
+                        const NazarEye(size: 40),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
                   NazarSpacing.lg,
-                  NazarSpacing.sm,
-                  NazarSpacing.lg,
                   NazarSpacing.xs,
+                  NazarSpacing.lg,
+                  0,
                 ),
-                child: Row(
+                sliver: SliverList.list(
                   children: [
-                    Expanded(
-                      child: Text(
-                        greetingFor(store.now),
-                        style: NazarText.title.resolve(context),
+                    FadeSlideIn(
+                      child: MonthSummaryCard(
+                        key: TourKeys.summary,
+                        title: cycle.isCalendar
+                            ? 'Spent in ${formatMonth(from)}'
+                            : 'Spent since ${from.day} ${formatMonth(from).substring(0, 3)}',
+                        spentPaise: spent,
+                        receivedPaise: store.receivedBetween(from, to),
+                        budgetPaise: settings.monthlyBudgetPaise,
                       ),
                     ),
-                    if (settings.tourDone) ...[
-                      const XpChip(),
-                      const SizedBox(width: NazarSpacing.xs),
-                    ],
-                    const NazarEye(size: 40),
+                    const SizedBox(height: NazarSpacing.sm),
+                    FadeSlideIn(
+                      index: 1,
+                      child: IncomeCard(
+                        key: TourKeys.income,
+                        incomePaise: settings.monthlyIncomePaise,
+                        spentPaise: spent,
+                        onEdit: () => editMonthlyIncome(
+                          context,
+                          currentPaise: settings.monthlyIncomePaise,
+                          save: SettingsScope.read(context).setMonthlyIncome,
+                        ),
+                      ),
+                    ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topLeft,
+                      child: reviewCount == 0
+                          ? const SizedBox(width: double.infinity)
+                          : Padding(
+                              padding: const EdgeInsets.only(
+                                top: NazarSpacing.sm,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: _ReviewChip(
+                                  count: reviewCount,
+                                  onTap: () => showReviewSheet(context),
+                                ),
+                              ),
+                            ),
+                    ),
+                    const QuestsSlot(),
+                    const SizedBox(height: NazarSpacing.sm),
+                    FadeSlideIn(
+                      index: 2,
+                      child: WeekChart(
+                        days: store.dailySpend(),
+                        now: store.now,
+                      ),
+                    ),
+                    const SizedBox(height: NazarSpacing.lg),
+                    FadeSlideIn(
+                      index: 3,
+                      child: NudgeCards(
+                        key: TourKeys.nudges,
+                        nudges: NudgeEngine.build(
+                          transactions: store.transactions,
+                          now: store.now,
+                          budgetPaise: settings.monthlyBudgetPaise,
+                          incomePaise: settings.monthlyIncomePaise,
+                          cycle: cycle,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              NazarSpacing.lg,
-              NazarSpacing.xs,
-              NazarSpacing.lg,
-              0,
-            ),
-            sliver: SliverList.list(
-              children: [
-                FadeSlideIn(
-                  child: MonthSummaryCard(
-                    key: TourKeys.summary,
-                    title: cycle.isCalendar
-                        ? 'Spent in ${formatMonth(from)}'
-                        : 'Spent since ${from.day} ${formatMonth(from).substring(0, 3)}',
-                    spentPaise: spent,
-                    receivedPaise: store.receivedBetween(from, to),
-                    budgetPaise: settings.monthlyBudgetPaise,
-                  ),
-                ),
-                const SizedBox(height: NazarSpacing.sm),
-                FadeSlideIn(
-                  index: 1,
-                  child: IncomeCard(
-                    key: TourKeys.income,
-                    incomePaise: settings.monthlyIncomePaise,
-                    spentPaise: spent,
-                    onEdit: () => editMonthlyIncome(
-                      context,
-                      currentPaise: settings.monthlyIncomePaise,
-                      save: SettingsScope.read(context).setMonthlyIncome,
-                    ),
-                  ),
-                ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topLeft,
-                  child: reviewCount == 0
-                      ? const SizedBox(width: double.infinity)
-                      : Padding(
-                          padding: const EdgeInsets.only(top: NazarSpacing.sm),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: _ReviewChip(
-                              count: reviewCount,
-                              onTap: () => showReviewSheet(context),
+              SliverToBoxAdapter(
+                child: latest.isEmpty
+                    ? const _EmptyLatest()
+                    : CupertinoListSection.insetGrouped(
+                        header: const Text('Latest'),
+                        children: [
+                          for (final (i, t) in latest.indexed)
+                            FadeSlideIn(
+                              key: ValueKey(t.id),
+                              index: 4 + i,
+                              child: TransactionRow(
+                                transaction: t,
+                                onTap: () =>
+                                    openTransactionDetail(context, t.id),
+                              ),
                             ),
-                          ),
-                        ),
-                ),
-                const QuestsSlot(),
-                const SizedBox(height: NazarSpacing.lg),
-                FadeSlideIn(
-                  index: 2,
-                  child: NudgeCards(
-                    key: TourKeys.nudges,
-                    nudges: NudgeEngine.build(
-                      transactions: store.transactions,
-                      now: store.now,
-                      budgetPaise: settings.monthlyBudgetPaise,
-                      incomePaise: settings.monthlyIncomePaise,
-                      cycle: cycle,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: NazarSpacing.md),
-                FadeSlideIn(
-                  index: 3,
-                  child: WeekChart(days: store.dailySpend(), now: store.now),
-                ),
-              ],
-            ),
+                        ],
+                      ),
+              ),
+              const SliverBottomInset(),
+            ],
           ),
-          SliverToBoxAdapter(
-            child: latest.isEmpty
-                ? const _EmptyLatest()
-                : CupertinoListSection.insetGrouped(
-                    header: const Text('Latest'),
-                    children: [
-                      for (final (i, t) in latest.indexed)
-                        FadeSlideIn(
-                          key: ValueKey(t.id),
-                          index: 4 + i,
-                          child: TransactionRow(
-                            transaction: t,
-                            onTap: () => openTransactionDetail(context, t.id),
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-          const SliverBottomInset(),
         ],
       ),
     );

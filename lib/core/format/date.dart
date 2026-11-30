@@ -8,6 +8,15 @@ const _monthsLong = [
 ];
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/// Long date for headers: "Monday, 30 November".
+String formatLongDate(DateTime d) {
+  const days = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', //
+    'Sunday',
+  ];
+  return '${days[d.weekday - 1]}, ${d.day} ${_monthsLong[d.month - 1]}';
+}
+
 /// Section label for a day in a list: "Today", "Yesterday", "Mon, 17 Nov",
 /// or "17 Nov 2025" when [day] is in a different year from [now].
 String formatDayLabel(DateTime day, DateTime now) {
