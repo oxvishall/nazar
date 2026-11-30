@@ -89,8 +89,10 @@ the user only taps if something is wrong.
    money out and a green ↙ for money in.
    Credit-card bill receipts are ignored (the bank debit already counts). Cash withdrawals are named
    "Cash withdrawal", never the ATM's address.
-8. Billers' own receipts (Vi, Airtel, shops: "credited to Vi Payments") are ignored; only bank messages or
-   ones about the user's account count. The same SMS delivered twice is logged once.
+8. Billers' "your payment … was successful" receipts (Vi, Airtel, Jio) count as money out under Bills, because
+   the bank may not text about AutoPay or card charges; when the bank's debit for the same amount arrives
+   within 2 days, only the bank's is kept. Other non-bank messages must mention the user's bank account or
+   card to count, and money "credited to" a biller is never money in. An SMS delivered twice is logged once.
 9. Money month: the user can start months on their salary day (1st–28th). Home, budget, income, nudges,
    Insights' Month and Export's This/Last month all follow it; Export also has custom dates.
 10. XP and badges are saved on the phone and never go down (tour, quests, badges); Home shows a ⚡ chip.
