@@ -41,6 +41,8 @@ flutter run
 - Colours that must adapt to dark mode use `CupertinoDynamicColor`. Plain `Text` and `BoxDecoration` do
   **not** resolve them: use `NazarText.x.resolve(context)` for text styles (after any `copyWith`) and
   `CupertinoDynamicColor.resolve(color, context)` for paints and decorations. Check every new screen in dark mode.
+- Illustrations (Home backdrop, Nazar noticed tiles) take colours from `NazarIllustration`, which has light
+  and dark variants. Nudge tiles are designed per kind (heads up, nice, tip, fun fact); keep them distinct.
 - Mint `#A8E6CF` is for fills/highlights only. Text and buttons on light backgrounds use Deep Mint `#17785A`.
 - Red only for overspending and the money-out arrow. Orange = close to budget. Green = on track.
 - Money direction is shown with `FlowArrow`: red ↗ = money out, green ↙ = money in.

@@ -99,7 +99,7 @@ the user only taps if something is wrong.
 
 | Tab | Screen | What it shows | Key iOS elements |
 | --- | --- | --- | --- |
-| Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), "Nazar noticed" cards (budget pace, category up/down vs last month, habits, tips; rule-based on device), 5 latest payments, "Needs review" chip | Large title, card, swipeable cards, list tiles |
+| Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), 7-day chart, then "Nazar noticed" tiles designed per kind (heads up, nice, tip, fun fact; rule-based on device), 5 latest payments, all over a soft illustrated backdrop, "Needs review" chip | Large title, card, swipeable cards, list tiles |
 | Home | Quick add (+ button) | One field: type or speak "200 petrol"; Paid / Received switch; Today / Yesterday / pick a date; AI fills amount and category | Bottom sheet, mic button, date wheel, haptic on save |
 | Activity | Transactions | Payments grouped by day (out and in per day), search, filter by category and by money out / money in | Search field, segmented control, swipe left = change category, swipe right = delete |
 | Activity | Transaction detail | Amount, payee with direction arrow, category, note, original SMS | Inset grouped list, context menu |
