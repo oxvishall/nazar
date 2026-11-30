@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
+import '../../data/settings_store.dart';
 import '../../widgets/animated_rupees.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/toast.dart';
@@ -34,6 +35,26 @@ class ExportScreen extends StatefulWidget {
 
 class _ExportScreenState extends State<ExportScreen> {
   ExportRange _range = ExportRange.month;
+
+  /// Dates for [ExportRange.custom]; picked the first time it is chosen.
+  (DateTime, DateTime)? _custom;
+
+  Future<void> _pickCustom() async {
+    final now = AppScope.read(context).now;
+    final cycle = SettingsScope.read(context).cycle;
+    final picked = await showDateRangeSheet(
+      context,
+      initial: _custom ?? (cycle.startOf(now), now),
+      max: now,
+    );
+    if (picked == null || !mounted) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _custom = picked;
+      _range = ExportRange.custom;
+    });
+  }
+
   ExportFormat _format = ExportFormat.excel;
   bool _busy = false;
   final _buttonKey = GlobalKey();
@@ -67,8 +88,14 @@ class _ExportScreenState extends State<ExportScreen> {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    ExportReport reportFor(ExportRange r) =>
-        ExportReport.build(all: store.transactions, range: r, now: store.now);
+    final cycle = SettingsScope.of(context).cycle;
+    ExportReport reportFor(ExportRange r) => ExportReport.build(
+      all: store.transactions,
+      range: r,
+      now: store.now,
+      cycle: cycle,
+      custom: _custom,
+    );
     final report = reportFor(_range);
 
     return CupertinoPageScaffold(
@@ -88,15 +115,27 @@ class _ExportScreenState extends State<ExportScreen> {
                     header: const Text('Period'),
                     children: [
                       for (final r in ExportRange.values)
-                        _RangeTile(
-                          range: r,
-                          selected: r == _range,
-                          report: reportFor(r),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _range = r);
-                          },
-                        ),
+                        if (r != ExportRange.custom)
+                          _RangeTile(
+                            title: r.labelFor(cycle),
+                            selected: r == _range,
+                            report: reportFor(r),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _range = r);
+                            },
+                          ),
+                      _RangeTile(
+                        title: _custom == null
+                            ? 'Custom dates'
+                            : 'Custom · ${_rangeText(_custom!)}',
+                        selected: _range == ExportRange.custom,
+                        report: _custom == null
+                            ? null
+                            : reportFor(ExportRange.custom),
+                        hint: 'Pick any two dates, like salary to salary',
+                        onTap: _pickCustom,
+                      ),
                     ],
                   ),
                   CupertinoListSection.insetGrouped(
@@ -180,28 +219,33 @@ class _ExportScreenState extends State<ExportScreen> {
 /// A period row with a live count of what it would include.
 class _RangeTile extends StatelessWidget {
   const _RangeTile({
-    required this.range,
+    required this.title,
     required this.selected,
     required this.report,
     required this.onTap,
+    this.hint,
   });
 
-  final ExportRange range;
+  final String title;
   final bool selected;
-  final ExportReport report;
+  final ExportReport? report;
   final VoidCallback onTap;
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
     final accent = CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
-    final n = report.paymentCount;
+    final r = report;
+    final n = r?.paymentCount ?? 0;
     return CupertinoListTile(
       onTap: onTap,
-      title: Text(range.label),
+      title: Text(title),
       subtitle: Text(
-        n == 0
+        r == null
+            ? hint ?? ''
+            : n == 0
             ? 'No payments'
-            : '$n payment${n == 1 ? '' : 's'} · ${formatRupees(report.spentPaise)}',
+            : '$n payment${n == 1 ? '' : 's'} · ${formatRupees(r.spentPaise)}',
       ),
       trailing: AnimatedScale(
         scale: selected ? 1 : 0,
@@ -313,8 +357,8 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sheets = format == ExportFormat.excel
-        ? 'Summary · Transactions · ${report.range.groupsByMonth ? 'By month' : 'By day'}'
-        : 'Summary · Categories · ${report.range.groupsByMonth ? 'Months' : 'Days'} · All payments';
+        ? 'Summary · Transactions · ${report.groupsByMonth ? 'By month' : 'By day'}'
+        : 'Summary · Categories · ${report.groupsByMonth ? 'Months' : 'Days'} · All payments';
     return Container(
       padding: const EdgeInsets.all(NazarSpacing.md),
       decoration: BoxDecoration(
@@ -358,4 +402,85 @@ class _Preview extends StatelessWidget {
       ),
     );
   }
+}
+
+String _rangeText((DateTime, DateTime) r) {
+  const m = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  String d(DateTime x) => '${x.day} ${m[x.month - 1]}';
+  return '${d(r.$1)} – ${d(r.$2)}';
+}
+
+/// Bottom sheet with From and To date wheels; returns the picked pair, or
+/// null if cancelled. Dates after [max] can't be picked.
+Future<(DateTime, DateTime)?> showDateRangeSheet(
+  BuildContext context, {
+  required (DateTime, DateTime) initial,
+  required DateTime max,
+}) {
+  var from = initial.$1;
+  var to = initial.$2.isAfter(max) ? max : initial.$2;
+  return showCupertinoModalPopup<(DateTime, DateTime)>(
+    context: context,
+    builder: (context) {
+      Widget wheel(DateTime value, ValueChanged<DateTime> onChanged) =>
+          SizedBox(
+            height: 150,
+            child: CupertinoDatePicker(
+              mode: CupertinoDatePickerMode.date,
+              initialDateTime: value,
+              maximumDate: max,
+              minimumDate: DateTime(max.year - 5),
+              onDateTimeChanged: onChanged,
+            ),
+          );
+      return Container(
+        color: CupertinoDynamicColor.resolve(NazarColors.background, context),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  const Spacer(),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context, (from, to)),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NazarSpacing.lg,
+                ),
+                child: Text(
+                  'From',
+                  style: NazarText.sectionHeader.resolve(context),
+                ),
+              ),
+              wheel(from, (d) => from = d),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NazarSpacing.lg,
+                ),
+                child: Text(
+                  'To',
+                  style: NazarText.sectionHeader.resolve(context),
+                ),
+              ),
+              wheel(to, (d) => to = d),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

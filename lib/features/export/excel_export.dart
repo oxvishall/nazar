@@ -20,10 +20,7 @@ List<int> buildExcelReport(ExportReport report) {
 
   _summarySheet(excel['Summary'], report);
   _transactionsSheet(excel['Transactions'], report);
-  _periodSheet(
-    excel[report.range.groupsByMonth ? 'By month' : 'By day'],
-    report,
-  );
+  _periodSheet(excel[report.groupsByMonth ? 'By month' : 'By day'], report);
 
   excel
     ..setDefaultSheet('Summary')
@@ -98,7 +95,7 @@ String _period(ExportReport r) =>
 
 void _summarySheet(Sheet s, ExportReport r) {
   _put(s, 0, 0, TextCellValue('Nazar expense report'), _title());
-  _put(s, 0, 1, TextCellValue('${r.range.label} · ${_period(r)}'), _muted());
+  _put(s, 0, 1, TextCellValue('${r.title} · ${_period(r)}'), _muted());
   _put(
     s,
     0,
@@ -293,7 +290,7 @@ void _transactionsSheet(Sheet s, ExportReport r) {
 }
 
 void _periodSheet(Sheet s, ExportReport r) {
-  final byMonth = r.range.groupsByMonth;
+  final byMonth = r.groupsByMonth;
   final headers = [byMonth ? 'Month' : 'Date', 'Payments', 'Spent'];
   for (final (i, h) in headers.indexed) {
     _put(

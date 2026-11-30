@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/data/month_cycle.dart';
 import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
 import 'package:nazar/features/export/export_report.dart';
@@ -121,5 +122,48 @@ void main() {
     );
     expect(last.transactions.map((t) => t.id), ['b']);
     expect(last.fileStem, 'nazar-report-2026-10');
+  });
+
+  test('custom dates cover whole days, salary to salary', () {
+    final report = ExportReport.build(
+      all: [
+        tx('a', 1000, DateTime(2026, 10, 25, 0, 5)),
+        tx('b', 2000, DateTime(2026, 11, 24, 23, 50)),
+        tx('c', 4000, DateTime(2026, 11, 25, 9)),
+        tx('d', 8000, DateTime(2026, 10, 24, 22)),
+      ],
+      range: ExportRange.custom,
+      now: now,
+      custom: (DateTime(2026, 11, 24, 15), DateTime(2026, 10, 25, 15)),
+    );
+    expect(report.transactions.map((t) => t.id), ['a', 'b']);
+    expect(report.spentPaise, 3000);
+    expect(report.fileStem, 'nazar-report-2026-10-25-to-2026-11-24');
+  });
+
+  test('This and Last month follow a salary-day cycle', () {
+    const cycle = MonthCycle(25);
+    final all = [
+      tx('a', 1000, DateTime(2026, 11, 26)),
+      tx('b', 2000, DateTime(2026, 11, 3)),
+      tx('c', 4000, DateTime(2026, 10, 24)),
+    ];
+    final current = ExportReport.build(
+      all: all,
+      range: ExportRange.month,
+      now: now,
+      cycle: cycle,
+    );
+    expect(current.title, 'This cycle');
+    expect(current.transactions.map((t) => t.id), ['a']);
+    expect(current.fileStem, 'nazar-report-cycle-2026-11-25');
+
+    final last = ExportReport.build(
+      all: all,
+      range: ExportRange.lastMonth,
+      now: now,
+      cycle: cycle,
+    );
+    expect(last.transactions.map((t) => t.id), ['b']);
   });
 }

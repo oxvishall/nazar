@@ -1,3 +1,4 @@
+import '../../data/month_cycle.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 
@@ -10,49 +11,59 @@ enum ExportRange {
   /// The last 7 days up to now.
   week('Last 7 days', '7d'),
 
-  /// This calendar month: the 1st at midnight up to now. Matches the
-  /// "Spent in November" number on Home.
+  /// The user's current money month (calendar month, or from their salary
+  /// day) up to now. Matches the "Spent in…" number on Home.
   month('This month', 'month'),
 
-  /// The whole previous calendar month.
+  /// The whole previous money month.
   lastMonth('Last month', 'last-month'),
 
   /// The last 6 months up to now.
   sixMonths('Last 6 months', '6m'),
 
   /// The last year up to now.
-  year('Last year', '1y');
+  year('Last year', '1y'),
+
+  /// Any two dates the user picks (whole days).
+  custom('Custom dates', 'custom');
 
   const ExportRange(this.label, this.short);
 
-  /// Name shown in the app.
+  /// Name shown in the app for calendar months; see [labelFor].
   final String label;
+
+  /// Name for this range with the user's [cycle]: "This cycle" instead of
+  /// "This month" when months start on a salary day.
+  String labelFor(MonthCycle cycle) => switch (this) {
+    ExportRange.month => 'This ${cycle.noun}',
+    ExportRange.lastMonth => 'Last ${cycle.noun}',
+    _ => label,
+  };
 
   /// Short tag used in file names, e.g. "1m".
   final String short;
 
-  /// Start of the range, as seen at [now] (inclusive).
-  DateTime startFrom(DateTime now) => switch (this) {
-    ExportRange.day => now.subtract(const Duration(hours: 24)),
-    ExportRange.week => now.subtract(const Duration(days: 7)),
-    ExportRange.month => DateTime(now.year, now.month),
-    ExportRange.lastMonth => DateTime(now.year, now.month - 1),
-    ExportRange.sixMonths => _monthsBack(now, 6),
-    ExportRange.year => _monthsBack(now, 12),
-  };
+  /// Start of the range, as seen at [now] (inclusive). [custom] is not
+  /// computed here; see [ExportReport.build].
+  DateTime startFrom(DateTime now, {MonthCycle cycle = const MonthCycle()}) =>
+      switch (this) {
+        ExportRange.day => now.subtract(const Duration(hours: 24)),
+        ExportRange.week => now.subtract(const Duration(days: 7)),
+        ExportRange.month => cycle.startOf(now),
+        ExportRange.lastMonth => cycle.shift(now, -1),
+        ExportRange.sixMonths => _monthsBack(now, 6),
+        ExportRange.year || ExportRange.custom => _monthsBack(now, 12),
+      };
 
   /// End of the range, as seen at [now] (inclusive): now, or the last
   /// moment of last month.
-  DateTime endFrom(DateTime now) => this == ExportRange.lastMonth
-      ? DateTime(now.year, now.month).subtract(const Duration(microseconds: 1))
+  DateTime endFrom(DateTime now, {MonthCycle cycle = const MonthCycle()}) =>
+      this == ExportRange.lastMonth
+      ? cycle.startOf(now).subtract(const Duration(microseconds: 1))
       : now;
 
   /// True for ranges that are exactly one calendar month.
   bool get isCalendarMonth => this == month || this == lastMonth;
-
-  /// Whether the daily breakdown should be grouped by month instead (long
-  /// ranges would otherwise give hundreds of rows).
-  bool get groupsByMonth => this == sixMonths || this == year;
 
   /// Same day-of-month and time [months] earlier, clamped to the last day of
   /// shorter months (31 Mar → 28/29 Feb).
@@ -109,6 +120,8 @@ class PeriodLine {
 class ExportReport {
   ExportReport._({
     required this.range,
+    required this.cycle,
+    required this.groupsByMonth,
     required this.from,
     required this.to,
     required this.generatedAt,
@@ -125,9 +138,27 @@ class ExportReport {
     required List<Transaction> all,
     required ExportRange range,
     required DateTime now,
+    MonthCycle cycle = const MonthCycle(),
+    (DateTime, DateTime)? custom,
   }) {
-    final from = range.startFrom(now);
-    final to = range.endFrom(now);
+    final DateTime from, to;
+    if (range == ExportRange.custom && custom != null) {
+      // Whole days, either order.
+      final (a, b) = custom.$1.isAfter(custom.$2)
+          ? (custom.$2, custom.$1)
+          : custom;
+      from = DateTime(a.year, a.month, a.day);
+      to = DateTime(
+        b.year,
+        b.month,
+        b.day + 1,
+      ).subtract(const Duration(microseconds: 1));
+    } else {
+      from = range.startFrom(now, cycle: cycle);
+      to = range.endFrom(now, cycle: cycle);
+    }
+    // Long ranges get one row per month instead of hundreds of days.
+    final byMonth = to.difference(from).inDays > 62;
     final items =
         all.where((t) => !t.date.isBefore(from) && !t.date.isAfter(to)).toList()
           ..sort((a, b) => a.date.compareTo(b.date));
@@ -152,9 +183,8 @@ class ExportReport {
         ),
     ]..sort((a, b) => b.paise.compareTo(a.paise));
 
-    DateTime bucket(DateTime d) => range.groupsByMonth
-        ? DateTime(d.year, d.month)
-        : DateTime(d.year, d.month, d.day);
+    DateTime bucket(DateTime d) =>
+        byMonth ? DateTime(d.year, d.month) : DateTime(d.year, d.month, d.day);
     final byPeriod = <DateTime, (int, int)>{};
     for (final t in debits) {
       final k = bucket(t.date);
@@ -168,6 +198,8 @@ class ExportReport {
 
     return ExportReport._(
       range: range,
+      cycle: cycle,
+      groupsByMonth: byMonth,
       from: from,
       to: to,
       generatedAt: now,
@@ -179,6 +211,16 @@ class ExportReport {
 
   /// The range this report covers.
   final ExportRange range;
+
+  /// The user's money month, for "This cycle" labels.
+  final MonthCycle cycle;
+
+  /// True when the breakdown is per month (ranges over ~2 months).
+  final bool groupsByMonth;
+
+  /// Name of the period: "This month", "This cycle", "Last 7 days" or, for
+  /// custom dates, "Custom dates".
+  String get title => range.labelFor(cycle);
 
   /// Start of the period (inclusive).
   final DateTime from;
@@ -224,11 +266,19 @@ class ExportReport {
   bool get isEmpty => transactions.isEmpty;
 
   /// Suggested file name without extension: "nazar-report-2026-11" for a
-  /// calendar month, else e.g. "nazar-report-7d-2026-11-29".
+  /// calendar month, "nazar-report-cycle-2026-10-25" for a salary-day
+  /// cycle, "nazar-report-2026-10-01-to-2026-10-15" for custom dates, else
+  /// e.g. "nazar-report-7d-2026-11-29".
   String get fileStem {
     String two(int v) => v.toString().padLeft(2, '0');
+    String day(DateTime d) => '${d.year}-${two(d.month)}-${two(d.day)}';
+    if (range == ExportRange.custom) {
+      return 'nazar-report-${day(from)}-to-${day(to)}';
+    }
     if (range.isCalendarMonth) {
-      return 'nazar-report-${from.year}-${two(from.month)}';
+      return cycle.isCalendar
+          ? 'nazar-report-${from.year}-${two(from.month)}'
+          : 'nazar-report-cycle-${day(from)}';
     }
     return 'nazar-report-${range.short}-'
         '${to.year}-${two(to.month)}-${two(to.day)}';

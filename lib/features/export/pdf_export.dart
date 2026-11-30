@@ -62,7 +62,7 @@ Future<Uint8List> buildPdfReport(
           _sectionTitle('Spending by category'),
           _categoryTable(report),
           pw.SizedBox(height: 22),
-          _sectionTitle(report.range.groupsByMonth ? 'By month' : 'By day'),
+          _sectionTitle(report.groupsByMonth ? 'By month' : 'By day'),
           _periodTable(report),
           pw.SizedBox(height: 22),
           _sectionTitle('All payments'),
@@ -108,7 +108,7 @@ pw.Widget _header(ExportReport r) {
               ),
             ),
             pw.Text(
-              'Expense report · ${r.range.label}',
+              'Expense report · ${r.title}',
               style: const pw.TextStyle(fontSize: 11, color: _forest),
             ),
           ],
@@ -292,7 +292,7 @@ pw.Widget _categoryTable(ExportReport r) {
 
 pw.Widget _periodTable(ExportReport r) {
   const right = {1, 2};
-  String label(DateTime d) => r.range.groupsByMonth
+  String label(DateTime d) => r.groupsByMonth
       ? '${formatMonth(d)} ${d.year}'
       : formatDateTime(d).split(',').first;
   return pw.Table(
@@ -304,7 +304,7 @@ pw.Widget _periodTable(ExportReport r) {
     },
     children: [
       _headRow([
-        r.range.groupsByMonth ? 'Month' : 'Date',
+        r.groupsByMonth ? 'Month' : 'Date',
         'Payments',
         'Spent',
       ], right),
