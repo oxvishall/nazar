@@ -1,6 +1,7 @@
 import '../../core/format/currency.dart';
 import '../../core/format/date.dart';
 import '../../data/categorize.dart';
+import '../../data/month_cycle.dart';
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 
@@ -65,14 +66,16 @@ abstract final class NudgeEngine {
   /// Most cards shown at once.
   static const maxNudges = 8;
 
-  /// Builds the nudges for [now], best first.
+  /// Builds the nudges for [now], best first. "This month" is the user's
+  /// [cycle] (from their salary day).
   static List<Nudge> build({
     required List<Transaction> transactions,
     required DateTime now,
     required int budgetPaise,
     required int incomePaise,
+    MonthCycle cycle = const MonthCycle(),
   }) {
-    final c = _Context(transactions, now);
+    final c = _Context(transactions, now, cycle);
     if (c.thisMonth.isEmpty) return const [];
     final out = <Nudge>[
       ...?_budget(c, budgetPaise),
@@ -100,7 +103,7 @@ abstract final class NudgeEngine {
   static List<Nudge>? _budget(_Context c, int budget) {
     if (budget <= 0) return null;
     final spent = c.spent;
-    final daysLeft = c.daysInMonth - c.now.day + 1;
+    final daysLeft = c.daysInMonth - c.day + 1;
     if (spent > budget) {
       final want = c.topWant;
       return [
@@ -116,8 +119,8 @@ abstract final class NudgeEngine {
         ),
       ];
     }
-    if (c.now.day < 5) return null; // too early to project
-    final projected = spent * c.daysInMonth ~/ c.now.day;
+    if (c.day < 5) return null; // too early to project
+    final projected = spent * c.daysInMonth ~/ c.day;
     final perDay = (budget - spent) ~/ daysLeft;
     if (projected > budget * 105 ~/ 100) {
       return [
@@ -185,7 +188,7 @@ abstract final class NudgeEngine {
         priority: 80,
         title: 'Only $rate% of your income is left',
         body:
-            '${_r(kept)} to last ${c.daysInMonth - c.now.day + 1} '
+            '${_r(kept)} to last ${c.daysInMonth - c.day + 1} '
             'days. Saving 20% a month is a healthy goal to aim for.',
       ),
     ];
@@ -194,7 +197,7 @@ abstract final class NudgeEngine {
   // ---- Categories -----------------------------------------------------------
 
   static List<Nudge> _categoryChanges(_Context c) {
-    if (c.now.day < 7) return const [];
+    if (c.day < 7) return const [];
     final now = c.byCategory(c.thisMonth);
     final before = c.byCategory(c.lastMonthSoFar);
     if (before.isEmpty) return const [];
@@ -212,7 +215,7 @@ abstract final class NudgeEngine {
         if (down == null || b - a > down.$3 - down.$2) down = (cat, a, b);
       }
     }
-    final last = formatMonth(c.lastMonthStart);
+    final last = c.lastName;
     return [
       if (up case (final cat, final a, final b))
         Nudge(
@@ -224,7 +227,7 @@ abstract final class NudgeEngine {
               ? '${cat.label} is new this month'
               : '${cat.label} is up ${(a - b) * 100 ~/ b}% vs $last',
           body:
-              '${_r(a - b)} more than by this time in $last'
+              '${_r(a - b)} more than by this time ${c.cycle.isCalendar ? 'in ' : ''}$last'
               '${_mostly(c.biggestIn(cat))}.',
         ),
       if (down case (final cat, final a, final b))
@@ -235,7 +238,7 @@ abstract final class NudgeEngine {
           category: cat,
           title: '${cat.label} is down ${(b - a) * 100 ~/ b}% 👏',
           body:
-              '${_r(b - a)} less than by this time in $last. '
+              '${_r(b - a)} less than by this time ${c.cycle.isCalendar ? 'in ' : ''}$last. '
               'Whatever you changed, it is working.',
         ),
     ];
@@ -427,7 +430,7 @@ abstract final class NudgeEngine {
   }
 
   static List<Nudge>? _wants(_Context c) {
-    if (c.now.day < 10 || c.spent < 500000) return null;
+    if (c.day < 10 || c.spent < 500000) return null;
     var needs = 0, wants = 0;
     for (final t in c.thisMonth) {
       if (_needs.contains(t.category)) needs += t.amountPaise;
@@ -582,21 +585,15 @@ abstract final class NudgeEngine {
 
 /// Precomputed slices of the data the rules share.
 class _Context {
-  _Context(List<Transaction> all, this.now)
+  _Context(List<Transaction> all, this.now, this.cycle)
     : spends = [
         for (final t in all)
           if (t.countsAsSpend) t,
       ] {
-    final start = DateTime(now.year, now.month);
-    lastMonthStart = DateTime(now.year, now.month - 1);
-    final lastDays = DateTime(now.year, now.month, 0).day;
-    final lastCut = DateTime(
-      lastMonthStart.year,
-      lastMonthStart.month,
-      now.day > lastDays ? lastDays : now.day,
-      now.hour,
-      now.minute,
-    );
+    final start = cycle.startOf(now);
+    lastMonthStart = cycle.shift(now, -1);
+    // The same point in the previous cycle, for fair comparisons.
+    final lastCut = lastMonthStart.add(now.difference(start));
     thisMonth = [
       for (final t in spends)
         if (!t.date.isBefore(start) && !t.date.isAfter(now)) t,
@@ -606,8 +603,19 @@ class _Context {
         if (!t.date.isBefore(lastMonthStart) && !t.date.isAfter(lastCut)) t,
     ];
     spent = NudgeEngine._sum(thisMonth);
-    daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+    daysInMonth = cycle.lengthOf(now);
+    day = cycle.dayOf(now);
   }
+
+  /// The user's money month.
+  final MonthCycle cycle;
+
+  /// Day of the cycle today (1 on the start day).
+  late final int day;
+
+  /// "October" for calendar months, else "last cycle".
+  String get lastName =>
+      cycle.isCalendar ? formatMonth(lastMonthStart) : 'last cycle';
 
   final DateTime now;
   final List<Transaction> spends;

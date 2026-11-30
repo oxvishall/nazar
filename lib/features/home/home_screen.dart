@@ -38,7 +38,11 @@ class HomeScreen extends StatelessWidget {
     final settings = SettingsScope.of(context);
     final latest = store.latest();
     final reviewCount = store.needsReviewCount;
-    final spent = store.spentInMonth();
+    // The user's money month: calendar month, or from their salary day.
+    final cycle = settings.cycle;
+    final from = cycle.startOf(store.now);
+    final to = cycle.endOf(store.now);
+    final spent = store.spentBetween(from, to);
 
     return CupertinoPageScaffold(
       child: CustomScrollView(
@@ -79,9 +83,11 @@ class HomeScreen extends StatelessWidget {
                 FadeSlideIn(
                   child: MonthSummaryCard(
                     key: TourKeys.summary,
-                    month: store.now,
+                    title: cycle.isCalendar
+                        ? 'Spent in ${formatMonth(from)}'
+                        : 'Spent since ${from.day} ${formatMonth(from).substring(0, 3)}',
                     spentPaise: spent,
-                    receivedPaise: store.receivedInMonth(),
+                    receivedPaise: store.receivedBetween(from, to),
                     budgetPaise: settings.monthlyBudgetPaise,
                   ),
                 ),
@@ -127,6 +133,7 @@ class HomeScreen extends StatelessWidget {
                       now: store.now,
                       budgetPaise: settings.monthlyBudgetPaise,
                       incomePaise: settings.monthlyIncomePaise,
+                      cycle: cycle,
                     ),
                   ),
                 ),

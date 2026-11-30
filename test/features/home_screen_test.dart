@@ -180,4 +180,38 @@ void main() {
     expect(stores.settings.monthlyIncomePaise, 3000000);
     expect(find.text('Left from your income'), findsOneWidget);
   });
+
+  testWidgets('with a salary day, Home counts from that day', (tester) async {
+    final stores = await makeStores(
+      transactions: [
+        // Before the cycle started: not counted.
+        Transaction(
+          id: 'old',
+          amountPaise: 900000,
+          payee: 'Rent',
+          category: Category.home,
+          date: DateTime(2026, 10, 24),
+        ),
+        Transaction(
+          id: 'new',
+          amountPaise: 50000,
+          payee: 'Swiggy',
+          category: Category.food,
+          date: DateTime(2026, 10, 26),
+        ),
+      ],
+      prefs: {'month_start_day': 25},
+    );
+    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Spent since 25 Oct'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MonthSummaryCard),
+        matching: find.text('₹500'),
+      ),
+      findsOneWidget,
+    );
+  });
 }

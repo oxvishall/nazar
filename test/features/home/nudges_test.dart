@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/data/month_cycle.dart';
 import 'package:nazar/features/home/nudges.dart';
 
 void main() {
@@ -150,5 +151,22 @@ void main() {
     for (var i = 1; i < list.length; i++) {
       expect(list[i - 1].priority, greaterThanOrEqualTo(list[i].priority));
     }
+  });
+
+  test('a salary-day cycle compares with the same point last cycle', () {
+    final list = NudgeEngine.build(
+      transactions: [
+        pay(3000, DateTime(2026, 11, 2), category: Category.shopping),
+        pay(1000, DateTime(2026, 10, 2), category: Category.shopping),
+        // Before last cycle's same point (25 Sep + 26 days): not compared.
+        pay(9000, DateTime(2026, 10, 23), category: Category.shopping),
+      ],
+      now: now,
+      budgetPaise: 3000000,
+      incomePaise: 0,
+      cycle: const MonthCycle(25),
+    );
+    final up = list.firstWhere((x) => x.id == 'cat-up-shopping');
+    expect(up.title, 'Shopping is up 200% vs last cycle');
   });
 }

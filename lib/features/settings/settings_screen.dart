@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 
@@ -6,6 +7,7 @@ import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/category_store.dart';
 import '../../data/models/category.dart';
+import '../../data/month_cycle.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/amount_dialog.dart';
 import '../../widgets/nazar_eye.dart';
@@ -33,6 +35,70 @@ class SettingsScreen extends StatelessWidget {
       initialPaise: settings.monthlyBudgetPaise,
     );
     if (paise != null) await settings.setMonthlyBudget(paise);
+  }
+
+  Future<void> _editStartDay(BuildContext context) async {
+    final settings = SettingsScope.read(context);
+    var day = settings.monthStartDay;
+    final ok = await showCupertinoModalPopup<bool>(
+      context: context,
+      builder: (context) => Container(
+        height: 340,
+        color: CupertinoDynamicColor.resolve(NazarColors.background, context),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Cancel'),
+                  ),
+                  const Spacer(),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NazarSpacing.lg,
+                ),
+                child: Text(
+                  'Set this to your salary day. Home, your budget and income '
+                  'then count from that day to the day before the next one.',
+                  textAlign: TextAlign.center,
+                  style: NazarText.caption.resolve(context),
+                ),
+              ),
+              Expanded(
+                child: CupertinoPicker(
+                  itemExtent: 36,
+                  scrollController: FixedExtentScrollController(
+                    initialItem: day - 1,
+                  ),
+                  onSelectedItemChanged: (i) {
+                    HapticFeedback.selectionClick();
+                    day = i + 1;
+                  },
+                  children: [
+                    for (var d = 1; d <= 28; d++)
+                      Center(
+                        child: Text(
+                          d == 1 ? '1st (calendar month)' : ordinal(d),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok == true) await settings.setMonthStartDay(day);
   }
 
   @override
@@ -70,6 +136,16 @@ class SettingsScreen extends StatelessWidget {
                       currentPaise: settings.monthlyIncomePaise,
                       save: settings.setMonthlyIncome,
                     ),
+                  ),
+                  CupertinoListTile(
+                    title: const Text('Month starts on'),
+                    additionalInfo: Text(
+                      settings.monthStartDay == 1
+                          ? '1st'
+                          : '${ordinal(settings.monthStartDay)} (salary day)',
+                    ),
+                    trailing: const CupertinoListTileChevron(),
+                    onTap: () => _editStartDay(context),
                   ),
                   CupertinoListTile(
                     title: const Text('Monthly budget'),

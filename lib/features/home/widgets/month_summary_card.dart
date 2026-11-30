@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/format/currency.dart';
-import '../../../core/format/date.dart';
 import '../../../core/theme/theme.dart';
 import '../../../data/models/transaction.dart';
 import '../../../widgets/animated_rupees.dart';
@@ -14,14 +13,15 @@ class MonthSummaryCard extends StatelessWidget {
   /// Creates the card.
   const MonthSummaryCard({
     super.key,
-    required this.month,
+    required this.title,
     required this.spentPaise,
     required this.receivedPaise,
     required this.budgetPaise,
   });
 
-  /// Any date in the month being summarised.
-  final DateTime month;
+  /// Heading above the amount: "Spent in November" or, with a salary-day
+  /// cycle, "Spent since 25 Nov".
+  final String title;
 
   /// Amount spent this month, in paise.
   final int spentPaise;
@@ -54,10 +54,7 @@ class MonthSummaryCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Spent in ${formatMonth(month)}',
-                      style: NazarText.secondary.resolve(context),
-                    ),
+                    Text(title, style: NazarText.secondary.resolve(context)),
                     const SizedBox(height: NazarSpacing.xxs),
                     FittedBox(
                       fit: BoxFit.scaleDown,
