@@ -87,6 +87,7 @@ void main() {
     await tester.tap(find.text('Skip tour'));
     await _settle(tester);
     expect(stores.settings.tourDone, isTrue);
+    expect(stores.settings.tourXp, 0, reason: 'no XP for skipping');
     expect(find.byType(TourOverlay), findsNothing);
   });
 

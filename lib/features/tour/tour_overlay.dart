@@ -78,7 +78,8 @@ final List<TourStep> defaultTourSteps = [
 /// and a badge with confetti at the end. Tap anywhere or Next to advance.
 ///
 /// Steps whose widget isn't on screen (e.g. no "Nazar noticed" yet) are
-/// skipped. Calls [onDone] when finished or skipped.
+/// skipped. Calls [onDone] once when the tour ends, with `completed` false
+/// when it was skipped (no XP for skipping).
 class TourOverlay extends StatefulWidget {
   /// Creates the tour.
   TourOverlay({
@@ -100,7 +101,7 @@ class TourOverlay extends StatefulWidget {
   final List<TourStep> steps;
 
   /// Called once when the tour ends.
-  final VoidCallback onDone;
+  final ValueChanged<bool> onDone;
 
   /// Badge earned at the end.
   static const badge = 'Sharp Eye';
@@ -212,9 +213,14 @@ class _TourOverlayState extends State<TourOverlay>
     _confetti.forward(from: 0);
   }
 
+  void _skip() {
+    HapticFeedback.selectionClick();
+    widget.onDone(false);
+  }
+
   void _finish() {
     HapticFeedback.selectionClick();
-    widget.onDone();
+    widget.onDone(true);
   }
 
   @override
@@ -277,7 +283,7 @@ class _TourOverlayState extends State<TourOverlay>
               index: _index,
               count: _steps.length,
               onNext: _next,
-              onSkip: _finish,
+              onSkip: _skip,
             ),
           ),
         if (_celebrating) ...[

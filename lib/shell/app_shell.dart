@@ -227,9 +227,9 @@ class _AppShellState extends State<AppShell>
             child: TourOverlay(
               baseXp: Progress.of(context).xp,
               replay: SettingsScope.of(context).badges.contains('sharp_eye'),
-              onDone: () async {
+              onDone: (completed) async {
                 final settings = SettingsScope.read(context);
-                await settings.awardTour();
+                if (completed) await settings.awardTour();
                 await settings.setTourDone();
               },
             ),

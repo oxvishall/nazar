@@ -146,6 +146,11 @@ class SettingsStore extends ChangeNotifier {
 
   /// Marks the tour as done, or (false) asks for it again from Settings.
   Future<void> setTourDone({bool done = true}) async {
+    // From now on XP is recorded explicitly (0 if the tour was skipped), so
+    // the "finished before XP was saved" grant in [tourXp] no longer applies.
+    if (done && _prefs.getInt(_tourXpKey) == null) {
+      await _prefs.setInt(_tourXpKey, 0);
+    }
     await _prefs.setBool(_tourKey, done);
     notifyListeners();
   }
