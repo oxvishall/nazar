@@ -511,25 +511,38 @@ void main() {
     }
   });
 
-  group("billers' own receipts are not money in", () {
-    for (final (sender, body) in [
+  group("billers' own receipts are money out, never in", () {
+    for (final (sender, body, paise, payee) in [
       (
         'VM-VIAUTO',
         'SUCCESS: Your payment via Vi Auto Pay for Rs.532.18 was successful. '
             'Amount will be credited to your Vi account in 30 mins. Track your '
             'past payments on Vi app',
+        53218,
+        'Vi',
       ),
       (
         'AD-AIRTEL',
         'Your payment of Rs 299 for Airtel mobile 98XXXXXX10 is successful. '
             'It will be updated in your Airtel account shortly.',
+        29900,
+        'Airtel',
       ),
       (
         'JM-JIOPAY',
         'Your recharge of Rs.349 for Jio number 70XXXXXX21 was successful.',
+        34900,
+        'Jio',
       ),
     ]) {
-      test(body, () => expect(parse(sender, body), isNull));
+      test(body, () {
+        final p = parse(sender, body)!;
+        expect(p.direction, Direction.debit);
+        expect(p.amountPaise, paise);
+        expect(p.payee, payee);
+        expect(p.category, Category.bills);
+        expect(p.fromBiller, isTrue);
+      });
     }
 
     test('a bank debit for the same bill still counts', () {

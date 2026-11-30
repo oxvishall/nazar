@@ -43,7 +43,13 @@ class ParsedSms {
     this.account,
     this.reference,
     this.bank,
+    this.fromBiller = false,
   });
+
+  /// True when this came from a biller's own receipt (Vi, Airtel, Jio…)
+  /// rather than the bank. It counts as money out until the bank's debit
+  /// for the same amount shows up; then only the bank's is kept.
+  final bool fromBiller;
 
   /// Amount in paise.
   final int amountPaise;
@@ -112,6 +118,8 @@ abstract final class SmsParser {
   }) {
     final text = body.replaceAll(RegExp(r'\s+'), ' ').trim();
     final lower = text.toLowerCase();
+    final biller = _billerReceipt(text, lower, received, sender);
+    if (biller != null) return biller;
     if (_rejects.any((r) => r.hasMatch(lower))) return null;
 
     // Billers and shops (Vi, Airtel, Swiggy…) text their own receipts
@@ -260,12 +268,7 @@ abstract final class SmsParser {
     // Credit-card bill payments: the bank debit is already counted, so the
     // card's "payment received" would add it again as money in.
     RegExp(r'thank you for (the |your )?payment'),
-    // A biller confirming it got paid ("Your payment via Vi Auto Pay for
-    // Rs.532 was successful"): the bank's debit SMS already logs it.
-    RegExp(
-      r'your (payment|recharge|bill payment) (via|of|for|towards|to)\b.{0,80}'
-      r'\b(was|is|has been) (successful|received|processed|completed)',
-    ),
+    // "will be credited to your Vi account": a biller's balance, not ours.
     RegExp(r'will be (credited|updated|reflected) (to|in) your \w+ account'),
     RegExp(r'payment .{0,40}towards .{0,40}\bcredit card\b'),
     RegExp(
@@ -294,6 +297,70 @@ abstract final class SmsParser {
     r'savings|beneficiary)\b)(?![x*]+\d)'
     r'(?!.{0,30}\b(a/?c|acct|account|card|wallet)\b)[a-z]',
   );
+
+  // ---- Biller receipts --------------------------------------------------------
+
+  /// "Your payment via Vi Auto Pay for Rs.532.18 was successful", "Your
+  /// recharge of Rs.349 for Jio number … was successful": a bill paid.
+  static final _billerPaid = RegExp(
+    r'your (payment|recharge|bill payment) (via|of|for|towards|to)\b.{0,100}?'
+    r'\b(was|is|has been) (successful(ly)?|received|processed|completed)',
+  );
+
+  static final _billerNames = [
+    RegExp(
+      r'\bvia ([a-z][\w&]*(?: [a-z][\w&]*)?) (?:auto ?pay|app|upi)\b',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\bfor ([a-z][\w&]*) (?:postpaid|prepaid|mobile|number|broadband|dth|'
+      r'fastag|electricity|bill)\b',
+      caseSensitive: false,
+    ),
+    RegExp(r'credited to ([a-z][\w&]*) payments', caseSensitive: false),
+  ];
+
+  /// A bill or recharge the biller confirms was paid, as money out. The bank
+  /// may not text about AutoPay or card charges, so this is sometimes the
+  /// only record; the importer drops it when the bank's debit turns up.
+  static ParsedSms? _billerReceipt(
+    String text,
+    String lower,
+    DateTime received,
+    String sender,
+  ) {
+    if (!_billerPaid.hasMatch(lower)) return null;
+    final amount = _amount(text);
+    if (amount == null || amount <= 0) return null;
+    String? name;
+    for (final r in _billerNames) {
+      final m = r.firstMatch(text);
+      if (m != null) {
+        name = m.group(1)!.trim();
+        break;
+      }
+    }
+    final payee = name == null
+        ? 'Bill payment'
+        : (name.length <= 3 ? name : _titleCase(name));
+    return ParsedSms(
+      amountPaise: amount,
+      direction: Direction.debit,
+      payee: payee,
+      date: _combine(_date(text), received),
+      channel: lower.contains('auto')
+          ? PaymentChannel.mandate
+          : PaymentChannel.other,
+      category: Category.bills,
+      confident: name != null,
+      reference: _reference(text),
+      fromBiller: true,
+    );
+  }
+
+  /// True when [body] is a biller's own "payment successful" receipt.
+  static bool isBillerReceipt(String body) =>
+      _billerPaid.hasMatch(body.toLowerCase());
 
   // ---- Direction ------------------------------------------------------------
 
