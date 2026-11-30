@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Renders promo/video/src/promo.html to an MP4 with headless Chrome + ffmpeg.
+# Renders promo/video/src/promo.html to an MP4 with headless Chrome + ffmpeg,
+# then adds the soundtrack (mux.sh).
 # Every frame is promo.html?t=<seconds>; frames render in parallel.
 # Usage: promo/video/render.sh [fps] [jobs]      (macOS; needs Chrome and ffmpeg)
 set -euo pipefail
@@ -10,7 +11,8 @@ JOBS="${2:-8}"
 DURATION=40
 PAGE="file://$PWD/src/promo.html"
 FRAMES="$(mktemp -d)"
-OUT="$PWD/nazar-promo-1080p.mp4"
+mkdir -p "$PWD/build"
+OUT="$PWD/build/nazar-promo-silent.mp4"
 trap 'rm -rf "$FRAMES"' EXIT
 
 total=$((DURATION * FPS))
@@ -25,4 +27,5 @@ if [ "$missing" -ne 0 ]; then echo "error: $missing frames failed" >&2; exit 1; 
 echo "Encoding…"
 ffmpeg -loglevel error -y -framerate "$FPS" -i "$FRAMES/f%05d.png" \
   -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -movflags +faststart "$OUT"
-echo "Done: $OUT"
+echo "Silent video: $OUT"
+"$PWD/mux.sh"
