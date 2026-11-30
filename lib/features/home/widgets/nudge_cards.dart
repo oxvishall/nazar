@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
@@ -106,16 +104,9 @@ class _NudgeCardsState extends State<NudgeCards> {
   }
 }
 
-/// How each kind of nudge looks: its gradient, accent, icon, badge text
-/// and background decoration.
+/// How each kind of nudge looks: its gradient, accent, icon and badge.
 class _NudgeLook {
-  const _NudgeLook._(
-    this.gradient,
-    this.accent,
-    this.icon,
-    this.badge,
-    this.decoration,
-  );
+  const _NudgeLook._(this.gradient, this.accent, this.icon, this.badge);
 
   /// The look for [kind].
   factory _NudgeLook.of(NudgeKind kind) => switch (kind) {
@@ -124,28 +115,24 @@ class _NudgeLook {
       NazarIllustration.headsUpAccent,
       CupertinoIcons.exclamationmark_triangle_fill,
       'HEADS UP',
-      _Decoration.stripes,
     ),
     NudgeKind.win => const _NudgeLook._(
       NazarIllustration.win,
       NazarIllustration.winAccent,
       CupertinoIcons.hand_thumbsup_fill,
       'NICE!',
-      _Decoration.confetti,
     ),
     NudgeKind.tip => const _NudgeLook._(
       NazarIllustration.tip,
       NazarIllustration.tipAccent,
       CupertinoIcons.lightbulb_fill,
       'TIP',
-      _Decoration.rays,
     ),
     NudgeKind.fun => const _NudgeLook._(
       NazarIllustration.fun,
       NazarIllustration.funAccent,
       CupertinoIcons.sparkles,
       'FUN FACT',
-      _Decoration.sparkles,
     ),
   };
 
@@ -160,18 +147,12 @@ class _NudgeLook {
 
   /// Badge text.
   final String badge;
-
-  final _Decoration decoration;
 }
 
-enum _Decoration { stripes, confetti, rays, sparkles }
-
-/// One Nazar noticed tile, designed per kind:
-/// - heads up: warm peach with an accent bar and soft warning stripes;
-/// - nice: fresh mint with confetti;
-/// - tip: butter yellow with a glowing bulb;
-/// - fun fact: lavender-to-sky with sparkles and a big quote mark.
-/// The icon pops in when the tile is first shown.
+/// One Nazar noticed tile, designed per kind by its gradient, badge and a
+/// big faded icon: heads up (warm peach, warning sign), nice (mint, thumbs
+/// up), tip (butter yellow, bulb), fun fact (lavender to sky, quote). The
+/// icons pop in when the tile is first shown.
 class _NudgeCard extends StatelessWidget {
   const _NudgeCard({required this.nudge});
 
@@ -203,14 +184,6 @@ class _NudgeCard extends StatelessWidget {
           ),
           child: Stack(
             children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _DecorationPainter(
-                    look.decoration,
-                    accent.withValues(alpha: dark ? 0.22 : 0.18),
-                  ),
-                ),
-              ),
               // Big faded icon, bottom right: the tile's illustration.
               Positioned(
                 right: -14,
@@ -225,16 +198,9 @@ class _NudgeCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (nudge.kind == NudgeKind.headsUp)
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Container(width: 5, color: accent),
-                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  NazarSpacing.md + 2,
+                  NazarSpacing.md,
                   NazarSpacing.md,
                   NazarSpacing.md,
                   NazarSpacing.md,
@@ -320,93 +286,4 @@ class _Pop extends StatelessWidget {
     builder: (context, v, c) => Transform.scale(scale: v, child: c),
     child: child,
   );
-}
-
-/// Background pattern for each tile kind.
-class _DecorationPainter extends CustomPainter {
-  _DecorationPainter(this.kind, this.color);
-
-  final _Decoration kind;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    final rnd = math.Random(kind.index + 3);
-    switch (kind) {
-      case _Decoration.stripes:
-        // Soft diagonal hazard stripes in the top-right corner.
-        paint
-          ..strokeWidth = 10
-          ..strokeCap = StrokeCap.round;
-        for (var i = 0; i < 5; i++) {
-          final x = size.width - 20 + i * 22.0;
-          canvas.drawLine(Offset(x, -10), Offset(x - 60, 50), paint);
-        }
-      case _Decoration.confetti:
-        for (var i = 0; i < 18; i++) {
-          final o = Offset(
-            size.width * (0.35 + 0.65 * rnd.nextDouble()),
-            size.height * rnd.nextDouble(),
-          );
-          canvas
-            ..save()
-            ..translate(o.dx, o.dy)
-            ..rotate(rnd.nextDouble() * math.pi);
-          if (i.isEven) {
-            canvas.drawRRect(
-              RRect.fromRectAndRadius(
-                const Rect.fromLTWH(-5, -2, 10, 4),
-                const Radius.circular(2),
-              ),
-              paint,
-            );
-          } else {
-            canvas.drawCircle(Offset.zero, 2.5, paint);
-          }
-          canvas.restore();
-        }
-      case _Decoration.rays:
-        // A glow with rays where the big bulb sits.
-        final c = Offset(size.width - 40, size.height - 40);
-        canvas.drawCircle(
-          c,
-          70,
-          Paint()
-            ..shader = RadialGradient(
-              colors: [color, color.withValues(alpha: 0)],
-            ).createShader(Rect.fromCircle(center: c, radius: 70)),
-        );
-        paint
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round;
-        for (var i = 0; i < 7; i++) {
-          final a = math.pi + i * math.pi / 8;
-          canvas.drawLine(
-            c + Offset(math.cos(a), math.sin(a)) * 72,
-            c + Offset(math.cos(a), math.sin(a)) * 88,
-            paint,
-          );
-        }
-      case _Decoration.sparkles:
-        for (var i = 0; i < 6; i++) {
-          final o = Offset(
-            size.width * (0.45 + 0.55 * rnd.nextDouble()),
-            size.height * (0.1 + 0.6 * rnd.nextDouble()),
-          );
-          final r = 4 + rnd.nextDouble() * 5;
-          final star = Path()
-            ..moveTo(o.dx, o.dy - r)
-            ..quadraticBezierTo(o.dx, o.dy, o.dx + r, o.dy)
-            ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy + r)
-            ..quadraticBezierTo(o.dx, o.dy, o.dx - r, o.dy)
-            ..quadraticBezierTo(o.dx, o.dy, o.dx, o.dy - r);
-          canvas.drawPath(star, paint);
-        }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DecorationPainter old) =>
-      old.kind != kind || old.color != color;
 }
