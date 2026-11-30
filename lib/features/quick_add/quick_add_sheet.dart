@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/format/currency.dart';
+import '../../core/format/date.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
 import '../../data/models/category.dart';
@@ -44,6 +45,69 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
 
   /// Paid (default) or Received.
   Direction _direction = Direction.debit;
+
+  /// When it happened; null means now.
+  DateTime? _date;
+
+  Future<void> _pickDate() async {
+    final now = AppScope.read(context).now;
+    var picked = _date ?? now;
+    final ok = await showCupertinoModalPopup<bool>(
+      context: context,
+      builder: (context) => Container(
+        height: 320,
+        color: CupertinoDynamicColor.resolve(NazarColors.background, context),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Cancel'),
+                  ),
+                  const Spacer(),
+                  CupertinoButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoDatePicker(
+                  initialDateTime: picked.isAfter(now) ? now : picked,
+                  maximumDate: now,
+                  minimumDate: DateTime(now.year - 5),
+                  onDateTimeChanged: (d) => picked = d,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok == true && mounted) {
+      HapticFeedback.selectionClick();
+      setState(() => _date = picked);
+    }
+  }
+
+  void _setDay(int daysAgo) {
+    HapticFeedback.selectionClick();
+    final now = AppScope.read(context).now;
+    setState(() {
+      _date = daysAgo == 0
+          ? null
+          : DateTime(
+              now.year,
+              now.month,
+              now.day - daysAgo,
+              now.hour,
+              now.minute,
+            );
+    });
+  }
 
   Category get _category =>
       _pickedCategory ??
@@ -90,6 +154,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
       payee: _draft.payee,
       category: _category,
       direction: _direction,
+      date: _date,
     );
     navigator.pop();
     HapticFeedback.mediumImpact();
@@ -194,6 +259,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                       draft: _draft,
                       category: _category,
                       incoming: _direction == Direction.credit,
+                      when: _date,
                     ),
             ),
             const SizedBox(height: NazarSpacing.md),
@@ -203,6 +269,13 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                 HapticFeedback.selectionClick();
                 setState(() => _pickedCategory = c);
               },
+            ),
+            const SizedBox(height: NazarSpacing.sm),
+            _DateRow(
+              date: _date,
+              now: AppScope.of(context).now,
+              onDay: _setDay,
+              onPick: _pickDate,
             ),
             const SizedBox(height: NazarSpacing.lg),
             NazarButton(
@@ -224,10 +297,14 @@ class _Preview extends StatelessWidget {
     required this.draft,
     required this.category,
     required this.incoming,
+    this.when,
   });
 
   /// True when the money was received: the amount shows as "+₹…".
   final bool incoming;
+
+  /// Chosen date, or null for now.
+  final DateTime? when;
 
   final QuickAddDraft draft;
   final Category category;
@@ -264,7 +341,9 @@ class _Preview extends StatelessWidget {
               children: [
                 Text(draft.payee, style: NazarText.body.resolve(context)),
                 Text(
-                  '${category.label} · today',
+                  when == null
+                      ? '${category.label} · today'
+                      : '${category.label} · ${formatDayLabel(when!, AppScope.of(context).now).toLowerCase()}',
                   style: NazarText.caption.resolve(context),
                 ),
               ],
@@ -379,6 +458,117 @@ class _Grabber extends StatelessWidget {
         decoration: BoxDecoration(
           color: CupertinoDynamicColor.resolve(NazarColors.track, context),
           borderRadius: BorderRadius.circular(NazarRadius.pill),
+        ),
+      ),
+    );
+  }
+}
+
+/// Today / Yesterday / pick-a-date chips for when the payment happened.
+class _DateRow extends StatelessWidget {
+  const _DateRow({
+    required this.date,
+    required this.now,
+    required this.onDay,
+    required this.onPick,
+  });
+
+  final DateTime? date;
+  final DateTime now;
+  final ValueChanged<int> onDay;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime(now.year, now.month, now.day);
+    final daysAgo = date == null
+        ? 0
+        : today.difference(DateTime(date!.year, date!.month, date!.day)).inDays;
+    final custom = daysAgo > 1;
+    return Row(
+      children: [
+        _DateChip(
+          label: 'Today',
+          selected: daysAgo == 0,
+          onTap: () => onDay(0),
+        ),
+        const SizedBox(width: NazarSpacing.xs),
+        _DateChip(
+          label: 'Yesterday',
+          selected: daysAgo == 1,
+          onTap: () => onDay(1),
+        ),
+        const SizedBox(width: NazarSpacing.xs),
+        _DateChip(
+          label: custom
+              ? '${formatDayLabel(date!, now)}, ${formatTime(date!)}'
+              : 'Pick a date',
+          icon: CupertinoIcons.calendar,
+          selected: custom,
+          onTap: onPick,
+        ),
+      ],
+    );
+  }
+}
+
+class _DateChip extends StatelessWidget {
+  const _DateChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected
+        ? NazarColors.onTile
+        : CupertinoDynamicColor.resolve(NazarColors.ink, context);
+    return Flexible(
+      child: Pressable(
+        haptic: false,
+        onTap: onTap,
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: label,
+          excludeSemantics: true,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.sm),
+            decoration: BoxDecoration(
+              color: selected
+                  ? NazarColors.mint
+                  : CupertinoDynamicColor.resolve(NazarColors.track, context),
+              borderRadius: BorderRadius.circular(NazarRadius.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 14, color: fg),
+                  const SizedBox(width: NazarSpacing.xxs),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: NazarText.caption.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/app.dart';
 import 'package:nazar/data/models/category.dart';
+import 'package:nazar/data/models/transaction.dart';
 
 import '../../helpers.dart';
 
@@ -65,5 +66,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chai'), findsOneWidget);
     expect(find.text('Food · today'), findsOneWidget);
+  });
+
+  testWidgets('a payment can be dated yesterday or received', (tester) async {
+    final store = (await pumpApp(tester)).store;
+    await openQuickAdd(tester);
+
+    await tester.enterText(find.byType(CupertinoTextField), '30000 salary');
+    await tester.tap(find.text('Received'));
+    await tester.tap(find.bySemanticsLabel('Yesterday'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· yesterday'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final saved = store.transactions.single;
+    expect(saved.direction, Direction.credit);
+    expect(saved.category, Category.income);
+    expect(
+      DateTime(saved.date.year, saved.date.month, saved.date.day),
+      DateTime(testNow.year, testNow.month, testNow.day - 1),
+    );
   });
 }
