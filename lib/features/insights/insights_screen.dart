@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/app_scope.dart';
+import '../../data/settings_store.dart';
 import '../../data/models/category.dart';
 import '../../data/transaction_store.dart';
 import '../../widgets/animated_rupees.dart';
@@ -51,10 +52,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context);
-    final anchor = _period.shift(store.now, _offset);
-    final (from, to) = _period.rangeAround(anchor);
-    final (prevFrom, prevTo) = _period.previousRangeAround(anchor);
-    final title = _period.title(anchor, store.now);
+    final cycle = SettingsScope.of(context).cycle;
+    final noun = _period == ReportPeriod.month ? cycle.noun : _period.name;
+    final anchor = _period.shift(store.now, _offset, cycle: cycle);
+    final (from, to) = _period.rangeAround(anchor, cycle: cycle);
+    final (prevFrom, prevTo) = _period.previousRangeAround(
+      anchor,
+      cycle: cycle,
+    );
+    final title = _period.title(anchor, store.now, cycle: cycle);
     final totals = store.totalsByCategory(from, to);
     final total = totals.fold(0, (sum, t) => sum + t.amountPaise);
     final previous = store
@@ -143,7 +149,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       children: [
                         Text(
                           _offset == 0
-                              ? 'Spent this ${_period.name}'
+                              ? 'Spent this $noun'
                               : title.startsWith('Last')
                               ? 'Spent ${title.toLowerCase()}'
                               : 'Spent in $title',
@@ -157,8 +163,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           current: total,
                           previous: previous,
                           label: _offset == 0
-                              ? _period.previousLabel
-                              : 'the ${_period.name} before',
+                              ? 'last $noun'
+                              : 'the $noun before',
                         ),
                       ],
                     ),
