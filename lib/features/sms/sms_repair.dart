@@ -22,22 +22,40 @@ const _fallbackPayees = {
 /// - direction (paid ↔ received) and amount;
 /// - payee for cash withdrawals/deposits (was the ATM's address) and for
 ///   payments that only had a fallback name;
-/// - messages the parser now ignores (card bill receipts) are left out of
-///   totals, not deleted;
+/// - messages that aren't payments after all (card bill receipts, billers'
+///   own receipts like Vi's "credited to Vi Payments") are removed;
+/// - the same SMS saved twice (delivered twice) is kept once;
 /// - own-account transfers and reversals are paired and left out of totals.
 ///
 /// The user's category choices (learned payee rules) are kept. Returns how
-/// many payments changed. Safe to run more than once.
+/// many payments changed or were removed. Safe to run more than once.
 Future<int> repairSmsPayments(TransactionStore store) async {
   final categorizer = store.categories?.categorizer ?? const Categorizer();
   final changed = <String, Transaction>{};
+  final remove = <String>{};
+
+  // Same text delivered twice: keep the earliest copy.
+  final seen = <String, List<Transaction>>{};
+  for (final t in store.transactions.reversed) {
+    final raw = t.rawSms;
+    if (t.source != TransactionSource.sms || raw == null) continue;
+    final copies = seen.putIfAbsent(smsTextKey(raw), () => []);
+    if (copies.any(
+      (o) => o.date.difference(t.date).abs() <= duplicateWindowFor(t),
+    )) {
+      remove.add(t.id);
+    } else {
+      copies.add(t);
+    }
+  }
 
   for (final t in store.transactions) {
     final raw = t.rawSms;
     if (t.source != TransactionSource.sms || raw == null) continue;
+    if (remove.contains(t.id)) continue;
     final p = SmsParser.parseText(body: raw, received: t.date);
     if (p == null) {
-      if (!t.excluded) changed[t.id] = t.copyWith(excluded: true);
+      remove.add(t.id);
       continue;
     }
     final cash =
@@ -70,10 +88,15 @@ Future<int> repairSmsPayments(TransactionStore store) async {
     );
   }
 
-  final current = [for (final t in store.transactions) changed[t.id] ?? t];
+  final current = [
+    for (final t in store.transactions)
+      if (!remove.contains(t.id)) changed[t.id] ?? t,
+  ];
   for (final t in findOwnTransfers(current)) {
     changed[t.id] = t;
   }
+  changed.removeWhere((id, _) => remove.contains(id));
+  await store.removeAll(remove);
   await store.updateAll(changed.values.toList());
-  return changed.length;
+  return changed.length + remove.length;
 }

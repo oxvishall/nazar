@@ -56,6 +56,7 @@ void main() {
     await store.load();
 
     expect(await repairSmsPayments(store), 3);
+    expect(store.byId('card'), isNull, reason: 'a card receipt is no payment');
 
     final atm = store.byId('atm')!;
     expect(atm.payee, 'Cash withdrawal');
@@ -65,11 +66,52 @@ void main() {
     expect(received.direction, Direction.credit);
     expect(received.excluded, isFalse);
 
-    expect(store.byId('card')!.excluded, isTrue);
     expect(store.spentInMonth(), 200000);
     expect(store.receivedInMonth(), 200000);
 
     // Running it again changes nothing.
     expect(await repairSmsPayments(store), 0);
+  });
+
+  test('removes biller receipts and SMS saved twice', () async {
+    const vi =
+        'Your payment of Rs.399.00 for Vi postpaid number 98XXXXXX10 has been '
+        'successfully credited to Vi Payments. Ref 123456.';
+    const debit =
+        'Rs 120.00 debited from A/c XX1234 to VPA chai@okaxis on 13-10-26. '
+        'UPI Ref 512300001111';
+    final store = TransactionStore(
+      repository: InMemoryTransactionRepository([
+        old(
+          'vi1',
+          'Vi Payments',
+          vi,
+          direction: Direction.credit,
+          paise: 39900,
+        ),
+        old(
+          'vi2',
+          'Vi Payments',
+          vi,
+          direction: Direction.credit,
+          paise: 39900,
+        ),
+        old('d1', 'Chai', debit, paise: 12000),
+        Transaction(
+          id: 'd2',
+          amountPaise: 12000,
+          payee: 'Chai',
+          category: Category.other,
+          date: at.add(const Duration(hours: 5)),
+          source: TransactionSource.sms,
+          rawSms: '$debit ',
+        ),
+      ]),
+      clock: () => at,
+    );
+    await store.load();
+    await repairSmsPayments(store);
+    expect(store.transactions.map((t) => t.id), ['d1']);
+    expect(store.receivedInMonth(), 0);
   });
 }

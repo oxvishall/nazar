@@ -133,4 +133,30 @@ void main() {
     expect(store.transactions.where((t) => t.excluded), isEmpty);
     expect(store.receivedInMonth(t0), 23200);
   });
+
+  test('the same SMS delivered twice, hours apart, is one payment', () async {
+    final again = SmsMessage(
+      sender: hdfc.sender,
+      body: hdfc.body.replaceAll(' ', '  '),
+      received: t0.add(const Duration(hours: 6)),
+    );
+    await importer.import([hdfc]);
+    final result = await importer.import([again]);
+    expect(result.added, isEmpty);
+    expect(store.transactions.length, 1);
+  });
+
+  test("a biller's own receipt is not money received", () async {
+    final result = await importer.import([
+      SmsMessage(
+        sender: 'VM-VIPAYS',
+        body:
+            'Your payment of Rs.399.00 for Vi postpaid number 98XXXXXX10 has '
+            'been successfully credited to Vi Payments. Ref 123456.',
+        received: t0,
+      ),
+    ]);
+    expect(result.added, isEmpty);
+    expect(result.ignored, 1);
+  });
 }

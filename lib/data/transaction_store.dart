@@ -307,6 +307,17 @@ class TransactionStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Deletes every transaction in [ids] with one notification (clean-ups).
+  Future<void> removeAll(Iterable<String> ids) async {
+    final gone = ids.toSet();
+    if (gone.isEmpty) return;
+    for (final id in gone) {
+      await _repository.delete(id);
+    }
+    _setTransactions(_transactions.where((t) => !gone.contains(t.id)).toList());
+    notifyListeners();
+  }
+
   /// Deletes the transaction with [id].
   Future<void> delete(String id) async {
     await _repository.delete(id);

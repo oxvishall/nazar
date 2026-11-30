@@ -53,6 +53,9 @@ class SmsImportResult {
 ///
 /// A payment is skipped when:
 /// - this exact SMS was imported before (same [SmsMessage.stableId]);
+/// - the same text arrived again (banks and phones sometimes deliver one
+///   SMS twice): within [duplicateWindow] when the text carries a reference,
+///   balance or time (so it can't be a second payment), else 10 minutes;
 /// - another payment already has the same reference, amount and direction
 ///   (bank and UPI app both texting about one payment);
 /// - another payment has the same amount and direction within 3 minutes and
@@ -69,6 +72,10 @@ class SmsImporter {
   final TransactionStore store;
 
   static const _window = Duration(minutes: 3);
+
+  /// How far apart two copies of the same SMS text can arrive and still be
+  /// treated as one payment.
+  static const duplicateWindow = Duration(days: 2);
 
   /// Parses and saves [messages] (any order). Safe to call repeatedly with
   /// overlapping batches.
@@ -89,6 +96,13 @@ class SmsImporter {
     final banks = <String, int>{};
     var duplicates = 0;
     var ignored = 0;
+
+    bool sameText(Transaction t) => [...known, ...added].any(
+      (o) =>
+          o.rawSms != null &&
+          smsTextKey(o.rawSms!) == smsTextKey(t.rawSms!) &&
+          o.date.difference(t.date).abs() <= duplicateWindowFor(t),
+    );
 
     bool nearDuplicate(Transaction t) => [...known, ...added].any(
       (o) =>
@@ -133,6 +147,7 @@ class SmsImporter {
       final dupe =
           knownIds.contains(t.id) ||
           (t.reference != null && knownRefs.contains(refKey(t))) ||
+          sameText(t) ||
           nearDuplicate(t);
       if (dupe) {
         duplicates++;
@@ -161,6 +176,25 @@ class SmsImporter {
     );
   }
 }
+
+/// How far apart two identical copies of [t]'s SMS may be and still be one
+/// payment. Text with a reference, balance or time is unique to one payment,
+/// so copies days apart are the same; bare text ("Rs 799 at NETFLIX") could
+/// honestly repeat, so only copies minutes apart are merged.
+Duration duplicateWindowFor(Transaction t) {
+  final text = (t.rawSms ?? '').toLowerCase();
+  final unique =
+      t.reference != null ||
+      RegExp(
+        r'\b(bal|balance)\b|\d{1,2}:\d{2}|\b(ref|rrn|utr|upi)\w*\W{0,3}\d{6,}',
+      ).hasMatch(text);
+  return unique ? SmsImporter.duplicateWindow : const Duration(minutes: 10);
+}
+
+/// The SMS text with case and spacing evened out, for spotting the same
+/// message delivered twice.
+String smsTextKey(String body) =>
+    body.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
 /// Finds debits and credits in [all] that are the same money moving between
 /// the user's own accounts (or a payment and its reversal), and returns them
