@@ -142,10 +142,11 @@ abstract final class NudgeEngine {
         kind: NudgeKind.win,
         priority: 62,
         title: 'Right on track 🎯',
-        body:
-            '${_r(budget - spent)} left for $daysLeft '
-            'day${daysLeft == 1 ? '' : 's'}: about ${_r(perDay)} '
-            'a day.',
+        body: daysLeft == 1
+            ? 'Last day of the ${c.cycle.noun} and ${_r(budget - spent)} '
+                  'still in the budget. Nicely done.'
+            : '${_r(budget - spent)} left for $daysLeft days: about '
+                  '${_r(perDay)} a day.',
       ),
     ];
   }
