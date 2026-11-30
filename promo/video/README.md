@@ -19,18 +19,25 @@ soundtrack and sound effects (H.264 + AAC stereo, about -16 LUFS).
 ## Sound
 
 All audio is synthesised from scratch in `audio/soundtrack.mjs`, with no samples or stock music, so there is
-nothing to license.
+nothing to license. It's a trailer-style mix of pop and orchestral music at 125 BPM, built on the anthem
+progression Bm → G → D → A.
 
-- **Music:** a warm lo-fi bed at 100 BPM in D (Dmaj7 → Bm7 → Gmaj7 → A add9) made of a pad, sub bass, a
-  pluck arpeggio, and a soft kick, snap and hats.
-- **How it follows the video:** sparse during the problem; the groove drops in on "Not another expense
-  tracker"; dark and minimal with a heartbeat for privacy; back for Nazar noticed; a low drone for the
-  teaser; it resolves on the end card.
-- **SFX, timed to the animation:**
-  - field ticks, strike-through swishes and a thump on "Nope."
-  - whooshes and risers at scene changes
-  - a logo bell, the SMS notification ding, the scan shimmer and chip pops
-  - a "logged" chime, paper slides for export, the teaser shine and a final impact
+| Time | Music |
+| --- | --- |
+| 0–5 s | A ticking string ostinato and timpani build. Brass stabs land on each strike-through, then a big orchestral hit on "Nope." and a riser. |
+| 5 s | **First drop on the logo.** Four-on-the-floor kick, claps, sidechain-pumping supersaw chords, offbeat bass and a synth lead hook. |
+| 16.5–21.5 s | **Orchestral breakdown for privacy.** Strings, timpani and brass swells, with a big hit on "Your data never leaves your phone", then a riser. |
+| 21.6 s | **Second drop on Nazar noticed.** The hook goes up an octave at the end. |
+| 31–34 s | **Teaser.** The music cuts to a heartbeat and a climbing tremolo string, then the last riser. |
+| 34.4 s | **Final drop on the end card**, ending on a big brass and supersaw chord. |
+
+The SFX are all tonal, with no noise sweeps:
+- clean ticks
+- brass stabs and orchestral hits
+- reverse-swell chords into transitions
+- a two-note SMS ding, a sparkle for the scan, rising pops for the chips and a chime when the payment is logged
+
+The mix is normalised to -14 LUFS / -1 dBTP.
 
 ## Design
 

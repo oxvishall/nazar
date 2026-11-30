@@ -1,290 +1,392 @@
-// Original soundtrack and sound effects for the Nazar promo, synthesised from
-// scratch (no samples, no stock music, so nothing to license).
+// Original hype soundtrack and SFX for the Nazar promo, synthesised from scratch
+// (no samples, no stock music, nothing to license).
 //
 //   node promo/video/audio/soundtrack.mjs out.wav
 //
-// Writes 40 s of 48 kHz stereo 16-bit WAV. SFX times mirror the animation in
-// src/promo.html; change both together.
+// Trailer-style pop × orchestral hybrid at 125 BPM in B minor / D major:
+// tension build → drop on the logo → orchestral breakdown on privacy → second
+// drop on "Nazar noticed" → heartbeat teaser → final drop on the end card.
+// SFX are all tonal (no noise sweeps). Times mirror src/promo.html.
 
 import { writeFileSync } from 'node:fs';
 
 const SR = 48000;
 const DUR = 40;
 const N = SR * DUR;
-const L = new Float32Array(N), R = new Float32Array(N);       // dry
-const RL = new Float32Array(N), RR = new Float32Array(N);     // reverb send
-
 const TAU = Math.PI * 2;
-const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
-let seed = 7;
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+let seed = 11;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296) * 2 - 1;
 
-/** Writes one sample with equal-power pan and an optional reverb send. */
-function out(i, v, pan = 0, send = 0) {
+// Buses: music is ducked by the kick (sidechain pump); drums and SFX are not.
+const bus = () => ({ l: new Float32Array(N), r: new Float32Array(N) });
+const MUSIC = bus(), DRUMS = bus(), FX = bus(), VERB = bus();
+const duck = new Float32Array(N).fill(1);
+
+function out(b, i, v, pan = 0, send = 0) {
   if (i < 0 || i >= N) return;
   const a = (pan + 1) * Math.PI / 4;
   const l = v * Math.cos(a), r = v * Math.sin(a);
-  L[i] += l; R[i] += r;
-  if (send) { RL[i] += l * send; RR[i] += r * send; }
+  b.l[i] += l; b.r[i] += r;
+  if (send) { VERB.l[i] += l * send; VERB.r[i] += r * send; }
 }
 
-/** Attack / exponential-decay envelope with a release tail. */
-function env(t, dur, attack, release) {
+// ---- DSP helpers ---------------------------------------------------------------
+
+/** Band-limited saw (polyBLEP). Returns a stateful oscillator. */
+function saw(freq, phase = Math.random()) {
+  let p = phase;
+  return (f = freq) => {
+    const dt = f / SR;
+    p += dt; if (p >= 1) p -= 1;
+    let v = 2 * p - 1;
+    if (p < dt) { const x = p / dt; v -= x + x - x * x - 1; }
+    else if (p > 1 - dt) { const x = (p - 1) / dt; v -= x * x + x + x + 1; }
+    return v;
+  };
+}
+
+/** TPT state-variable low-pass filter. */
+function lowpass() {
+  let s1 = 0, s2 = 0;
+  return (x, fc, q = .7) => {
+    const g = Math.tan(Math.PI * Math.min(fc, SR * .45) / SR), k = 1 / q;
+    const a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2;
+    const v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+    s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+    return v2;
+  };
+}
+
+const adsr = (t, dur, a, d, s, r) => {
   if (t < 0) return 0;
-  if (t < attack) return t / attack;
-  if (t < dur) return 1;
-  const k = (t - dur) / release;
-  return k >= 1 ? 0 : 1 - k;
-}
+  if (t < a) return t / a;
+  if (t < a + d) return 1 - (1 - s) * (t - a) / d;
+  if (t < dur) return s;
+  const k = (t - dur) / r;
+  return k >= 1 ? 0 : s * (1 - k);
+};
 
-// ---- Instruments -------------------------------------------------------------
+// ---- Instruments ----------------------------------------------------------------
 
-/** Warm pad: band-limited saw (6 harmonics), two detuned voices, slow filter. */
-function pad(t0, dur, notes, amp, { attack = .7, release = 1.2, bright = .5 } = {}) {
-  const s0 = Math.floor(t0 * SR), len = Math.floor((dur + release) * SR);
+/** Supersaw chord (7 detuned saws per note), filter opening with [open]. */
+function supersaw(t0, dur, notes, amp, { cut = 3000, cutEnd = cut, q = .8, a = .01, r = .25, b = MUSIC, send = .25, spread = .18 } = {}) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor((dur + r) * SR);
   for (const m of notes) {
-    const f = hz(m);
-    for (const det of [-0.006, 0.006]) {
-      const ff = f * (1 + det);
-      const pan = det < 0 ? -.35 : .35;
-      let lp = 0;
+    for (let v = 0; v < 7; v++) {
+      const det = (v - 3) / 3 * spread;            // semitones
+      const osc = saw(hz(m + det));
+      const lp = lowpass();
+      const pan = (v - 3) / 3 * .8;
       for (let k = 0; k < len; k++) {
-        const t = k / SR;
-        let v = 0;
-        for (let h = 1; h <= 6; h++) v += Math.sin(TAU * ff * h * t) / h;
-        const cut = .04 + bright * .1 * (1 + Math.sin(TAU * .07 * (t0 + t)));
-        lp += cut * (v - lp);
-        out(s0 + k, lp * amp * env(t, dur, attack, release) / notes.length, pan, .55);
+        const t = k / SR, x = Math.min(1, t / dur);
+        const e = adsr(t, dur, a, .05, .85, r);
+        const y = lp(osc(), cut + (cutEnd - cut) * x, q);
+        out(b, s0 + k, y * e * amp / (notes.length * 2.6), pan, send);
       }
     }
   }
 }
 
-/** Soft plucked note (sine + 2nd/3rd harmonics, fast decay). */
-function pluck(t0, m, amp, { decay = 4, pan = 0, send = .45 } = {}) {
-  const f = hz(m), s0 = Math.floor(t0 * SR), len = Math.floor(1.4 * SR);
-  for (let k = 0; k < len; k++) {
-    const t = k / SR;
-    const e = Math.exp(-decay * t) * Math.min(1, t / .004);
-    const v = Math.sin(TAU * f * t) + .35 * Math.sin(TAU * 2 * f * t) * Math.exp(-8 * t)
-      + .12 * Math.sin(TAU * 3 * f * t) * Math.exp(-14 * t);
-    out(s0 + k, v * e * amp, pan, send);
+/** Brass: saws through a low-pass whose envelope opens fast (stab or swell). */
+function brass(t0, dur, notes, amp, { swell = false, send = .45 } = {}) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .5) * SR);
+  for (const m of notes) for (const det of [-.06, 0, .07]) {
+    const osc = saw(hz(m + det)), lp = lowpass();
+    for (let k = 0; k < len; k++) {
+      const t = k / SR;
+      const e = swell ? adsr(t, dur, dur * .7, .1, 1, .5) : adsr(t, dur, .012, .15, .55, .35);
+      const fc = swell ? 400 + 2600 * Math.min(1, t / dur) : 600 + 3400 * Math.exp(-t * 9);
+      out(MUSIC, s0 + k, lp(osc(), fc, .9) * e * amp / (notes.length * 2.2), det * 6, send);
+    }
   }
 }
 
-/** Bell: inharmonic partials, long ring. */
-function bell(t0, m, amp, { pan = 0, send = .7, ring = 1.6 } = {}) {
-  const f = hz(m), s0 = Math.floor(t0 * SR), len = Math.floor(ring * 2.5 * SR);
-  const parts = [[1, 1, 1], [2.01, .45, 1.6], [2.76, .3, 2.4], [5.4, .12, 4]];
+/** Staccato / sustained strings: soft saws, gentle filter. */
+function strings(t0, dur, m, amp, { send = .5, pan = 0 } = {}) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .3) * SR);
+  for (const det of [-.08, .08]) {
+    const osc = saw(hz(m + det)), lp = lowpass();
+    for (let k = 0; k < len; k++) {
+      const t = k / SR;
+      const e = adsr(t, dur, Math.min(.02, dur / 3), .05, .8, .12);
+      const vib = 1 + .003 * Math.sin(TAU * 5.5 * t);
+      out(MUSIC, s0 + k, lp(osc(hz(m + det) * vib), 2200, .7) * e * amp / 2, pan + det * 3, send);
+    }
+  }
+}
+
+/** Synth lead: saw + detuned saw, plucky filter, dotted-eighth echo. */
+function lead(t0, dur, m, amp, { send = .3 } = {}) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .2) * SR);
+  const o1 = saw(hz(m)), o2 = saw(hz(m + .1)), lp = lowpass();
+  for (let k = 0; k < len; k++) {
+    const t = k / SR;
+    const e = adsr(t, dur, .005, .12, .55, .12);
+    const y = lp(o1() + .7 * o2(), 900 + 5200 * Math.exp(-t * 14), 1.4) * e * amp;
+    for (const [d, g, p] of [[0, 1, 0], [.36, .35, -.5], [.72, .18, .5]]) out(MUSIC, s0 + k + Math.floor(d * SR), y * g, p, send);
+  }
+}
+
+/** Bass: saw + sub sine through a low-pass, short and punchy. */
+function bass(t0, dur, m, amp) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .05) * SR);
+  const o = saw(hz(m)), lp = lowpass();
+  for (let k = 0; k < len; k++) {
+    const t = k / SR;
+    const e = adsr(t, dur, .004, .08, .8, .05);
+    const y = .7 * lp(o(), 500 + 900 * Math.exp(-t * 18), 1.1) + .8 * Math.sin(TAU * hz(m) * t);
+    out(MUSIC, s0 + k, y * e * amp, 0, 0);
+  }
+}
+
+/** Kick: punchy pitch-drop sine + click; also writes the sidechain duck. */
+function kick(t0, amp = 1, { pump = .65 } = {}) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor(.5 * SR);
+  let ph = 0;
+  for (let k = 0; k < len; k++) {
+    const t = k / SR;
+    ph += TAU * (46 + 130 * Math.exp(-t * 28)) / SR;
+    const click = Math.sin(TAU * 1800 * t) * Math.exp(-t * 400) * .4;
+    out(DRUMS, s0 + k, Math.tanh((Math.sin(ph) * Math.exp(-t * 6) + click) * 1.6) * amp, 0, 0);
+    const i = s0 + k;
+    if (i < N) duck[i] = Math.min(duck[i], 1 - pump * Math.exp(-t / .11));
+  }
+}
+
+/** Clap: three tight band-passed bursts and a short tail (crisp, not a sweep). */
+function clap(t0, amp = .5) {
+  for (const [o, g, d] of [[0, .8, .012], [.011, .8, .012], [.022, 1, .12]]) {
+    const s0 = Math.floor((t0 + o) * SR), len = Math.floor(d * SR * 3);
+    const lp = lowpass(), hp = lowpass();
+    for (let k = 0; k < len; k++) {
+      const t = k / SR, n = rnd();
+      const bp = lp(n, 2600, 1.2) - hp(n, 900, .7);
+      out(DRUMS, s0 + k, bp * Math.exp(-t / d) * g * amp * 2.2, 0, .3);
+    }
+  }
+}
+
+/** Metallic hat (808-style square cluster), very short. */
+function hat(t0, amp = .12, open = false) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor((open ? .25 : .05) * SR);
+  const fs = [205, 304, 369, 522, 540, 800].map((f) => f * 9.5);
+  const lp = lowpass(), lp2 = lowpass();
   for (let k = 0; k < len; k++) {
     const t = k / SR;
     let v = 0;
-    for (const [p, a, d] of parts) v += a * Math.sin(TAU * f * p * t) * Math.exp(-d * t / ring);
-    out(s0 + k, v * amp * Math.min(1, t / .002), pan, send);
+    for (const f of fs) v += Math.sign(Math.sin(TAU * f * t));
+    v -= lp2(v, 7000, .7);                                  // high-pass
+    out(DRUMS, s0 + k, lp(v, 14000, .7) * Math.exp(-t * (open ? 14 : 70)) * amp / 6, .25, 0);
   }
 }
 
-/** Sub bass: sine + a touch of 2nd harmonic. */
-function bass(t0, dur, m, amp) {
-  const f = hz(m), s0 = Math.floor(t0 * SR), len = Math.floor((dur + .15) * SR);
+/** Timpani: pitched membrane with a little pitch drop. */
+function timpani(t0, m, amp = .8) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor(1.6 * SR), f = hz(m);
+  let ph = 0, ph2 = 0;
   for (let k = 0; k < len; k++) {
-    const t = k / SR;
-    const v = Math.sin(TAU * f * t) + .18 * Math.sin(TAU * 2 * f * t);
-    out(s0 + k, v * amp * env(t, dur, .01, .15), 0, 0);
+    const t = k / SR, drop = 1 + .15 * Math.exp(-t * 20);
+    ph += TAU * f * drop / SR; ph2 += TAU * f * 1.5 * drop / SR;
+    const v = Math.sin(ph) * Math.exp(-t * 2.2) + .4 * Math.sin(ph2) * Math.exp(-t * 4);
+    out(DRUMS, s0 + k, v * amp * Math.min(1, t / .002), 0, .5);
   }
 }
 
-/** Kick: sine with a fast pitch drop. */
-function kick(t0, amp = .9) {
-  const s0 = Math.floor(t0 * SR), len = Math.floor(.45 * SR);
-  let ph = 0;
-  for (let k = 0; k < len; k++) {
-    const t = k / SR;
-    const f = 48 + 90 * Math.exp(-t * 32);
-    ph += TAU * f / SR;
-    out(s0 + k, Math.sin(ph) * Math.exp(-t * 7) * amp, 0, 0);
-  }
+/** Big orchestral hit: brass stab + timpani + sub kick + supersaw blast. */
+function hit(t0, chord, amp = 1) {
+  brass(t0, .5, chord, .9 * amp);
+  supersaw(t0, .35, chord.map((m) => m + 12), .7 * amp, { cut: 6000, cutEnd: 1200, r: .6, b: FX, send: .5 });
+  timpani(t0, chord[0] - 24, .9 * amp);
+  kick(t0, .9 * amp, { pump: .9 });
 }
 
-/** Filtered noise burst: hats, snaps, swishes, whooshes, shimmers. */
-function noise(t0, dur, amp, { lo = 0, hi = 1, sweep = null, attack = .002, pan = 0, send = .2, shape = 'exp' } = {}) {
-  const s0 = Math.floor(t0 * SR), len = Math.floor(dur * SR);
-  let lp1 = 0, lp2 = 0;
-  for (let k = 0; k < len; k++) {
-    const t = k / SR, x = k / len;
-    const [a, b] = sweep ? [sweep[0] + (sweep[1] - sweep[0]) * x, sweep[2] + (sweep[3] - sweep[2]) * x] : [lo, hi];
-    const n = rnd();
-    lp1 += b * (n - lp1);           // low-pass at b
-    lp2 += a * (lp1 - lp2);         // subtract a lower low-pass = band-pass
-    const v = a > 0 ? lp1 - lp2 : lp1;
-    const e = shape === 'exp' ? Math.exp(-6 * x) : Math.sin(Math.PI * x);
-    out(s0 + k, v * amp * e * Math.min(1, t / attack), pan, send);
-  }
-}
-
-/** Short pitched blip (UI pop). */
-function pop(t0, f, amp = .35, { pan = 0, up = 1.6 } = {}) {
-  const s0 = Math.floor(t0 * SR), len = Math.floor(.16 * SR);
-  let ph = 0;
-  for (let k = 0; k < len; k++) {
-    const t = k / SR;
-    ph += TAU * f * (1 + (up - 1) * Math.min(1, t / .03)) / SR;
-    out(s0 + k, Math.sin(ph) * Math.exp(-t * 28) * Math.min(1, t / .002) * amp, pan, .35);
-  }
-}
-
-/** Soft UI tick. */
-const tick = (t0, amp = .25, pan = 0) => noise(t0, .03, amp, { lo: .2, hi: .9, pan, send: .1 });
-
-/** Rising whoosh into a scene change (ends at t1). */
-const whoosh = (t1, dur = .55, amp = .5) =>
-  noise(t1 - dur, dur, amp, { sweep: [.004, .03, .05, .5], shape: 'sin', send: .35 });
-
-/** Falling whoosh out of a scene. */
-const swoosh = (t0, dur = .5, amp = .45) =>
-  noise(t0, dur, amp, { sweep: [.03, .004, .5, .06], shape: 'sin', send: .35 });
-
-/** Strike-through swish. */
-const swish = (t0, pan = 0) => noise(t0, .22, .42, { sweep: [.08, .02, .7, .25], shape: 'sin', pan, send: .15 });
-
-/** Low warm impact. */
-function boom(t0, amp = .7) {
-  kick(t0, amp);
-  noise(t0, 1.2, amp * .25, { lo: .0005, hi: .02, send: .6 });
-}
-
-// ---- Music -------------------------------------------------------------------
-
-const BEAT = .6;                       // 100 BPM
-const BAR = BEAT * 4;
-const CHORDS = [
-  { pad: [62, 66, 69, 73], bass: 38 },   // Dmaj7
-  { pad: [59, 62, 66, 69], bass: 35 },   // Bm7
-  { pad: [55, 59, 62, 66], bass: 31 },   // Gmaj7
-  { pad: [57, 61, 64, 71], bass: 33 },   // A add9
-];
-const DARK = [
-  { pad: [59, 62, 66, 69], bass: 35 },   // Bm7
-  { pad: [55, 59, 62, 67], bass: 31 },   // G
-];
-
-/** Pad + bass + arpeggio + drums between t0 and t1, on the global grid. */
-function groove(t0, t1, { chords = CHORDS, drums = true, arp = true, bassOn = true, padAmp = .11, arpAmp = .07 } = {}) {
-  const firstBar = Math.ceil(t0 / BAR - 1e-6);
-  // Pickup: hold the first chord from t0 to the first bar line.
-  const start = Math.floor(t0 / BAR);
-  for (let b = start; b * BAR < t1; b++) {
-    const bs = Math.max(b * BAR, t0), be = Math.min((b + 1) * BAR, t1);
-    if (be - bs < .05) continue;
-    const c = chords[((b - firstBar) % chords.length + chords.length) % chords.length];
-    pad(bs, be - bs, c.pad, padAmp, { attack: bs === t0 ? .9 : .25, release: .6 });
-    if (bassOn) {
-      for (const [beat, len] of [[0, 1.4], [1.5, .9], [2.5, 1.4]]) {
-        const t = b * BAR + beat * BEAT;
-        if (t >= t0 && t < t1) bass(t, Math.min(len * BEAT, t1 - t), c.bass + 12, .14);
-      }
+/** Pitched riser ending at t1: supersaw climbing an octave, filter opening, plus
+ * an accelerating kick/clap roll (tonal, no noise sweep). */
+function riser(t1, dur, root, amp = .6) {
+  const t0 = t1 - dur, s0 = Math.floor(t0 * SR), len = Math.floor(dur * SR);
+  for (const det of [-.15, 0, .15]) for (const iv of [0, 7]) {
+    const lp = lowpass();
+    let p = Math.random();
+    for (let k = 0; k < len; k++) {
+      const x = k / len, f = hz(root + iv + det + 12 * x * x);
+      p += f / SR; p -= Math.floor(p);
+      out(FX, s0 + k, lp(2 * p - 1, 300 + 6000 * x * x, 1.5) * x * x * amp / 6, det * 4, .3);
     }
+  }
+  for (let t = t0, step = .24; t < t1 - .02; t += step, step = Math.max(.06, step * .82)) {
+    clap(t, .18 + .3 * (t - t0) / dur);
+  }
+}
+
+/** Reverse-swell chord into a transition (cinematic "suck"), ending at t1. */
+function swell(t1, chord, amp = .5, dur = .8) {
+  const t0 = t1 - dur, s0 = Math.floor(t0 * SR), len = Math.floor(dur * SR);
+  for (const m of chord) {
+    const o = saw(hz(m)), lp = lowpass();
+    for (let k = 0; k < len; k++) {
+      const x = k / len;
+      out(FX, s0 + k, lp(o(), 300 + 4000 * x * x, .9) * Math.pow(x, 2.5) * amp / chord.length, 0, .5);
+    }
+  }
+}
+
+// ---- UI sound effects (all tonal) ------------------------------------------------
+
+/** Clean digital tick. */
+function tick(t0, f = 2400, amp = .18, pan = 0) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor(.03 * SR);
+  for (let k = 0; k < len; k++) { const t = k / SR; out(FX, s0 + k, Math.sin(TAU * f * t) * Math.exp(-t * 180) * amp, pan, .1); }
+}
+
+/** Bubble pop: sine with a fast upward glide. */
+function pop(t0, f, amp = .3, pan = 0) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor(.14 * SR);
+  let ph = 0;
+  for (let k = 0; k < len; k++) {
+    const t = k / SR;
+    ph += TAU * f * (1 + .9 * Math.min(1, t / .04)) / SR;
+    out(FX, s0 + k, Math.sin(ph) * Math.exp(-t * 30) * Math.min(1, t / .002) * amp, pan, .3);
+  }
+}
+
+/** Bell / chime: sine with a quiet octave, ringing. */
+function chime(t0, m, amp = .2, ring = .9, pan = 0) {
+  const s0 = Math.floor(t0 * SR), len = Math.floor(ring * 3 * SR), f = hz(m);
+  for (let k = 0; k < len; k++) {
+    const t = k / SR;
+    const v = Math.sin(TAU * f * t) * Math.exp(-t * 3 / ring) + .3 * Math.sin(TAU * f * 2 * t) * Math.exp(-t * 6 / ring)
+      + .12 * Math.sin(TAU * f * 3.01 * t) * Math.exp(-t * 9 / ring);
+    out(FX, s0 + k, v * amp * Math.min(1, t / .002), pan, .5);
+  }
+}
+
+/** Glittery arpeggio of chimes. */
+const sparkle = (t0, notes, amp = .09, gap = .06) => notes.forEach((m, i) => chime(t0 + i * gap, m, amp, .5, (i % 2 ? .4 : -.4)));
+
+// ---- Arrangement ------------------------------------------------------------------
+
+const BEAT = 60 / 125, BAR = BEAT * 4, E8 = BEAT / 2;
+const PROG = [                                  // vi – IV – I – V in D major
+  { ch: [59, 62, 66, 71], bass: 35, hook: [71, null, 74, null, 78, 76, null, 74] },   // Bm
+  { ch: [55, 59, 62, 67], bass: 31, hook: [71, null, 74, null, 79, 78, null, 74] },   // G
+  { ch: [57, 62, 66, 69], bass: 38, hook: [69, null, 74, null, 78, 76, null, 74] },   // D
+  { ch: [57, 61, 64, 69], bass: 33, hook: [73, null, 76, null, 81, 79, null, 76] },   // A
+];
+
+/** Full pop/orchestral groove from t0 for n bars. */
+function drop(t0, bars, { leadOn = true, leadUp = 0, strOn = true } = {}) {
+  for (let b = 0; b < bars; b++) {
+    const bs = t0 + b * BAR, c = PROG[b % 4];
+    supersaw(bs, BAR - .02, c.ch, .55, { cut: 2600, q: .9 });
     for (let e = 0; e < 8; e++) {
-      const t = b * BAR + e * BEAT / 2;
-      if (t < t0 || t >= t1) continue;
-      if (arp) {
-        const order = [0, 2, 1, 3, 2, 1, 3, 2];
-        pluck(t, c.pad[order[e]] + 12, arpAmp, { decay: 5, pan: e % 2 ? .3 : -.3 });
-      }
-      if (drums) {
-        if (e === 0 || e === 5) kick(t, .42);
-        if (e === 2 || e === 6) noise(t, .12, .16, { lo: .08, hi: .6, send: .25 });   // snap
-        noise(t + (e % 2 ? .02 : 0), .05, e % 2 ? .07 : .045, { lo: .45, hi: .98, pan: .2, send: .05 }); // hat
-      }
+      const t = bs + e * E8;
+      if (e % 2 === 0) kick(t, .95);
+      if (e === 2 || e === 6) clap(t, .55);
+      hat(t + E8 / 2, e % 2 ? .1 : .07, e === 7);
+      bass(t + E8 / 2, E8 * .8, c.bass + (e % 4 === 3 ? 12 : 0), .32);   // offbeat pump bass
+      if (strOn) strings(t, E8 * .7, c.ch[e % 2 ? 1 : 3] + 12, .09, { pan: e % 2 ? .4 : -.4 });
+      const n = c.hook[e];
+      if (leadOn && n != null) lead(t, E8 * .9, n + leadUp, .16);
     }
   }
 }
 
-// 1 · The problem (0 – 5): sparse, muted arpeggio, no drums.
-groove(0, 4.9, { drums: false, bassOn: false, padAmp: .09, arpAmp: .07 });
-tick(.15, .3);
-[.7, .98, 1.26].forEach((t, i) => pop(t, 520 + i * 60, .18, { pan: -.2 }));
-[2.35, 2.6, 2.85].forEach((t, i) => swish(t, -.3 + i * .3));
-tick(3.15, .3);
-boom(3.75, .55); pop(3.75, 300, .3, { up: .7 });
-whoosh(5.0, .7, .55);
+// 1 · The problem (0 – 5): ticking string ostinato builds; stabs on the strikes.
+for (let t = 0.15, i = 0; t < 4.6; t += E8, i++) {
+  const lift = Math.min(1, t / 4.2);
+  strings(t, E8 * .6, [47, 54, 59, 54][i % 4], .07 + .08 * lift, { pan: i % 2 ? .3 : -.3 });
+  if (i % 4 === 0) timpani(t, 35, .25 + .3 * lift);
+}
+supersaw(0.15, 4.4, [47, 54, 59], .22, { cut: 300, cutEnd: 1800, a: 1.5, r: .2 });
+tick(.15, 1800, .2);
+[.7, .98, 1.26].forEach((t, i) => tick(t, 2000 + i * 300, .16, -.2));
+[2.35, 2.6, 2.85].forEach((t, i) => brass(t, .22, [59 + i * 2, 66 + i * 2], .55));   // strike stabs
+tick(3.15, 1600, .2);
+hit(3.75, [47, 54, 59, 62], 1.0);                         // "Nope."
+riser(5.0, 1.0, 47, .7);
 
-// 2 · Reveal (5 – 9.6): logo bell, then the groove drops in.
-bell(5.1, 74, .22); bell(5.28, 78, .16, { pan: .3 }); bell(5.46, 81, .14, { pan: -.3 });
-pad(5.05, 2.2, CHORDS[0].pad, .12, { attack: .4, release: .6 });
-pop(6.12, 1800, .08, { up: .9 });           // blink
-boom(7.2, .55);
-groove(7.2, 16.25);
-pop(7.95, 880, .14, { up: 1.2 });
+// 2 · DROP on the logo (5.0 – 16.5)
+hit(5.0, [50, 57, 62, 66], 1.1);
+sparkle(5.1, [86, 90, 93, 98], .1);                       // logo shimmer
+tick(6.12, 3000, .1);                                     // blink
+drop(5.0, 6, { leadOn: false });
+for (let b = 1; b < 6; b++) {                             // hook enters on "Not another…"
+  const bs = 5.0 + b * BAR, c = PROG[b % 4];
+  for (let e = 0; e < 8; e++) if (c.hook[e] != null) lead(bs + e * E8, E8 * .9, c.hook[e], .17);
+}
+brass(7.2, .4, [62, 66, 69], .45);                        // "Not another expense tracker."
+brass(7.95, .4, [64, 69, 73], .45);                       // "One that tracks itself."
 
-// 3 · How it works (9.6 – 16.6)
-whoosh(9.45, .5, .4);
-swoosh(9.7, .6, .25);                        // phone slides in
-bell(10.65, 88, .13, { ring: .5, pan: .4 }); bell(10.8, 95, .11, { ring: .5, pan: .4 });  // notification
-noise(11.35, .75, .22, { sweep: [.2, .3, .7, .95], shape: 'sin', pan: .3, send: .5 });     // scan shimmer
-for (let k = 0; k < 6; k++) pluck(11.4 + k * .11, 86 + [0, 3, 5, 7, 10, 12][k], .04, { decay: 9, pan: .3, send: .6 });
-[12.15, 12.3, 12.45, 12.6].forEach((t, i) => {
-  pop(t, [659, 784, 880, 988][i], .2, { pan: .1 * i });
-  swoosh(t + .55, .55, .12);
+// 3 · How it works (in the drop)
+swell(9.45, [62, 66, 69, 74], .35, .6);
+chime(10.65, 88, .2, .5, .3); chime(10.8, 93, .2, .6, .3);              // SMS ding-ding
+sparkle(11.4, [90, 93, 95, 97, 100, 102], .07, .1);                     // scan
+[12.15, 12.3, 12.45, 12.6].forEach((t, i) => pop(t, [587, 740, 880, 1175][i], .28, -.3 + i * .2));
+chime(13.55, 86, .18, .7, .4); chime(13.7, 90, .18, .9, .4);            // logged
+[13.7, 13.86, 14.02].forEach((t, i) => pop(t, 1175 + i * 220, .16, -.4));
+
+// 4 · Privacy breakdown (16.52 – 21.6): orchestral, half-time, then a riser.
+const BR = 16.52;
+swell(BR, [50, 57, 62, 66], .45, .7);
+[[47, 54, 59, 62], [43, 50, 55, 59], [40, 47, 52, 55], [42, 49, 54, 58]].forEach((ch, i) => {
+  const t = BR + i * BAR * .66;
+  ch.forEach((m, j) => strings(t, BAR * .66, m + 12, .14, { pan: -.5 + j * .33, send: .7 }));
+  bass(t, BAR * .5, ch[0] - 12, .25);
+  timpani(t, ch[0] - 12, .5);
 });
-bell(13.55, 81, .12, { ring: .7, pan: .5 }); bell(13.68, 86, .12, { ring: .8, pan: .5 }); // logged
-[13.7, 13.86, 14.02].forEach((t, i) => pop(t, 1047 + i * 130, .12, { pan: -.4 }));
-pop(14.6, 700, .08);
+brass(16.7, .8, [47, 54, 59], .35, { swell: true });      // shield draws
+[17.3, 17.62, 17.94].forEach((t, i) => tick(t, 1500 + i * 200, .14));
+[18.55, 18.75, 18.95].forEach((t, i) => { brass(t, .2, [54 + i * 2, 61 + i * 2], .55); timpani(t, 38 + i * 2, .5); });
+hit(19.45, [50, 57, 62, 66, 69], .9);                     // "Your data never leaves your phone."
+brass(19.5, 1.2, [62, 66, 69, 74], .35, { swell: true });
+riser(21.6, 1.0, 47, .75);
 
-// 4 · Privacy (16.6 – 21.6): dark, minimal, heartbeat pulse.
-swoosh(16.2, .6, .45);
-noise(16.7, .9, .12, { sweep: [.002, .01, .03, .12], shape: 'sin', send: .6 });           // shield draws
-groove(16.6, 21.3, { chords: DARK, drums: false, arp: false, padAmp: .12 });
-for (let t = 16.6; t < 21.2; t += BEAT * 2) { kick(t, .28); kick(t + .22, .16); }
-[17.3, 17.62, 17.94].forEach((t) => tick(t, .25));
-[18.55, 18.75, 18.95].forEach((t, i) => swish(t, -.3 + i * .3));
-boom(19.45, .5); bell(19.47, 69, .12, { ring: 1.2 });
+// 5 · DROP 2 on "Nazar noticed" (21.6 – 30.8), hook up an octave at the end.
+hit(21.6, [47, 54, 59, 62], 1.1);
+drop(21.6, 4);
+drop(21.6 + 4 * BAR, 1, { leadUp: 12 });
+[22.55, 22.85, 23.15].forEach((t, i) => { pop(t, [523, 659, 784][i], .25, -.4 + i * .4); chime(t + .02, 81 + i * 4, .08, .4); });
 
-// 5 · Nazar noticed (21.6 – 27.1): groove returns.
-whoosh(21.55, .6, .45);
-groove(21.6, 30.7, { arpAmp: .08 });
-[22.55, 22.85, 23.15].forEach((t, i) => { pop(t, 523 + i * 131, .2, { pan: -.4 + i * .4 }); pluck(t, 74 + i * 4, .06, { pan: -.4 + i * .4 }); });
+// 6 · Export (inside drop 2)
+swell(27.05, [55, 59, 62, 67], .3, .5);
+pop(27.5, 440, .2, .2); pop(27.85, 554, .2, .45);         // cards land
 
-// 6 · Export (27.1 – 31)
-whoosh(27.05, .5, .4);
-noise(27.5, .4, .18, { sweep: [.05, .02, .5, .2], shape: 'sin', pan: .2, send: .2 });    // paper slide
-noise(27.85, .4, .18, { sweep: [.05, .02, .5, .2], shape: 'sin', pan: .45, send: .2 });
+// 7 · Teaser (30.8 – 34.4): cut to a heartbeat, then the last riser.
+swell(30.8, [59, 62, 66], .3, .5);
+hit(31.15, [35, 47, 54, 59], .9);
+for (let t = 31.8; t < 33.4; t += BEAT * 1.5) { kick(t, .55, { pump: .3 }); kick(t + .2, .35, { pump: .2 }); }
+for (let t = 31.3, i = 0; t < 34.3; t += BEAT / 4, i++) strings(t, BEAT / 4 * .8, [59, 62][i % 2] + Math.floor((t - 31.3) / 1.0) * 2, .05 + .05 * (t - 31.3) / 3, { pan: i % 2 ? .3 : -.3 });
+sparkle(32.45, [95, 97, 100, 102, 105], .06, .12);        // shine
+riser(34.4, 1.0, 50, .8);
 
-// 7 · Teaser (31 – 34.3): cut to a low drone.
-swoosh(30.6, .5, .5);
-boom(31.15, .6);
-bass(31.15, 3.1, 38, .14); pad(31.15, 3.0, [50, 57], .08, { attack: .8, release: .5, bright: .2 });
-noise(32.4, 1.0, .14, { sweep: [.3, .4, .8, .98], shape: 'sin', send: .6 });             // shine
-for (let k = 0; k < 5; k++) pluck(32.5 + k * .16, 93 + [0, 2, 4, 7, 9][k], .03, { decay: 8, send: .8 });
-noise(33.4, .9, .35, { sweep: [.003, .05, .05, .7], shape: 'sin', send: .4 });           // riser
+// 8 · FINAL DROP on the end card (34.4 – 40)
+hit(34.4, [38, 50, 57, 62, 66], 1.2);
+sparkle(34.5, [86, 90, 93, 98, 102], .1);
+drop(34.4, 2, { strOn: true });
+brass(34.4 + 2 * BAR, 1.6, [50, 57, 62, 66, 69], .5, { swell: false });
+supersaw(34.4 + 2 * BAR, 1.4, [62, 66, 69, 74], .5, { cut: 4000, cutEnd: 600, r: 1.2 });
+timpani(34.4 + 2 * BAR, 38, .9);
+pop(35.2, 784, .14); tick(36.22, 3000, .08);              // pill, blink
 
-// 8 · End card (34.3 – 40): resolve and ring out.
-boom(34.4, .7);
-pad(34.4, 4.2, [50, 62, 66, 69, 73, 76], .15, { attack: .3, release: 1.4, bright: .7 });
-bass(34.4, 4.0, 50, .16);
-bell(34.45, 74, .2); bell(34.65, 78, .15, { pan: .3 }); bell(34.85, 81, .14, { pan: -.3 }); bell(35.05, 86, .12);
-pop(35.2, 784, .14); pop(35.6, 988, .08);
-pop(36.22, 1800, .07, { up: .9 });          // blink
-
-// ---- Reverb (Schroeder) and master --------------------------------------------
+// ---- Reverb, sidechain, master ------------------------------------------------------
 
 function reverb(inp) {
-  const combs = [1557, 1617, 1491, 1422].map((d) => ({ d: Math.floor(d * SR / 44100), buf: new Float32Array(Math.floor(d * SR / 44100)), i: 0, lp: 0 }));
-  const aps = [225, 556, 441].map((d) => ({ d: Math.floor(d * SR / 44100), buf: new Float32Array(Math.floor(d * SR / 44100)), i: 0 }));
+  const combs = [1557, 1617, 1491, 1422, 1277, 1356].map((d) => ({ d: Math.floor(d * SR / 44100), buf: new Float32Array(Math.floor(d * SR / 44100)), i: 0, lp: 0 }));
+  const aps = [225, 556, 441, 341].map((d) => ({ d: Math.floor(d * SR / 44100), buf: new Float32Array(Math.floor(d * SR / 44100)), i: 0 }));
   const o = new Float32Array(N);
   for (let n = 0; n < N; n++) {
     let s = 0;
     for (const c of combs) {
       const y = c.buf[c.i];
-      c.lp = y * .7 + c.lp * .3;
-      c.buf[c.i] = inp[n] + c.lp * .84;
+      c.lp = y * .6 + c.lp * .4;
+      c.buf[c.i] = inp[n] + c.lp * .86;
       c.i = (c.i + 1) % c.d;
       s += y;
     }
-    s *= .25;
+    s /= combs.length;
     for (const a of aps) {
-      const b = a.buf[a.i];
-      const y = -s + b;
+      const b = a.buf[a.i], y = -s + b;
       a.buf[a.i] = s + b * .5;
       a.i = (a.i + 1) % a.d;
       s = y;
@@ -293,17 +395,22 @@ function reverb(inp) {
   }
   return o;
 }
-const wl = reverb(RL), wr = reverb(RR);
+const wl = reverb(VERB.l), wr = reverb(VERB.r);
 
+const L = new Float32Array(N), R = new Float32Array(N);
 let peak = 0;
 for (let n = 0; n < N; n++) {
   const t = n / SR;
-  const fade = Math.min(1, t / .05) * Math.min(1, (DUR - t) / 1.5);
-  L[n] = Math.tanh((L[n] + wl[n] * .5) * .85) * fade;
-  R[n] = Math.tanh((R[n] + wr[n] * .5) * .85) * fade;
+  const d = duck[n];
+  const fade = Math.min(1, t / .02) * Math.min(1, (DUR - t) / 1.2);
+  // Glue: music pumps with the kick, drums and FX sit on top, soft clip.
+  const l = MUSIC.l[n] * d + DRUMS.l[n] * .9 + FX.l[n] + wl[n] * .6 * (.5 + .5 * d);
+  const r = MUSIC.r[n] * d + DRUMS.r[n] * .9 + FX.r[n] + wr[n] * .6 * (.5 + .5 * d);
+  L[n] = Math.tanh(l * 1.2) * fade;
+  R[n] = Math.tanh(r * 1.2) * fade;
   peak = Math.max(peak, Math.abs(L[n]), Math.abs(R[n]));
 }
-const gain = .89 / peak;                     // about -1 dBFS
+const gain = .89 / peak;
 
 const buf = Buffer.alloc(44 + N * 4);
 buf.write('RIFF', 0); buf.writeUInt32LE(36 + N * 4, 4); buf.write('WAVE', 8);
