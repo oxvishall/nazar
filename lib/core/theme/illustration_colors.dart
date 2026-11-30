@@ -13,9 +13,6 @@ abstract final class NazarIllustration {
   /// Backdrop blob, lower right.
   static const blobPeach = Color(0xFFFFD6BA);
 
-  /// Line art (coins, eye arcs).
-  static const line = Color(0xFF17785A);
-
   /// Heads-up tile gradient.
   static const headsUp = (
     [Color(0xFFFFE0CC), Color(0xFFFFD3DC)],

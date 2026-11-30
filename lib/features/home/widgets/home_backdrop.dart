@@ -1,13 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/theme.dart';
 
-/// Soft illustration behind the top of Home: three blurred colour blobs,
-/// a faint eye-shaped arc and a few line-drawn rupee coins on a dotted
-/// trail. It fades and drifts in once, then moves at half speed as the page
-/// scrolls (parallax) and fades away. Purely decorative.
+/// Soft colour behind the top of Home: a mint wash and three blurred
+/// gradient blobs (mint, lavender, peach). It fades and drifts in once,
+/// then moves at half speed as the page scrolls (parallax) and fades away.
+/// Purely decorative; no patterns or line art.
 class HomeBackdrop extends StatelessWidget {
   /// Creates the backdrop following [scroll].
   const HomeBackdrop({super.key, required this.scroll});
@@ -106,52 +104,6 @@ class _BackdropPainter extends CustomPainter {
       NazarIllustration.blobPeach,
       a * 0.6,
     );
-
-    final line = Paint()
-      ..color = (dark ? NazarIllustration.blobMint : NazarIllustration.line)
-          .withValues(alpha: dark ? 0.16 : 0.12)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-
-    // A big eye-shaped arc pair, half off the right edge.
-    final eye = Rect.fromCenter(
-      center: Offset(w * 0.92, 150),
-      width: 260,
-      height: 150,
-    );
-    canvas
-      ..drawArc(eye, math.pi * 1.05, math.pi * 0.9, false, line)
-      ..drawArc(eye, math.pi * 0.05, math.pi * 0.9, false, line)
-      ..drawCircle(eye.center, 26, line)
-      ..drawCircle(eye.center, 10, line..style = PaintingStyle.fill)
-      ..drawCircle(eye.center, 10, line..style = PaintingStyle.stroke);
-
-    // Dotted trail with three coins along it.
-    final trail = Path()
-      ..moveTo(-10, 300)
-      ..cubicTo(w * 0.25, 250, w * 0.45, 380, w * 0.75, 300);
-    for (final metric in trail.computeMetrics()) {
-      for (var d = 0.0; d < metric.length * grow; d += 10) {
-        final p = metric.getTangentForOffset(d)!.position;
-        canvas.drawCircle(p, 1.2, Paint()..color = line.color);
-      }
-    }
-    for (final (c, r) in [
-      (Offset(w * 0.18, 268), 13.0),
-      (Offset(w * 0.47, 330), 17.0),
-      (Offset(w * 0.73, 300), 11.0),
-    ]) {
-      canvas.drawCircle(c, r, line);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '₹',
-          style: TextStyle(fontSize: r * 1.1, color: line.color),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
-    }
   }
 
   @override
