@@ -260,6 +260,13 @@ abstract final class SmsParser {
     // Credit-card bill payments: the bank debit is already counted, so the
     // card's "payment received" would add it again as money in.
     RegExp(r'thank you for (the |your )?payment'),
+    // A biller confirming it got paid ("Your payment via Vi Auto Pay for
+    // Rs.532 was successful"): the bank's debit SMS already logs it.
+    RegExp(
+      r'your (payment|recharge|bill payment) (via|of|for|towards|to)\b.{0,80}'
+      r'\b(was|is|has been) (successful|received|processed|completed)',
+    ),
+    RegExp(r'will be (credited|updated|reflected) (to|in) your \w+ account'),
     RegExp(r'payment .{0,40}towards .{0,40}\bcredit card\b'),
     RegExp(
       r'payment .{0,60}(received|credited|processed|successful).{0,60}'
@@ -270,8 +277,13 @@ abstract final class SmsParser {
     ),
   ];
 
+  /// The user's *bank* account or card: "A/c XX1234", "acct", "bank
+  /// account", "card ending 1234", a masked number. A biller's "your Vi
+  /// account" doesn't count.
   static final _mentionsAccount = RegExp(
-    r'\b(a/?c|acct|account|card|wallet|upi/p2[am])\b|\bx{2,}\d|\*\d{3,}',
+    r'\b(a/?c|acct|upi/p2[am])\b|\bbank (a/?c|account)\b'
+    r'|\b(account|card|wallet)\b[^.]{0,20}?(x{2,}|\*+|ending\s*)\d'
+    r'|\bx{2,}\d|\*\d{3,}',
   );
 
   /// Money credited to someone else (a biller), not to the user:

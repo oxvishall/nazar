@@ -510,4 +510,36 @@ void main() {
       test(body, () => expect(parse('VM-SBICRD', body), isNull));
     }
   });
+
+  group("billers' own receipts are not money in", () {
+    for (final (sender, body) in [
+      (
+        'VM-VIAUTO',
+        'SUCCESS: Your payment via Vi Auto Pay for Rs.532.18 was successful. '
+            'Amount will be credited to your Vi account in 30 mins. Track your '
+            'past payments on Vi app',
+      ),
+      (
+        'AD-AIRTEL',
+        'Your payment of Rs 299 for Airtel mobile 98XXXXXX10 is successful. '
+            'It will be updated in your Airtel account shortly.',
+      ),
+      (
+        'JM-JIOPAY',
+        'Your recharge of Rs.349 for Jio number 70XXXXXX21 was successful.',
+      ),
+    ]) {
+      test(body, () => expect(parse(sender, body), isNull));
+    }
+
+    test('a bank debit for the same bill still counts', () {
+      final p = parse(
+        'VM-HDFCBK',
+        'Rs.532.18 debited from A/c XX4821 on 30-11-26 towards Vi AutoPay '
+            'mandate. UPI Ref 512399990001',
+      );
+      expect(p!.direction, Direction.debit);
+      expect(p.amountPaise, 53218);
+    });
+  });
 }

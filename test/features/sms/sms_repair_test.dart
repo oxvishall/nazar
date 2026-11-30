@@ -114,4 +114,25 @@ void main() {
     expect(store.transactions.map((t) => t.id), ['d1']);
     expect(store.receivedInMonth(), 0);
   });
+
+  test('a saved Vi AutoPay receipt is removed, not shown as received', () async {
+    final store = TransactionStore(
+      repository: InMemoryTransactionRepository([
+        old(
+          'vi',
+          'Money received',
+          'SUCCESS: Your payment via Vi Auto Pay for Rs.532.18 was successful. '
+              'Amount will be credited to your Vi account in 30 mins. Track '
+              'your past payments on Vi app',
+          direction: Direction.credit,
+          paise: 53218,
+          category: Category.income,
+        ),
+      ]),
+      clock: () => at,
+    );
+    await store.load();
+    await repairSmsPayments(store);
+    expect(store.transactions, isEmpty);
+  });
 }
