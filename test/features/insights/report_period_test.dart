@@ -64,7 +64,7 @@ void main() {
       DateTime(2026, 11, 25),
       DateTime(2026, 12, 25),
     ));
-    final m = ReportPeriod.month;
+    const m = ReportPeriod.month;
     expect(m.title(now, now, cycle: cycle), 'This cycle');
     expect(
       m.title(m.shift(now, -1, cycle: cycle), now, cycle: cycle),
