@@ -89,18 +89,23 @@ the user only taps if something is wrong.
    money out and a green ↙ for money in.
    Credit-card bill receipts are ignored (the bank debit already counts). Cash withdrawals are named
    "Cash withdrawal", never the ATM's address.
+8. Billers' own receipts (Vi, Airtel, shops: "credited to Vi Payments") are ignored; only bank messages or
+   ones about the user's account count. The same SMS delivered twice is logged once.
+9. Money month: the user can start months on their salary day (1st–28th). Home, budget, income, nudges,
+   Insights' Month and Export's This/Last month all follow it; Export also has custom dates.
+10. XP and badges are saved on the phone and never go down (tour, quests, badges); Home shows a ⚡ chip.
 
 **Tabs and screens**
 
 | Tab | Screen | What it shows | Key iOS elements |
 | --- | --- | --- | --- |
 | Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), "Nazar noticed" cards (budget pace, category up/down vs last month, habits, tips; rule-based on device), 5 latest payments, "Needs review" chip | Large title, card, swipeable cards, list tiles |
-| Home | Quick add (+ button) | One field: type or speak "200 petrol"; Paid / Received switch; AI fills amount and category | Bottom sheet, mic button, haptic on save |
+| Home | Quick add (+ button) | One field: type or speak "200 petrol"; Paid / Received switch; Today / Yesterday / pick a date; AI fills amount and category | Bottom sheet, mic button, date wheel, haptic on save |
 | Activity | Transactions | Payments grouped by day (out and in per day), search, filter by category and by money out / money in | Search field, segmented control, swipe left = change category, swipe right = delete |
 | Activity | Transaction detail | Amount, payee with direction arrow, category, note, original SMS | Inset grouped list, context menu |
 | Insights | Reports | Week / Month / Year spend by category, AI summary in two sentences | Segmented control, bar chart |
 | Insights | Ask | "How much on food in November?" with the answer and matching payments | Chat-style sheet, suggested questions |
-| Settings | Settings | Monthly income, budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
+| Settings | Settings | Monthly income, month starts on (salary day), budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
 | (first run) | Onboarding | 4 screens: what it does, privacy + turn on bank SMS, monthly income (optional), monthly budget (suggested at 70% of income) | Page dots, one big button per screen |
 | (first run) | Product tour | Gamified spotlight tour over Home and the tab bar (+20 XP a step, "Sharp Eye" badge), then a "Getting started" quests card on Home (Level 2 / "Money Master" badge). Replay from Settings → Help | Dim overlay with spotlight, XP bar, confetti once |
 

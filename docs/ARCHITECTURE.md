@@ -108,6 +108,8 @@ Build order from the plan:
   - [x] Export to Excel / PDF (24 h, 7 days, this month, last month, 6 months, year)
   - [x] "Nazar noticed" nudges on Home (`lib/features/home/nudges.dart`, rule-based, tested)
   - [x] Onboarding (`lib/features/onboarding/`) and gamified tour + quests (`lib/features/tour/`)
+  - [x] Salary-day month cycle (`lib/data/month_cycle.dart`), custom export dates, dated Quick add
+  - [x] Saved XP, levels and badges (`lib/features/tour/progress.dart`)
   - [x] Money in / out everywhere (red ↗ / green ↙ arrows), monthly income on Home, automatic "not counted"
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option

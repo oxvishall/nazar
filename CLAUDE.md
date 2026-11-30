@@ -54,7 +54,8 @@ flutter run
   `DotsLoader`, not `CupertinoActivityIndicator`.
 - Money totals (spent, received, net) only through `Transaction.countsAsSpend` / `countsAsIncome` (they
   leave out "not counted" payments), never by checking `isDebit` alone, so Home, Activity, Insights and
-  Export always agree. Calendar-month numbers must match Export's "This month".
+  Export always agree. "This month" everywhere means the user's money month: `SettingsStore.cycle`
+  (`MonthCycle`, from their salary day). Never compute a month with `DateTime(y, m)` in a screen.
 - Format money only with `formatRupees()` from `lib/core/format/currency.dart` (Indian grouping: ₹1,25,000).
 - Copy voice: calm, friendly, short, never scolds. "You're ₹800 over on food", not "You overspent!".
 - Never wrap the tab content in a bottom bar that isn't `GlassTabBar`; end every tab's `slivers` with
