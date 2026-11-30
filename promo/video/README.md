@@ -18,26 +18,27 @@ soundtrack and sound effects (H.264 + AAC stereo, about -16 LUFS).
 
 ## Sound
 
-All audio is synthesised from scratch in `audio/soundtrack.mjs`, with no samples or stock music, so there is
-nothing to license. It's a trailer-style mix of pop and orchestral music at 125 BPM, built on the anthem
-progression Bm → G → D → A.
+**Use a real track for the final cut.** Code-synthesised music can't reach a cinematic or Hans Zimmer
+standard. Pick an epic trailer track that is licensed for commercial use, then run:
 
-| Time | Music |
-| --- | --- |
-| 0–5 s | A ticking string ostinato and timpani build. Brass stabs land on each strike-through, then a big orchestral hit on "Nope." and a riser. |
-| 5 s | **First drop on the logo.** Four-on-the-floor kick, claps, sidechain-pumping supersaw chords, offbeat bass and a synth lead hook. |
-| 16.5–21.5 s | **Orchestral breakdown for privacy.** Strings, timpani and brass swells, with a big hit on "Your data never leaves your phone", then a riser. |
-| 21.6 s | **Second drop on Nazar noticed.** The hook goes up an octave at the end. |
-| 31–34 s | **Teaser.** The music cuts to a heartbeat and a climbing tremolo string, then the last riser. |
-| 34.4 s | **Final drop on the end card**, ending on a big brass and supersaw chord. |
+```sh
+promo/video/mux.sh path/to/track.mp3              # auto-finds the drop and lands it on the logo (5 s)
+promo/video/mux.sh path/to/track.mp3 --drop 62.4  # or say where the drop is in the track
+```
 
-The SFX are all tonal, with no noise sweeps:
-- clean ticks
-- brass stabs and orchestral hits
-- reverse-swell chords into transitions
-- a two-note SMS ding, a sparkle for the scan, rising pops for the chips and a chime when the payment is logged
+`mux.sh` does the following:
+- trims 40 s around the drop and fades it in and out
+- masters the music to -14 LUFS
+- lays Nazar's UI sounds on top (`audio/soundtrack.mjs --sfx-only`: SMS ding, pops, the "logged" chime,
+  ticks)
 
-The mix is normalised to -14 LUFS / -1 dBTP.
+The free sources below are good for this. Check each track's licence before posting.
+- **Pixabay Music:** free for commercial use, no attribution needed. Search "epic cinematic trailer",
+  "epic hybrid orchestral" or "trailer braam".
+- **YouTube Audio Library:** filter by "Cinematic" or "Dramatic"; some tracks need a credit line.
+- **Uppbeat:** the free tier needs a credit.
+
+`promo/video/mux.sh` with no file falls back to the synthesised soundtrack in `audio/soundtrack.mjs`.
 
 ## Design
 
@@ -52,5 +53,5 @@ Nazar noticed tile gradients.
 - Copy and timings live in the `render()` function, one block per scene.
 - Render with `promo/video/render.sh [fps=30] [jobs=8]`. It needs Google Chrome, Node and ffmpeg and takes
   about 9 minutes. It writes the silent video to `build/` and then runs `mux.sh`.
-- If you only changed the sound, edit `audio/soundtrack.mjs` and run `promo/video/mux.sh` (a few seconds).
+- To change only the sound, run `promo/video/mux.sh [track]`. It takes a few seconds, with no re-render.
   SFX times mirror the scene times in `src/promo.html`, so change both together.

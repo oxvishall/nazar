@@ -10,6 +10,11 @@
 
 import { writeFileSync } from 'node:fs';
 
+// --sfx-only: just the UI sounds (ticks, pops, dings, chimes), to lay over a
+// licensed music track (see mux.sh). Every music instrument becomes a no-op.
+const SFX_ONLY = process.argv.includes('--sfx-only');
+const OUT_PATH = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'soundtrack.wav';
+
 const SR = 48000;
 const DUR = 40;
 const N = SR * DUR;
@@ -71,6 +76,7 @@ const adsr = (t, dur, a, d, s, r) => {
 
 /** Supersaw chord (7 detuned saws per note), filter opening with [open]. */
 function supersaw(t0, dur, notes, amp, { cut = 3000, cutEnd = cut, q = .8, a = .01, r = .25, b = MUSIC, send = .25, spread = .18 } = {}) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor((dur + r) * SR);
   for (const m of notes) {
     for (let v = 0; v < 7; v++) {
@@ -90,6 +96,7 @@ function supersaw(t0, dur, notes, amp, { cut = 3000, cutEnd = cut, q = .8, a = .
 
 /** Brass: saws through a low-pass whose envelope opens fast (stab or swell). */
 function brass(t0, dur, notes, amp, { swell = false, send = .45 } = {}) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .5) * SR);
   for (const m of notes) for (const det of [-.06, 0, .07]) {
     const osc = saw(hz(m + det)), lp = lowpass();
@@ -104,6 +111,7 @@ function brass(t0, dur, notes, amp, { swell = false, send = .45 } = {}) {
 
 /** Staccato / sustained strings: soft saws, gentle filter. */
 function strings(t0, dur, m, amp, { send = .5, pan = 0 } = {}) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .3) * SR);
   for (const det of [-.08, .08]) {
     const osc = saw(hz(m + det)), lp = lowpass();
@@ -118,6 +126,7 @@ function strings(t0, dur, m, amp, { send = .5, pan = 0 } = {}) {
 
 /** Synth lead: saw + detuned saw, plucky filter, dotted-eighth echo. */
 function lead(t0, dur, m, amp, { send = .3 } = {}) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .2) * SR);
   const o1 = saw(hz(m)), o2 = saw(hz(m + .1)), lp = lowpass();
   for (let k = 0; k < len; k++) {
@@ -130,6 +139,7 @@ function lead(t0, dur, m, amp, { send = .3 } = {}) {
 
 /** Bass: saw + sub sine through a low-pass, short and punchy. */
 function bass(t0, dur, m, amp) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor((dur + .05) * SR);
   const o = saw(hz(m)), lp = lowpass();
   for (let k = 0; k < len; k++) {
@@ -142,6 +152,7 @@ function bass(t0, dur, m, amp) {
 
 /** Kick: punchy pitch-drop sine + click; also writes the sidechain duck. */
 function kick(t0, amp = 1, { pump = .65 } = {}) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor(.5 * SR);
   let ph = 0;
   for (let k = 0; k < len; k++) {
@@ -156,6 +167,7 @@ function kick(t0, amp = 1, { pump = .65 } = {}) {
 
 /** Clap: three tight band-passed bursts and a short tail (crisp, not a sweep). */
 function clap(t0, amp = .5) {
+  if (SFX_ONLY) return;
   for (const [o, g, d] of [[0, .8, .012], [.011, .8, .012], [.022, 1, .12]]) {
     const s0 = Math.floor((t0 + o) * SR), len = Math.floor(d * SR * 3);
     const lp = lowpass(), hp = lowpass();
@@ -169,6 +181,7 @@ function clap(t0, amp = .5) {
 
 /** Metallic hat (808-style square cluster), very short. */
 function hat(t0, amp = .12, open = false) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor((open ? .25 : .05) * SR);
   const fs = [205, 304, 369, 522, 540, 800].map((f) => f * 9.5);
   const lp = lowpass(), lp2 = lowpass();
@@ -183,6 +196,7 @@ function hat(t0, amp = .12, open = false) {
 
 /** Timpani: pitched membrane with a little pitch drop. */
 function timpani(t0, m, amp = .8) {
+  if (SFX_ONLY) return;
   const s0 = Math.floor(t0 * SR), len = Math.floor(1.6 * SR), f = hz(m);
   let ph = 0, ph2 = 0;
   for (let k = 0; k < len; k++) {
@@ -204,6 +218,7 @@ function hit(t0, chord, amp = 1) {
 /** Pitched riser ending at t1: supersaw climbing an octave, filter opening, plus
  * an accelerating kick/clap roll (tonal, no noise sweep). */
 function riser(t1, dur, root, amp = .6) {
+  if (SFX_ONLY) return;
   const t0 = t1 - dur, s0 = Math.floor(t0 * SR), len = Math.floor(dur * SR);
   for (const det of [-.15, 0, .15]) for (const iv of [0, 7]) {
     const lp = lowpass();
@@ -221,6 +236,7 @@ function riser(t1, dur, root, amp = .6) {
 
 /** Reverse-swell chord into a transition (cinematic "suck"), ending at t1. */
 function swell(t1, chord, amp = .5, dur = .8) {
+  if (SFX_ONLY) return;
   const t0 = t1 - dur, s0 = Math.floor(t0 * SR), len = Math.floor(dur * SR);
   for (const m of chord) {
     const o = saw(hz(m)), lp = lowpass();
@@ -421,5 +437,5 @@ for (let n = 0; n < N; n++) {
   buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, L[n] * gain)) * 32767), 44 + n * 4);
   buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, R[n] * gain)) * 32767), 46 + n * 4);
 }
-writeFileSync(process.argv[2] || 'soundtrack.wav', buf);
-console.log(`wrote ${process.argv[2] || 'soundtrack.wav'} (${DUR}s, ${SR} Hz stereo)`);
+writeFileSync(OUT_PATH, buf);
+console.log(`wrote ${OUT_PATH} (${DUR}s, ${SR} Hz stereo${SFX_ONLY ? ', UI sounds only' : ''})`);
