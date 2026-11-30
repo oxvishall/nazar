@@ -75,6 +75,11 @@ The parser is pure Dart (`lib/features/sms/sms_parser.dart`) and fully unit-test
 new bank format before changing a rule. The raw SMS is stored with the payment (on device only) so the user
 can see what was parsed.
 
+## Promo
+
+`promo/video/` holds the launch video: `src/promo.html` (every frame is a function of `?t=`) rendered by
+`render.sh` with headless Chrome and ffmpeg into `nazar-promo-1080p.mp4`. `promo/images/` will hold stills.
+
 ## Packages
 
 | Package | Why |
