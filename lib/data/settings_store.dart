@@ -70,6 +70,11 @@ class SettingsStore extends ChangeNotifier {
   static const _tourKey = 'tour_done';
   static const _insightsSeenKey = 'insights_visited';
   static const _questsHiddenKey = 'quests_hidden';
+  static const _tourXpKey = 'tour_xp';
+  static const _badgesKey = 'badges';
+
+  /// XP the tour is worth.
+  static const tourReward = 140;
   static const _fontKey = 'font';
   static const _smsKey = 'sms_enabled';
   static const _smsScanKey = 'sms_last_scan_ms';
@@ -152,6 +157,33 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setInsightsVisited() async {
     if (insightsVisited) return;
     await _prefs.setBool(_insightsSeenKey, true);
+    notifyListeners();
+  }
+
+  /// XP earned from the tour. Kept forever: replaying the tour doesn't add
+  /// or reset it. People who finished the tour before XP was saved get it.
+  int get tourXp =>
+      _prefs.getInt(_tourXpKey) ??
+      (tourDone && onboardingDone ? tourReward : 0);
+
+  /// Badge ids earned so far (see `badgeCatalog`).
+  Set<String> get badges => {
+    ...?_prefs.getStringList(_badgesKey),
+    if (tourXp > 0) 'sharp_eye',
+  };
+
+  /// Records the tour reward once; later calls change nothing.
+  Future<void> awardTour() async {
+    if (_prefs.getInt(_tourXpKey) == tourReward) return;
+    await _prefs.setInt(_tourXpKey, tourReward);
+    await earnBadge('sharp_eye');
+  }
+
+  /// Saves a badge as earned (idempotent).
+  Future<void> earnBadge(String id) async {
+    final list = _prefs.getStringList(_badgesKey) ?? const [];
+    if (list.contains(id)) return;
+    await _prefs.setStringList(_badgesKey, [...list, id]);
     notifyListeners();
   }
 
