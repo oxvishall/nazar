@@ -11,6 +11,7 @@ import '../features/quick_add/quick_add_sheet.dart';
 import '../features/sms/sms_sync.dart';
 import '../widgets/toast.dart';
 import '../data/settings_store.dart';
+import '../features/tour/progress.dart';
 import '../features/tour/tour_keys.dart';
 import '../features/tour/tour_overlay.dart';
 import 'glass_tab_bar.dart';
@@ -224,7 +225,13 @@ class _AppShellState extends State<AppShell>
         if (showTour)
           Positioned.fill(
             child: TourOverlay(
-              onDone: () => SettingsScope.read(context).setTourDone(),
+              baseXp: Progress.of(context).xp,
+              replay: SettingsScope.of(context).badges.contains('sharp_eye'),
+              onDone: () async {
+                final settings = SettingsScope.read(context);
+                await settings.awardTour();
+                await settings.setTourDone();
+              },
             ),
           ),
       ],

@@ -81,8 +81,20 @@ final List<TourStep> defaultTourSteps = [
 /// skipped. Calls [onDone] when finished or skipped.
 class TourOverlay extends StatefulWidget {
   /// Creates the tour.
-  TourOverlay({super.key, required this.onDone, List<TourStep>? steps})
-    : steps = steps ?? defaultTourSteps;
+  TourOverlay({
+    super.key,
+    required this.onDone,
+    List<TourStep>? steps,
+    this.baseXp = 0,
+    this.replay = false,
+  }) : steps = steps ?? defaultTourSteps;
+
+  /// XP the user already has; the bar counts on from here.
+  final int baseXp;
+
+  /// True when the tour was finished before: its XP and badge are already
+  /// saved, so this run shows them as earned instead of adding them again.
+  final bool replay;
 
   /// The stops, in order.
   final List<TourStep> steps;
@@ -106,7 +118,9 @@ class _TourOverlayState extends State<TourOverlay>
   bool _celebrating = false;
   late final AnimationController _confetti;
 
-  int get _totalXp => _steps.fold(0, (s, x) => s + x.xp) + 20;
+  /// XP this run of the tour is worth (nothing on a replay).
+  int get _tourXp =>
+      widget.replay ? 0 : _steps.fold(0, (s, x) => s + x.xp) + 20;
 
   @override
   void initState() {
@@ -180,7 +194,7 @@ class _TourOverlayState extends State<TourOverlay>
   void _next() {
     if (_celebrating) return;
     HapticFeedback.lightImpact();
-    setState(() => _xp += _steps[_index].xp);
+    if (!widget.replay) setState(() => _xp += _steps[_index].xp);
     if (_index + 1 < _steps.length) {
       _show(_index + 1);
     } else {
@@ -193,7 +207,7 @@ class _TourOverlayState extends State<TourOverlay>
     setState(() {
       _celebrating = true;
       _hole = null;
-      _xp = _totalXp;
+      _xp = _tourXp;
     });
     _confetti.forward(from: 0);
   }
@@ -243,7 +257,10 @@ class _TourOverlayState extends State<TourOverlay>
           top: MediaQuery.paddingOf(context).top + NazarSpacing.xs,
           left: NazarSpacing.lg,
           right: NazarSpacing.lg,
-          child: _XpBar(xp: _xp, total: _totalXp),
+          child: _XpBar(
+            xp: widget.baseXp + _xp,
+            total: widget.baseXp + _tourXp,
+          ),
         ),
         if (!_celebrating && step != null && hole != null)
           AnimatedPositioned(
@@ -256,6 +273,7 @@ class _TourOverlayState extends State<TourOverlay>
             child: _Bubble(
               key: ValueKey(_index),
               step: step,
+              replay: widget.replay,
               index: _index,
               count: _steps.length,
               onNext: _next,
@@ -273,7 +291,12 @@ class _TourOverlayState extends State<TourOverlay>
             ),
           ),
           Center(
-            child: _BadgeCard(xp: _totalXp, onDone: _finish),
+            child: _BadgeCard(
+              xp: _tourXp,
+              total: widget.baseXp + _tourXp,
+              replay: widget.replay,
+              onDone: _finish,
+            ),
           ),
         ],
       ],
@@ -289,9 +312,11 @@ class _Bubble extends StatelessWidget {
     required this.count,
     required this.onNext,
     required this.onSkip,
+    this.replay = false,
   });
 
   final TourStep step;
+  final bool replay;
   final int index;
   final int count;
   final VoidCallback onNext;
@@ -332,7 +357,7 @@ class _Bubble extends StatelessWidget {
                     borderRadius: BorderRadius.circular(NazarRadius.pill),
                   ),
                   child: Text(
-                    '+${step.xp} XP',
+                    replay ? '✓ Earned' : '+${step.xp} XP',
                     style: NazarText.caption.copyWith(
                       fontWeight: FontWeight.w700,
                       color: NazarColors.onTile,
@@ -439,9 +464,16 @@ class _XpBar extends StatelessWidget {
 }
 
 class _BadgeCard extends StatelessWidget {
-  const _BadgeCard({required this.xp, required this.onDone});
+  const _BadgeCard({
+    required this.xp,
+    required this.total,
+    required this.replay,
+    required this.onDone,
+  });
 
   final int xp;
+  final int total;
+  final bool replay;
   final VoidCallback onDone;
 
   @override
@@ -473,21 +505,25 @@ class _BadgeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: NazarSpacing.md),
-            Text('Badge unlocked', style: NazarText.caption.resolve(context)),
+            Text(
+              replay ? 'Already yours' : 'Badge unlocked',
+              style: NazarText.caption.resolve(context),
+            ),
             Text(
               TourOverlay.badge,
               style: NazarText.largeTitle.resolve(context),
             ),
             const SizedBox(height: NazarSpacing.xxs),
             Text(
-              '+$xp XP · Tour complete',
+              replay ? '$total XP in total' : '+$xp XP · $total XP in total',
               style: NazarText.bodyStrong
                   .copyWith(color: NazarColors.deepMint)
                   .resolve(context),
             ),
             const SizedBox(height: NazarSpacing.xs),
             Text(
-              'Finish the getting-started quests on Home to reach Level 2.',
+              'Your XP is saved. Tap the ⚡ chip on Home to see your level '
+              'and badges.',
               textAlign: TextAlign.center,
               style: NazarText.secondary.resolve(context),
             ),

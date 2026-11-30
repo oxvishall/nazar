@@ -111,6 +111,11 @@ class QuestsCard extends StatelessWidget {
     final total = quests.fold(0, (s, q) => s + q.xp);
     final xp = quests.where((q) => q.done).fold(0, (s, q) => s + q.xp);
     final allDone = xp == total;
+    if (allDone && !settings.badges.contains('money_master')) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => settings.earnBadge('money_master'),
+      );
+    }
     final secondary = CupertinoDynamicColor.resolve(
       NazarColors.inkSecondary,
       context,
@@ -135,7 +140,7 @@ class QuestsCard extends StatelessWidget {
               const SizedBox(width: NazarSpacing.xxs),
               Expanded(
                 child: Text(
-                  allDone ? 'Level 2 unlocked' : 'Getting started · Level 1',
+                  allDone ? 'All quests done' : 'Getting started',
                   style: NazarText.bodyStrong.resolve(context),
                 ),
               ),

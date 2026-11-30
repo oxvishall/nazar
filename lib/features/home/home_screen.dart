@@ -12,6 +12,7 @@ import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
 import '../review/review_sheet.dart';
+import '../tour/progress_sheet.dart';
 import '../tour/quests_card.dart';
 import '../tour/tour_keys.dart';
 import 'nudges.dart';
@@ -65,6 +66,10 @@ class HomeScreen extends StatelessWidget {
                         style: NazarText.title.resolve(context),
                       ),
                     ),
+                    if (settings.tourDone) ...[
+                      const XpChip(),
+                      const SizedBox(width: NazarSpacing.xs),
+                    ],
                     const NazarEye(size: 40),
                   ],
                 ),

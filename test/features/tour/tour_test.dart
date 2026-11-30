@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/app.dart';
 import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/features/tour/progress_sheet.dart';
 import 'package:nazar/features/tour/quests_card.dart';
 import 'package:nazar/features/tour/tour_overlay.dart';
 
@@ -75,7 +76,10 @@ void main() {
     await _settle(tester);
     expect(stores.settings.tourDone, isTrue);
     expect(find.byType(TourOverlay), findsNothing);
-    expect(find.text('Getting started · Level 1'), findsOneWidget);
+    expect(find.text('Getting started'), findsOneWidget);
+    // XP is saved and shows on Home.
+    expect(stores.settings.tourXp, 140);
+    expect(find.byType(XpChip, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('Skip tour ends it straight away', (tester) async {
@@ -101,6 +105,23 @@ void main() {
     await _settle(tester);
     expect(stores.settings.questsHidden, isTrue);
     expect(find.byType(QuestsCard), findsNothing);
+  });
+
+  testWidgets('replaying the tour keeps XP instead of adding or resetting', (
+    tester,
+  ) async {
+    final stores = await pumpApp(tester, {'tour_done': false, 'tour_xp': 140});
+    final before = stores.settings.tourXp;
+    expect(find.text('✓ Earned'), findsOneWidget);
+    await tester.tap(find.text('Skip tour'));
+    await _settle(tester);
+    expect(stores.settings.tourXp, before);
+
+    // The progress sheet lists the saved badge.
+    await tester.tap(find.byType(XpChip));
+    await _settle(tester);
+    expect(find.textContaining('Level 2'), findsWidgets);
+    expect(find.text('Sharp Eye'), findsOneWidget);
   });
 }
 
