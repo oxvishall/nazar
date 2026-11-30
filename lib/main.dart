@@ -76,7 +76,9 @@ Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
 ///   inbox is re-read once to pick up messages older rules dropped.
 /// - 4: billers' own receipts dropped, SMS delivered twice kept once.
 /// - 5: billers' "your payment … was successful" receipts dropped.
-const _categorizerVersion = 5;
+/// - 6: billers' receipts count as money out (unless the bank's debit is
+///   there); the inbox is re-read to restore ones version 5 dropped.
+const _categorizerVersion = 6;
 
 Future<void> _repairOnUpgrade(
   TransactionStore store,
@@ -86,8 +88,8 @@ Future<void> _repairOnUpgrade(
   final prefs = await SharedPreferences.getInstance();
   final from = prefs.getInt(key) ?? 1;
   if (from >= _categorizerVersion) return;
-  if (from < 5) await repairSmsPayments(store);
-  if (from < 3) await settings.clearLastSmsScan();
+  if (from < 6) await repairSmsPayments(store);
+  if (from < 6) await settings.clearLastSmsScan();
   await store.recategorize();
   await prefs.setInt(key, _categorizerVersion);
 }

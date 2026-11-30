@@ -58,6 +58,9 @@ class SmsImportResult {
 ///   balance or time (so it can't be a second payment), else 10 minutes;
 /// - another payment already has the same reference, amount and direction
 ///   (bank and UPI app both texting about one payment);
+/// - it is a biller's receipt (Vi, Airtel…) and the bank's debit for the
+///   same amount is already there (and the other way round: a bank debit
+///   replaces an earlier biller receipt);
 /// - another payment has the same amount and direction within 3 minutes and
 ///   neither has a reference (the plan's "merge duplicates" rule).
 ///
@@ -124,13 +127,15 @@ class SmsImporter {
         continue;
       }
       // Use the user's categories and learned rules when available.
-      final category =
-          categorizer?.categorize(
-            parsed.payee,
-            direction: parsed.direction,
-            text: m.body,
-          ) ??
-          parsed.category;
+      // Biller receipts are bills; otherwise use the user's categories.
+      final category = parsed.fromBiller
+          ? parsed.category
+          : categorizer?.categorize(
+                  parsed.payee,
+                  direction: parsed.direction,
+                  text: m.body,
+                ) ??
+                parsed.category;
       final t = Transaction(
         id: m.stableId,
         amountPaise: parsed.amountPaise,
@@ -146,6 +151,7 @@ class SmsImporter {
       );
       final dupe =
           knownIds.contains(t.id) ||
+          (parsed.fromBiller && hasBankDebitFor(t, [...known, ...added])) ||
           (t.reference != null && knownRefs.contains(refKey(t))) ||
           sameText(t) ||
           nearDuplicate(t);
@@ -160,6 +166,11 @@ class SmsImporter {
         banks.update(t.bank!, (n) => n + 1, ifAbsent: () => 1);
       }
     }
+
+    // A bank debit replaces a biller's receipt for the same payment.
+    final replaced = billerReceiptsReplacedBy(added, [...known, ...added]);
+    added.removeWhere((t) => replaced.contains(t.id));
+    await store.removeAll(replaced.where(knownIds.contains));
 
     final paired = {
       for (final t in findOwnTransfers([...known, ...added], among: added))
@@ -176,6 +187,41 @@ class SmsImporter {
     );
   }
 }
+
+/// How far apart a biller's receipt and the bank's debit for the same
+/// payment can be.
+const billerMatchWindow = Duration(days: 2);
+
+/// True when [t] came from a biller's receipt (Vi, Airtel…), not a bank.
+bool isFromBiller(Transaction t) =>
+    t.rawSms != null && SmsParser.isBillerReceipt(t.rawSms!);
+
+bool _sameBill(Transaction bank, Transaction biller) =>
+    bank.isDebit &&
+    biller.isDebit &&
+    bank.amountPaise == biller.amountPaise &&
+    bank.date.difference(biller.date).abs() <= billerMatchWindow;
+
+/// True when [all] already has the bank's debit for biller receipt [t].
+bool hasBankDebitFor(Transaction t, Iterable<Transaction> all) => all.any(
+  (o) =>
+      o.id != t.id &&
+      o.source == TransactionSource.sms &&
+      !isFromBiller(o) &&
+      _sameBill(o, t),
+);
+
+/// Ids of biller receipts in [all] that a bank debit in [incoming] stands
+/// for (the bank's message has the account and reference, so it wins).
+Set<String> billerReceiptsReplacedBy(
+  Iterable<Transaction> incoming,
+  Iterable<Transaction> all,
+) => {
+  for (final bank in incoming)
+    if (bank.source == TransactionSource.sms && !isFromBiller(bank))
+      for (final o in all)
+        if (o.id != bank.id && isFromBiller(o) && _sameBill(bank, o)) o.id,
+};
 
 /// How far apart two identical copies of [t]'s SMS may be and still be one
 /// payment. Text with a reference, balance or time is unique to one payment,

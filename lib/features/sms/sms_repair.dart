@@ -25,6 +25,8 @@ const _fallbackPayees = {
 /// - messages that aren't payments after all (card bill receipts, billers'
 ///   own receipts like Vi's "credited to Vi Payments") are removed;
 /// - the same SMS saved twice (delivered twice) is kept once;
+/// - billers' "payment successful" receipts become money out, unless the
+///   bank's debit for the same payment is saved too;
 /// - own-account transfers and reversals are paired and left out of totals.
 ///
 /// The user's category choices (learned payee rules) are kept. Returns how
@@ -73,11 +75,9 @@ Future<int> repairSmsPayments(TransactionStore store) async {
     final userChose = categorizer.rules.containsKey(payeeKey(t.payee));
     Category? category;
     if (!userChose && (flipped || betterName)) {
-      category = categorizer.categorize(
-        payee,
-        direction: p.direction,
-        text: raw,
-      );
+      category = p.fromBiller
+          ? p.category
+          : categorizer.categorize(payee, direction: p.direction, text: raw);
     }
     changed[t.id] = t.copyWith(
       direction: p.direction,
@@ -88,9 +88,15 @@ Future<int> repairSmsPayments(TransactionStore store) async {
     );
   }
 
-  final current = [
+  var current = [
     for (final t in store.transactions)
       if (!remove.contains(t.id)) changed[t.id] ?? t,
+  ];
+  // A biller's receipt is dropped when the bank's debit is also saved.
+  remove.addAll(billerReceiptsReplacedBy(current, current));
+  current = [
+    for (final t in current)
+      if (!remove.contains(t.id)) t,
   ];
   for (final t in findOwnTransfers(current)) {
     changed[t.id] = t;

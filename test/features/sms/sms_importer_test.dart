@@ -146,17 +146,47 @@ void main() {
     expect(store.transactions.length, 1);
   });
 
-  test("a biller's own receipt is not money received", () async {
-    final result = await importer.import([
-      SmsMessage(
-        sender: 'VM-VIPAYS',
-        body:
-            'Your payment of Rs.399.00 for Vi postpaid number 98XXXXXX10 has '
-            'been successfully credited to Vi Payments. Ref 123456.',
-        received: t0,
-      ),
-    ]);
-    expect(result.added, isEmpty);
-    expect(result.ignored, 1);
+  group('biller receipts and bank debits for the same bill', () {
+    final vi = SmsMessage(
+      sender: 'VM-VIAUTO',
+      body:
+          'SUCCESS: Your payment via Vi Auto Pay for Rs.532.18 was '
+          'successful. Amount will be credited to your Vi account in 30 mins.',
+      received: t0,
+    );
+    final bank = SmsMessage(
+      sender: 'VM-HDFCBK',
+      body:
+          'Rs.532.18 debited from A/c XX4821 on 14-10-26 towards Vi AutoPay '
+          'mandate. UPI Ref 512399990001',
+      received: t0.add(const Duration(hours: 1)),
+    );
+
+    test('a receipt alone is money out (no bank SMS came)', () async {
+      await importer.import([vi]);
+      final t = store.transactions.single;
+      expect(t.direction, Direction.debit);
+      expect(t.payee, 'Vi');
+      expect(store.spentInMonth(t0), 53218);
+      expect(store.receivedInMonth(t0), 0);
+    });
+
+    test('the bank debit replaces an earlier receipt', () async {
+      await importer.import([vi]);
+      await importer.import([bank]);
+      expect(store.transactions.single.rawSms, bank.body);
+      expect(store.spentInMonth(t0), 53218);
+    });
+
+    test('a receipt after the bank debit is skipped', () async {
+      await importer.import([bank]);
+      await importer.import([vi]);
+      expect(store.transactions.single.rawSms, bank.body);
+    });
+
+    test('both in one scan keep only the bank debit', () async {
+      await importer.import([vi, bank]);
+      expect(store.transactions.single.rawSms, bank.body);
+    });
   });
 }

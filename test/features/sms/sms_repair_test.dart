@@ -73,7 +73,7 @@ void main() {
     expect(await repairSmsPayments(store), 0);
   });
 
-  test('removes biller receipts and SMS saved twice', () async {
+  test('turns biller receipts into money out and drops copies', () async {
     const vi =
         'Your payment of Rs.399.00 for Vi postpaid number 98XXXXXX10 has been '
         'successfully credited to Vi Payments. Ref 123456.';
@@ -111,11 +111,16 @@ void main() {
     );
     await store.load();
     await repairSmsPayments(store);
-    expect(store.transactions.map((t) => t.id), ['d1']);
+    // One Vi receipt (the copy is gone), now money out, plus the debit.
+    final kept = store.transactions.where((t) => t.id.startsWith('vi'));
+    expect(kept.length, 1);
+    expect(kept.single.direction, Direction.debit);
+    expect(store.byId('d1'), isNotNull);
     expect(store.receivedInMonth(), 0);
+    expect(store.spentInMonth(), 39900 + 12000);
   });
 
-  test('a saved Vi AutoPay receipt is removed, not shown as received', () async {
+  test('a saved Vi AutoPay receipt becomes money out', () async {
     final store = TransactionStore(
       repository: InMemoryTransactionRepository([
         old(
@@ -133,6 +138,9 @@ void main() {
     );
     await store.load();
     await repairSmsPayments(store);
-    expect(store.transactions, isEmpty);
+    final t = store.transactions.single;
+    expect(t.direction, Direction.debit);
+    expect(t.payee, 'Vi');
+    expect(t.category, Category.bills);
   });
 }
