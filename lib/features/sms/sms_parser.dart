@@ -114,8 +114,18 @@ abstract final class SmsParser {
     final lower = text.toLowerCase();
     if (_rejects.any((r) => r.hasMatch(lower))) return null;
 
+    // Billers and shops (Vi, Airtel, Swiggy…) text their own receipts
+    // ("payment … successfully credited to Vi Payments"). The bank's SMS
+    // already logs that payment, so a message only counts when it comes
+    // from a known bank or talks about the user's account or card.
+    if (bankName(sender, '') == null && !_mentionsAccount.hasMatch(lower)) {
+      return null;
+    }
     final direction = _direction(lower);
     if (direction == null) return null;
+    if (direction == Direction.credit && _creditedElsewhere.hasMatch(lower)) {
+      return null;
+    }
     final amount = _amount(text);
     if (amount == null || amount <= 0) return null;
 
@@ -259,6 +269,19 @@ abstract final class SmsParser {
       r'\bcredit card\b.{0,60}payment .{0,30}(received|credited|processed)',
     ),
   ];
+
+  static final _mentionsAccount = RegExp(
+    r'\b(a/?c|acct|account|card|wallet|upi/p2[am])\b|\bx{2,}\d|\*\d{3,}',
+  );
+
+  /// Money credited to someone else (a biller), not to the user:
+  /// "credited to Vi Payments", "credited to Airtel". "credited to HDFC
+  /// Bank A/c XX12" is the user's own account and passes.
+  static final _creditedElsewhere = RegExp(
+    r'credited (to|in) (?!(your|ur|you|a/?c|acc|acct|account|card|wallet|sb|'
+    r'savings|beneficiary)\b)(?![x*]+\d)'
+    r'(?!.{0,30}\b(a/?c|acct|account|card|wallet)\b)[a-z]',
+  );
 
   // ---- Direction ------------------------------------------------------------
 
