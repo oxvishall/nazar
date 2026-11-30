@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'month_cycle.dart';
+
 /// Which colour scheme the app uses.
 enum AppThemeMode {
   /// Follow the phone's light/dark setting.
@@ -63,6 +65,7 @@ class SettingsStore extends ChangeNotifier {
   static const _themeKey = 'theme_mode';
   static const _budgetKey = 'monthly_budget_paise';
   static const _incomeKey = 'monthly_income_paise';
+  static const _cycleKey = 'month_start_day';
   static const _onboardedKey = 'onboarding_done';
   static const _tourKey = 'tour_done';
   static const _insightsSeenKey = 'insights_visited';
@@ -158,6 +161,19 @@ class SettingsStore extends ChangeNotifier {
   /// Hides (or shows again) the getting-started card.
   Future<void> setQuestsHidden({bool hidden = true}) async {
     await _prefs.setBool(_questsHiddenKey, hidden);
+    notifyListeners();
+  }
+
+  /// Day the user's money month starts (their salary day), 1–28. 1 means
+  /// calendar months.
+  int get monthStartDay => (_prefs.getInt(_cycleKey) ?? 1).clamp(1, 28);
+
+  /// The user's money month (see [MonthCycle]).
+  MonthCycle get cycle => MonthCycle(monthStartDay);
+
+  /// Saves the start day (clamped to 1–28).
+  Future<void> setMonthStartDay(int day) async {
+    await _prefs.setInt(_cycleKey, day.clamp(1, 28));
     notifyListeners();
   }
 

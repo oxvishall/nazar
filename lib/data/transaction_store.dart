@@ -61,6 +61,20 @@ class TransactionStore extends ChangeNotifier {
   int receivedInMonth([DateTime? month]) =>
       _sumInMonth(month ?? now, (t) => t.countsAsIncome);
 
+  /// Money out (counted debits) from [from] (inclusive) to [to]
+  /// (exclusive).
+  int spentBetween(DateTime from, DateTime to) =>
+      _sumBetween(from, to, (t) => t.countsAsSpend);
+
+  /// Money in (counted credits) from [from] (inclusive) to [to] (exclusive).
+  int receivedBetween(DateTime from, DateTime to) =>
+      _sumBetween(from, to, (t) => t.countsAsIncome);
+
+  int _sumBetween(DateTime from, DateTime to, bool Function(Transaction) ok) =>
+      _transactions
+          .where((t) => ok(t) && !t.date.isBefore(from) && t.date.isBefore(to))
+          .fold(0, (sum, t) => sum + t.amountPaise);
+
   int _sumInMonth(DateTime m, bool Function(Transaction) counts) =>
       _transactions
           .where(
