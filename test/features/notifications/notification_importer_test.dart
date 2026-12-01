@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
 import 'package:nazar/data/repositories/transaction_repository.dart';
 import 'package:nazar/data/transaction_store.dart';
@@ -143,6 +144,31 @@ void main() {
         ),
       ]);
       expect(store.transactions, hasLength(1));
+    });
+  });
+
+  group('categories survive a merge', () {
+    test('a category the user set on the SMS payment is kept', () async {
+      await sms.import([bankSms(smsNoName)]);
+      final id = store.transactions.single.id;
+      await store.setCategory(id, Category.health, learn: false);
+      await notifications.import([
+        note('₹250 paid to Sharma Snacks', after: const Duration(seconds: 30)),
+      ]);
+      final t = store.transactions.single;
+      expect(t.category, Category.health);
+      expect(t.payee, 'Sharma Snacks');
+    });
+
+    test('a category the user set on the alert payment is kept', () async {
+      await notifications.import([note('₹250 paid to Sharma Snacks')]);
+      await store.setCategory(
+        store.transactions.single.id,
+        Category.health,
+        learn: false,
+      );
+      await sms.import([bankSms(smsNoName, after: const Duration(minutes: 1))]);
+      expect(store.transactions.single.category, Category.health);
     });
   });
 

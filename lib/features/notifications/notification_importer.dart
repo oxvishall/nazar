@@ -112,7 +112,11 @@ class NotificationImporter {
         knownIds.add(t.id);
       } else if (twin.source == TransactionSource.sms &&
           twin.rawNotification == null) {
-        final one = mergeSmsWithNotification(sms: twin, notification: t);
+        final one = mergeSmsWithNotification(
+          sms: twin,
+          notification: t,
+          smsWasSaved: true,
+        );
         updated[one.id] = one;
         known[known.indexOf(twin)] = one;
       } else {

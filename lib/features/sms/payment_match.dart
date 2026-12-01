@@ -74,23 +74,24 @@ bool payeesMatch(String a, String b) {
 /// notification fills gaps (a real payee name instead of "UPI payment").
 /// Both texts are kept so the user can see where it came from.
 ///
+/// The category of the one already saved ([smsWasSaved] says which) wins,
+/// since the user may have changed it; the newcomer's guess is only used
+/// when the saved one is still an unconfirmed Other.
+///
 /// The result keeps the SMS payment's id.
 Transaction mergeSmsWithNotification({
   required Transaction sms,
   required Transaction notification,
+  required bool smsWasSaved,
 }) {
   final payee = hasNoPayee(sms) && !hasNoPayee(notification)
       ? notification.payee
       : sms.payee;
-  // The user already sorted the notification's payment: keep their choice.
-  final userSorted =
-      !notification.needsReview && notification.category != Category.other;
-  final Category category;
-  if (userSorted || sms.category == Category.other) {
-    category = notification.category;
-  } else {
-    category = sms.category;
-  }
+  final saved = smsWasSaved ? sms : notification;
+  final fresh = smsWasSaved ? notification : sms;
+  final keepSaved = saved.category != Category.other || !saved.needsReview;
+  final category = keepSaved ? saved.category : fresh.category;
+  final needsReview = keepSaved ? saved.needsReview : fresh.needsReview;
   return Transaction(
     id: sms.id,
     amountPaise: sms.amountPaise,
@@ -103,7 +104,7 @@ Transaction mergeSmsWithNotification({
     rawSms: sms.rawSms,
     reference: sms.reference ?? notification.reference,
     bank: sms.bank ?? notification.bank,
-    needsReview: userSorted ? false : category == Category.other,
+    needsReview: needsReview,
     excluded: sms.excluded || notification.excluded,
     account: sms.account ?? notification.account,
     balancePaise: sms.balancePaise,

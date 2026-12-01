@@ -176,7 +176,11 @@ class SmsImporter {
                 if (o.source == TransactionSource.notification) o,
             ]);
       if (twin != null) {
-        final one = mergeSmsWithNotification(sms: t, notification: twin);
+        final one = mergeSmsWithNotification(
+          sms: t,
+          notification: twin,
+          smsWasSaved: false,
+        );
         known
           ..remove(twin)
           ..add(one);
