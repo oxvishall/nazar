@@ -5,18 +5,6 @@ import '../../data/transaction_store.dart';
 import 'sms_importer.dart';
 import 'sms_parser.dart';
 
-/// Fallback payees the parser uses when the SMS names no one; a better name
-/// found by newer rules replaces these.
-const _fallbackPayees = {
-  'UPI payment',
-  'UPI received',
-  'Card payment',
-  'Bank transfer',
-  'Bank transfer received',
-  'Payment',
-  'Money received',
-};
-
 /// Fills in the account and the balance after the payment on bank SMS
 /// payments saved before Nazar read them (schema 5), so the missing-money
 /// check also works on older payments. Returns how many changed.
@@ -85,8 +73,8 @@ Future<int> repairSmsPayments(TransactionStore store) async {
     final betterName =
         p.payee != t.payee &&
         (cash ||
-            (_fallbackPayees.contains(t.payee) &&
-                !_fallbackPayees.contains(p.payee)));
+            (SmsParser.fallbackPayees.contains(t.payee) &&
+                !SmsParser.fallbackPayees.contains(p.payee)));
     final payee = betterName ? p.payee : t.payee;
     final flipped = p.direction != t.direction;
     if (!flipped && !betterName && p.amountPaise == t.amountPaise) continue;

@@ -23,7 +23,7 @@ class SmsMessage {
 
   /// Stable id for this exact SMS, so re-scanning never adds it twice.
   String get stableId =>
-      'sms-${_fnv1a('$sender|${received.millisecondsSinceEpoch}|$body')}';
+      'sms-${fnv1aHex('$sender|${received.millisecondsSinceEpoch}|$body')}';
 }
 
 /// What an import did.
@@ -306,7 +306,8 @@ List<Transaction> findOwnTransfers(
 }
 
 /// 64-bit FNV-1a hash as hex: short, stable across runs and platforms.
-String _fnv1a(String input) {
+/// Used for payment ids.
+String fnv1aHex(String input) {
   var hash = 0xcbf29ce484222325;
   const prime = 0x100000001b3;
   for (final unit in input.codeUnits) {

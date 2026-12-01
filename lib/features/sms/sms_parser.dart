@@ -531,6 +531,24 @@ abstract final class SmsParser {
     return null;
   }
 
+  /// Names the parser uses when a message names no one ("UPI payment").
+  /// A real name found later (newer rules, the app notification) replaces
+  /// these.
+  static const fallbackPayees = {
+    'UPI payment',
+    'UPI received',
+    'Card payment',
+    'Bank transfer',
+    'Bank transfer received',
+    'Payment',
+    'Money received',
+    'Auto-debit',
+  };
+
+  /// Tidies a payee captured from a bank SMS or app notification ("VPA
+  /// raju.tea@okaxis" → "Raju Tea"); null if it isn't a name.
+  static String? cleanPayee(String raw) => _cleanPayee(raw);
+
   static final _notAPayee = RegExp(
     r'^(?:(?:your|you|a/?c|ac|acct|account|block|bank|the|us|this|date|customer)\b|\d)'
     r'|call|sms|dispute|report|^[\dx*\s-]+$',
