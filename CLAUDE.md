@@ -120,7 +120,9 @@ flutter run
 - Notifications: only apps in `paymentApps` / `PAYMENT_APPS` (keep both lists in sync) are read, and only
   alerts mentioning an amount are queued; never add chat or social apps. Alerts that aren't payments are
   dropped, never stored. New formats need a made-up test in `notification_parser_test.dart` first.
-- Balance gaps never create payments on their own; the user always chooses.
+- Usage access: only when `PAYMENT_APPS` were open (start/end times) is read, never other apps or what was on
+  screen, and nothing is stored beyond the user's "No" answers.
+- Balance gaps and "Did you pay someone?" cards never create payments on their own; the user always chooses.
 
 ## Keeping docs current
 

@@ -102,6 +102,10 @@ the user only taps if something is wrong.
     payee fills in a missing name. A "Self transfer" alert, and the bank credit it
     caused on the user's other account, are left out of totals. When a bank SMS balance drops more than the logged payments explain,
     Home shows a "Missing amount" card: add as expense, it was cash, or ignore. Never added automatically.
+    Money sent with Google Pay or PhonePe gets no alert at all: with Usage access (Android, optional), Nazar
+    sees when an allowlisted payment app was open (times only, never the screen) and, when nothing was logged
+    from 2 minutes before to 10 minutes after, Home asks "Did you pay someone?": Add (Quick add at that time,
+    the app recorded) or No. Checked when Nazar opens; nothing runs in the background.
 11. XP and badges are saved on the phone and never go down (tour, quests, badges); Home shows a ⚡ chip.
 
 **Tabs and screens**
@@ -114,8 +118,8 @@ the user only taps if something is wrong.
 | Activity | Transaction detail | Amount, payee with direction arrow, category, note, where it came from (bank SMS, app alert or both), original SMS and alert text | Inset grouped list, context menu |
 | Insights | Reports | Week / Month / Year spend by category, AI summary in two sentences | Segmented control, bar chart |
 | Insights | Ask | "How much on food in November?" with the answer and matching payments | Chat-style sheet, suggested questions |
-| Settings | Settings | Monthly income, month starts on (salary day), budgets, payment app alerts (Notification access), categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
-| (first run) | Onboarding | 4–5 screens: what it does, privacy + turn on bank SMS, (Android) payment app alerts, monthly income (optional), monthly budget (suggested at 70% of income) | Page dots, one big button per screen |
+| Settings | Settings | Monthly income, month starts on (salary day), budgets, payment app alerts (Notification access), money you send (Usage access), categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
+| (first run) | Onboarding | 4–6 screens: what it does, privacy + turn on bank SMS, (Android) payment app alerts, (Android) usage access, monthly income (optional), monthly budget (suggested at 70% of income) | Page dots, one big button per screen |
 | (first run) | Product tour | Gamified spotlight tour over Home and the tab bar (+20 XP a step, "Sharp Eye" badge), then a "Getting started" quests card on Home (Level 2 / "Money Master" badge). Replay from Settings → Help | Dim overlay with spotlight, XP bar, confetti once |
 
 **Where AI is used**
@@ -163,7 +167,8 @@ Declaration Form. Check the current rules for SMS-based money management before 
 mode so the app still works if SMS access is declined. Notification access (payment app alerts) also needs a
 clear in-app explanation (the onboarding step and Settings dialog) that matches the core purpose, expense
 tracking, and must be listed in the privacy policy: which apps are read (the full list above), that only payment alerts are kept,
-and that nothing leaves the phone.
+and that nothing leaves the phone. Usage access (`PACKAGE_USAGE_STATS`) needs the same: only when allowlisted
+payment apps were open is read, to ask about payments, never what was on screen, and nothing leaves the phone.
 
 **Home screen widget (Android):** Chai / food, Auto, Groceries and + Add buttons open Quick add with the
 category picked; only the amount is left to type. An iPhone widget needs a WidgetKit extension (later).
