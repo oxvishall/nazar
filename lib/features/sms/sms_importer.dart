@@ -1,6 +1,7 @@
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../data/transaction_store.dart';
+import 'payment_match.dart';
 import 'sms_parser.dart';
 
 /// One SMS as read from the phone.
@@ -34,10 +35,15 @@ class SmsImportResult {
     required this.duplicates,
     required this.ignored,
     required this.banks,
+    this.merged = 0,
   });
 
   /// Payments newly saved.
   final List<Transaction> added;
+
+  /// SMS that turned out to be payments already logged from an app
+  /// notification; the two were merged into one.
+  final int merged;
 
   /// Payments skipped because they were already known.
   final int duplicates;
@@ -63,6 +69,10 @@ class SmsImportResult {
 ///   replaces an earlier biller receipt);
 /// - another payment has the same amount and direction within 3 minutes and
 ///   neither has a reference (the plan's "merge duplicates" rule).
+///
+/// A payment already logged from a payment app notification (Google Pay,
+/// PhonePe…) is merged with its bank SMS instead (see [samePayment] and
+/// [mergeSmsWithNotification]): one payment, the bank's values, both texts.
 ///
 /// A debit and a credit that are the same money moving (own-account
 /// transfer, reversal) are both kept but left out of totals; see
@@ -96,6 +106,8 @@ class SmsImporter {
 
     final categorizer = store.categories?.categorizer;
     final added = <Transaction>[];
+    final merged = <Transaction>[];
+    final replacedNotifications = <String>{};
     final banks = <String, int>{};
     var duplicates = 0;
     var ignored = 0;
@@ -109,6 +121,7 @@ class SmsImporter {
 
     bool nearDuplicate(Transaction t) => [...known, ...added].any(
       (o) =>
+          o.source == TransactionSource.sms &&
           o.reference == null &&
           t.reference == null &&
           o.amountPaise == t.amountPaise &&
@@ -151,8 +164,29 @@ class SmsImporter {
         account: parsed.account,
         balancePaise: parsed.balancePaise,
       );
+      if (knownIds.contains(t.id)) {
+        duplicates++;
+        continue;
+      }
+      // Logged a moment ago from the payment app's notification: merge.
+      final twin = parsed.fromBiller
+          ? null
+          : closestTwin(t, [
+              for (final o in known)
+                if (o.source == TransactionSource.notification) o,
+            ]);
+      if (twin != null) {
+        final one = mergeSmsWithNotification(sms: t, notification: twin);
+        known
+          ..remove(twin)
+          ..add(one);
+        replacedNotifications.add(twin.id);
+        merged.add(one);
+        knownIds.add(one.id);
+        if (one.reference != null) knownRefs.add(refKey(one));
+        continue;
+      }
       final dupe =
-          knownIds.contains(t.id) ||
           (parsed.fromBiller && hasBankDebitFor(t, [...known, ...added])) ||
           (t.reference != null && knownRefs.contains(refKey(t))) ||
           sameText(t) ||
@@ -174,18 +208,22 @@ class SmsImporter {
     added.removeWhere((t) => replaced.contains(t.id));
     await store.removeAll(replaced.where(knownIds.contains));
 
+    final fresh = [...added, ...merged];
     final paired = {
-      for (final t in findOwnTransfers([...known, ...added], among: added))
+      for (final t in findOwnTransfers([...known, ...added], among: fresh))
         t.id: t,
     };
     final saved = [for (final t in added) paired.remove(t.id) ?? t];
-    await store.addAll(saved);
+    final mergedSaved = [for (final t in merged) paired.remove(t.id) ?? t];
+    await store.removeAll(replacedNotifications);
+    await store.addAll([...saved, ...mergedSaved]);
     if (paired.isNotEmpty) await store.updateAll(paired.values.toList());
     return SmsImportResult(
       added: saved,
       duplicates: duplicates,
       ignored: ignored,
       banks: banks,
+      merged: merged.length,
     );
   }
 }

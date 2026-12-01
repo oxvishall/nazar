@@ -1,0 +1,193 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/data/repositories/transaction_repository.dart';
+import 'package:nazar/data/transaction_store.dart';
+import 'package:nazar/features/notifications/notification_importer.dart';
+import 'package:nazar/features/notifications/notification_parser.dart';
+import 'package:nazar/features/sms/payment_match.dart';
+import 'package:nazar/features/sms/sms_importer.dart';
+
+/// The same payment arriving as a bank SMS and an app notification, in
+/// either order. Every name, number and reference is made up.
+void main() {
+  late TransactionStore store;
+  late NotificationImporter notifications;
+  late SmsImporter sms;
+
+  setUp(() async {
+    store = TransactionStore(repository: InMemoryTransactionRepository());
+    await store.load();
+    notifications = NotificationImporter(store);
+    sms = SmsImporter(store);
+  });
+
+  final t0 = DateTime(2026, 11, 20, 9, 15);
+  const gpay = 'com.google.android.apps.nbu.paisa.user';
+
+  PaymentNotification note(
+    String title, {
+    String text = '',
+    Duration after = Duration.zero,
+    String app = gpay,
+    String key = 'k1',
+  }) => PaymentNotification(
+    packageName: app,
+    key: key,
+    title: title,
+    text: text,
+    posted: t0.add(after),
+  );
+
+  SmsMessage bankSms(String body, {Duration after = Duration.zero}) =>
+      SmsMessage(sender: 'VM-HDFCBK-S', body: body, received: t0.add(after));
+
+  const smsNoName =
+      'Rs.250.00 debited from A/c XX1234 on 20-11-26 by UPI. Avl Bal Rs.9,750.00';
+
+  test(
+    'a ₹40 payment with no bank SMS is logged from the notification',
+    () async {
+      final r = await notifications.import([
+        note('₹40 paid to Raju Tea Stall'),
+      ]);
+      expect(r.added, hasLength(1));
+      final t = store.transactions.single;
+      expect(t.source, TransactionSource.notification);
+      expect(t.amountPaise, 4000);
+      expect(t.payee, 'Raju Tea Stall');
+      expect(t.app, 'Google Pay');
+      expect(t.sourceLabel, 'Google Pay notification');
+    },
+  );
+
+  test('reading the same notification again adds nothing', () async {
+    await notifications.import([note('₹40 paid to Raju Tea Stall')]);
+    final again = await notifications.import([
+      note('₹40 paid to Raju Tea Stall'),
+    ]);
+    expect(again.added, isEmpty);
+    expect(store.transactions, hasLength(1));
+  });
+
+  test('two ₹20 chais a minute apart are two payments', () async {
+    final r = await notifications.import([
+      note('₹20 paid to Raju Tea Stall', key: 'a'),
+      note(
+        '₹20 paid to Raju Tea Stall',
+        key: 'b',
+        after: const Duration(minutes: 1),
+      ),
+    ]);
+    expect(r.added, hasLength(2));
+    expect(store.transactions, hasLength(2));
+  });
+
+  group('₹250 via SMS and notification is one payment', () {
+    test('notification first, then the SMS', () async {
+      await notifications.import([note('₹250 paid to Sharma Snacks')]);
+      final r = await sms.import([
+        bankSms(smsNoName, after: const Duration(minutes: 1)),
+      ]);
+      expect(r.added, isEmpty);
+      expect(r.merged, 1);
+      final t = store.transactions.single;
+      expect(t.source, TransactionSource.sms);
+      expect(t.payee, 'Sharma Snacks'); // the SMS named no one
+      expect(t.account, '1234');
+      expect(t.balancePaise, 975000);
+      expect(t.rawSms, isNotNull);
+      expect(t.rawNotification, '₹250 paid to Sharma Snacks');
+      expect(t.sourceLabel, 'Bank SMS + Google Pay');
+    });
+
+    test('SMS first, then the notification', () async {
+      await sms.import([bankSms(smsNoName)]);
+      final r = await notifications.import([
+        note('₹250 paid to Sharma Snacks', after: const Duration(seconds: 30)),
+      ]);
+      expect(r.added, isEmpty);
+      expect(r.merged, 1);
+      final t = store.transactions.single;
+      expect(t.payee, 'Sharma Snacks');
+      expect(t.rawNotification, isNotNull);
+
+      // Re-read later (listener reconnects): still one.
+      await notifications.import([
+        note('₹250 paid to Sharma Snacks', after: const Duration(seconds: 30)),
+      ]);
+      expect(store.transactions, hasLength(1));
+    });
+
+    test('matched by UPI reference even minutes apart', () async {
+      await notifications.import([
+        note('₹250 paid to Sharma Snacks', text: 'UPI Ref 612345678901'),
+      ]);
+      await sms.import([
+        bankSms(
+          'Rs.250.00 debited from A/c XX1234 to VPA sharma@okaxis. '
+          'UPI Ref 612345678901',
+          after: const Duration(minutes: 20),
+        ),
+      ]);
+      expect(store.transactions, hasLength(1));
+    });
+
+    test('the bank app and Google Pay both notifying is one', () async {
+      await notifications.import([
+        note('₹250 paid to Sharma Snacks'),
+        note(
+          'Debit alert',
+          text: '₹250.00 debited from A/c XX1234 to Sharma Snacks',
+          app: 'com.snapwork.hdfc',
+          after: const Duration(seconds: 10),
+        ),
+      ]);
+      expect(store.transactions, hasLength(1));
+    });
+  });
+
+  group('near-duplicates that are two payments', () {
+    test('same amount, different payees', () async {
+      await notifications.import([note('₹250 paid to Sharma Snacks')]);
+      await sms.import([
+        bankSms(
+          'Rs.250.00 debited from A/c XX1234 to VPA zepto@ybl on 20-11-26',
+          after: const Duration(minutes: 1),
+        ),
+      ]);
+      expect(store.transactions, hasLength(2));
+    });
+
+    test('same amount, more than 3 minutes apart', () async {
+      await notifications.import([note('₹250 paid to Sharma Snacks')]);
+      await sms.import([bankSms(smsNoName, after: const Duration(minutes: 5))]);
+      expect(store.transactions, hasLength(2));
+    });
+
+    test('money in and money out of the same amount', () async {
+      await notifications.import([note('Rahul paid you ₹250')]);
+      await sms.import([bankSms(smsNoName)]);
+      expect(store.transactions, hasLength(2));
+    });
+
+    test('different UPI references', () async {
+      await notifications.import([
+        note('₹250 paid to Sharma Snacks', text: 'UPI Ref 612345678901'),
+      ]);
+      await sms.import([
+        bankSms(
+          'Rs.250.00 debited from A/c XX1234 to VPA sharma@okaxis. '
+          'UPI Ref 699999999999',
+        ),
+      ]);
+      expect(store.transactions, hasLength(2));
+    });
+  });
+
+  test('payee names match loosely', () {
+    expect(payeesMatch('RAJU TEA STALL', 'Raju Tea'), isTrue);
+    expect(payeesMatch('Swiggy', 'swiggy limited'), isTrue);
+    expect(payeesMatch('Amit Kumar', 'amit k'), isTrue);
+    expect(payeesMatch('Zepto', 'Sharma Snacks'), isFalse);
+  });
+}
