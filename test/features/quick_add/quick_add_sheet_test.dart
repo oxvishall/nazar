@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/app.dart';
 import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/features/quick_add/quick_add_sheet.dart';
 
 import '../../helpers.dart';
 
@@ -89,5 +90,31 @@ void main() {
       DateTime(saved.date.year, saved.date.month, saved.date.day),
       DateTime(testNow.year, testNow.month, testNow.day - 1),
     );
+  });
+
+  testWidgets('opened with a category (home screen widget), only the amount '
+      'is left to type', (tester) async {
+    final stores = await makeStores();
+    await tester.pumpWidget(
+      wrapApp(
+        stores,
+        Builder(
+          builder: (context) => CupertinoButton(
+            onPressed: () =>
+                showQuickAddSheet(context, category: Category.travel),
+            child: const Text('widget'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('widget'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField), '60');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final saved = stores.store.transactions.single;
+    expect(saved.amountPaise, 6000);
+    expect(saved.category, Category.travel);
   });
 }

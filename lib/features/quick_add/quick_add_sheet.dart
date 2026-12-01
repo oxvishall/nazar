@@ -15,14 +15,16 @@ import 'quick_add_parser.dart';
 import '../../widgets/nazar_button.dart';
 
 /// Opens the Quick add bottom sheet over the current screen, optionally
-/// filled in from [prefill] (a "Missing amount" card).
+/// filled in from [prefill] (a "Missing amount" card) or with [category]
+/// already picked (the home screen widget).
 Future<void> showQuickAddSheet(
   BuildContext context, {
   QuickAddPrefill? prefill,
+  Category? category,
 }) {
   return showCupertinoModalPopup<void>(
     context: context,
-    builder: (_) => QuickAddSheet(prefill: prefill),
+    builder: (_) => QuickAddSheet(prefill: prefill, category: category),
   );
 }
 
@@ -62,10 +64,14 @@ class QuickAddPrefill {
 /// shows an "Added" toast with Undo.
 class QuickAddSheet extends StatefulWidget {
   /// Creates the sheet.
-  const QuickAddSheet({super.key, this.prefill});
+  const QuickAddSheet({super.key, this.prefill, this.category});
 
   /// Starting amount, date and account, or null for a blank sheet.
   final QuickAddPrefill? prefill;
+
+  /// Category picked up front (from the home screen widget), or null to
+  /// guess from the words typed.
+  final Category? category;
 
   @override
   State<QuickAddSheet> createState() => _QuickAddSheetState();
@@ -87,6 +93,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
   @override
   void initState() {
     super.initState();
+    _pickedCategory = widget.category;
     final p = widget.prefill;
     if (p == null) return;
     final paise = p.amountPaise;

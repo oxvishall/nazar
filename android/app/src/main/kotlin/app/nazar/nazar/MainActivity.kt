@@ -1,21 +1,32 @@
 package app.nazar.nazar
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 /**
- * Hosts the Flutter app, the bank-SMS bridge ([SmsBridge]) and the
- * payment-app notification bridge ([NotificationBridge]).
+ * Hosts the Flutter app, the bank-SMS bridge ([SmsBridge]), the
+ * payment-app notification bridge ([NotificationBridge]) and the Quick add
+ * widget's launches ([LaunchBridge]).
  */
 class MainActivity : FlutterActivity() {
     private var sms: SmsBridge? = null
     private var notifications: NotificationBridge? = null
+    private var launch: LaunchBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sms = SmsBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         notifications = NotificationBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        launch = LaunchBridge(flutterEngine.dartExecutor.binaryMessenger).also {
+            it.handle(intent, running = false)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        launch?.handle(intent, running = true)
     }
 
     override fun onRequestPermissionsResult(
@@ -35,6 +46,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         sms?.dispose()
         notifications?.dispose()
+        launch?.dispose()
         super.onDestroy()
     }
 }

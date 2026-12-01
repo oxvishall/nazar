@@ -7,6 +7,7 @@ import '../features/insights/insights_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../core/format/currency.dart';
 import '../features/activity/transaction_detail_screen.dart';
+import '../features/quick_add/quick_add_launches.dart';
 import '../features/quick_add/quick_add_sheet.dart';
 import '../data/models/transaction.dart';
 import '../features/notifications/notification_sync.dart';
@@ -103,6 +104,10 @@ class _AppShellState extends State<AppShell>
       duration: const Duration(milliseconds: 280),
       value: 1,
     );
+    // Opened from the home screen widget: straight into Quick add.
+    QuickAddLaunches.listen((category) {
+      if (mounted) showQuickAddSheet(context, category: category);
+    });
   }
 
   @override
