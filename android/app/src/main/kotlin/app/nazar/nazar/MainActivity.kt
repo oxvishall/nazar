@@ -2,6 +2,7 @@ package app.nazar.nazar
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -14,13 +15,21 @@ class MainActivity : FlutterActivity() {
     private var sms: SmsBridge? = null
     private var notifications: NotificationBridge? = null
     private var launch: LaunchBridge? = null
+    private var restored = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Set before super: configureFlutterEngine runs inside it.
+        restored = savedInstanceState != null
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         sms = SmsBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         notifications = NotificationBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         launch = LaunchBridge(flutterEngine.dartExecutor.binaryMessenger).also {
-            it.handle(intent, running = false)
+            // A restored activity replays its old launch intent: not a tap.
+            if (!restored) it.handle(intent, running = false)
         }
     }
 

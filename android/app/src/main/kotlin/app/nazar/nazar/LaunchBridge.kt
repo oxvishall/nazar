@@ -30,7 +30,11 @@ class LaunchBridge(messenger: BinaryMessenger) {
 
     /** Records the widget's request from [intent]; [running] pushes it now. */
     fun handle(intent: Intent?, running: Boolean) {
-        val category = intent?.getStringExtra(QuickAddWidget.EXTRA_QUICK_ADD) ?: return
+        if (intent == null) return
+        // Reopened from Recents: the saved intent still has the widget's
+        // extra, but the user didn't tap the widget this time.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val category = intent.getStringExtra(QuickAddWidget.EXTRA_QUICK_ADD) ?: return
         intent.removeExtra(QuickAddWidget.EXTRA_QUICK_ADD)
         if (running) {
             channel.invokeMethod("quickAdd", category)
