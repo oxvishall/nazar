@@ -141,6 +141,49 @@ void main() {
     });
   });
 
+  group('self transfers seen only as an alert', () {
+    const phonepe = 'com.phonepe.app';
+    SmsMessage sbiCredit({Duration after = Duration.zero}) => SmsMessage(
+      sender: 'VM-SBIINB-S',
+      body:
+          'Your A/c XX5678 is credited by Rs.5,000.00 on 20-11-26 by UPI. '
+          'Avl Bal Rs.25,000.00',
+      received: t0.add(after),
+    );
+
+    void expectNoTotals() {
+      expect(store.transactions, hasLength(2));
+      expect(
+        store.transactions.every((t) => t.excluded),
+        isTrue,
+        reason: 'neither money out nor money in',
+      );
+    }
+
+    test('alert first, then the bank credit on the other account', () async {
+      final r = await notifications.import([
+        note('Self transfer of ₹5,000 successful', app: phonepe),
+      ]);
+      expect(r.added.single.excluded, isTrue);
+      expect(r.added.single.category, Category.transfer);
+      await sms.import([sbiCredit(after: const Duration(minutes: 1))]);
+      expectNoTotals();
+    });
+
+    test('bank credit first, then the alert', () async {
+      await sms.import([sbiCredit()]);
+      expect(store.transactions.single.countsAsIncome, isTrue);
+      await notifications.import([
+        note(
+          'Self transfer of ₹5,000 successful',
+          app: phonepe,
+          after: const Duration(minutes: 1),
+        ),
+      ]);
+      expectNoTotals();
+    });
+  });
+
   group('categories survive a merge', () {
     test('a category the user set on the SMS payment is kept', () async {
       await sms.import([bankSms(smsNoName)]);

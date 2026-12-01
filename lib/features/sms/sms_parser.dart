@@ -45,7 +45,13 @@ class ParsedSms {
     this.bank,
     this.balancePaise,
     this.fromBiller = false,
+    this.ownTransfer = false,
   });
+
+  /// True when the message itself says the money moved between the user's
+  /// own accounts ("Self transfer", "sent to your own account"). Such
+  /// payments are left out of totals.
+  final bool ownTransfer;
 
   /// Account balance after this payment ("Avl Bal Rs 12,340.50"), in paise,
   /// when the SMS says it. Used to spot money that left without a message.

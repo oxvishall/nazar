@@ -2,6 +2,7 @@ import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../data/transaction_store.dart';
 import '../sms/payment_match.dart';
+import '../sms/sms_importer.dart' show findOwnTransfers;
 import 'notification_parser.dart';
 import 'payment_apps.dart';
 
@@ -66,13 +67,15 @@ class NotificationImporter {
         continue;
       }
       final text = n.fullText;
-      final category =
-          categorizer?.categorize(
-            parsed.payee,
-            direction: parsed.direction,
-            text: text,
-          ) ??
-          parsed.category;
+      // A self transfer is no spending or income: keep it out of totals.
+      final category = parsed.ownTransfer
+          ? Category.transfer
+          : categorizer?.categorize(
+                  parsed.payee,
+                  direction: parsed.direction,
+                  text: text,
+                ) ??
+                parsed.category;
       final t = Transaction(
         id: n.stableId,
         amountPaise: parsed.amountPaise,
@@ -85,6 +88,7 @@ class NotificationImporter {
         bank: parsed.bank,
         account: parsed.account,
         needsReview: category == Category.other,
+        excluded: parsed.ownTransfer,
         rawNotification: text,
         app: paymentApps[n.packageName]!.name,
       );
@@ -123,6 +127,18 @@ class NotificationImporter {
       knownIds.add(t.id);
     }
 
+    // A self transfer's bank credit on the other account is not income.
+    for (final t in findOwnTransfers(
+      known,
+      among: [...added, ...updated.values],
+    )) {
+      final i = added.indexWhere((a) => a.id == t.id);
+      if (i == -1) {
+        updated[t.id] = t;
+      } else {
+        added[i] = t;
+      }
+    }
     await store.addAll(added);
     await store.updateAll(updated.values.toList());
     return NotificationImportResult(

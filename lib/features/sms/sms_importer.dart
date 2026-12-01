@@ -293,8 +293,10 @@ String smsTextKey(String body) =>
 ///
 /// A pair is the same amount in opposite directions, not already excluded,
 /// with either the same reference, or (when one has no reference) different
-/// banks within 10 minutes. When [among] is given, only pairs that include
-/// one of those payments are returned (the rest were checked before).
+/// banks within 10 minutes. A payment app's "Self transfer" alert (already
+/// left out) also takes the matching bank credit within 10 minutes with it.
+/// When [among] is given, only pairs that include one of those payments are
+/// returned (the rest were checked before).
 List<Transaction> findOwnTransfers(
   List<Transaction> all, {
   List<Transaction>? among,
@@ -341,6 +343,43 @@ List<Transaction> findOwnTransfers(
           ),
         );
       }
+      break;
+    }
+  }
+
+  // The other half of a self transfer seen only as an app alert.
+  final selfTransfers = [
+    for (final t in all)
+      if (t.source == TransactionSource.notification &&
+          t.excluded &&
+          t.category == Category.transfer)
+        t,
+  ];
+  for (final alert in selfTransfers) {
+    if (used.contains(alert.id)) continue;
+    for (final other in candidates) {
+      if (used.contains(other.id) ||
+          other.direction == alert.direction ||
+          other.amountPaise != alert.amountPaise ||
+          other.date.difference(alert.date).abs() >
+              const Duration(minutes: 10)) {
+        continue;
+      }
+      if (fresh != null &&
+          !fresh.contains(alert.id) &&
+          !fresh.contains(other.id)) {
+        continue;
+      }
+      used
+        ..add(alert.id)
+        ..add(other.id);
+      result.add(
+        other.copyWith(
+          excluded: true,
+          needsReview: false,
+          category: Category.transfer,
+        ),
+      );
       break;
     }
   }

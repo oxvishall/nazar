@@ -1,4 +1,5 @@
 import '../../data/categorize.dart';
+import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../sms/sms_importer.dart' show fnv1aHex;
 import '../sms/sms_parser.dart';
@@ -69,6 +70,24 @@ abstract final class NotificationParser {
     if (_rejects.any((r) => r.hasMatch(lower))) return null;
     final amount = SmsParser.amountIn(text);
     if (amount == null || amount <= 0) return null;
+    if (_ownTransfer.hasMatch(lower)) {
+      final direction = _credit.hasMatch(lower)
+          ? Direction.credit
+          : Direction.debit;
+      return ParsedSms(
+        amountPaise: amount,
+        direction: direction,
+        payee: 'Self transfer',
+        date: n.posted,
+        channel: PaymentChannel.upi,
+        category: Category.transfer,
+        confident: true,
+        account: SmsParser.accountIn(text),
+        reference: _reference(text),
+        bank: app.bank ?? SmsParser.bankName('', text),
+        ownTransfer: true,
+      );
+    }
     final direction = _direction(lower);
     if (direction == null) return null;
 
@@ -114,6 +133,12 @@ abstract final class NotificationParser {
     RegExp(r'\bmandate\b|auto ?pay (set|created|registered|activated)'),
     RegExp(r'\border\b|\bshipped\b|\bdelivered\b|\barriving\b'),
   ];
+
+  /// Money moved between the user's own accounts.
+  static final _ownTransfer = RegExp(
+    r'\bself[- ]?transfer\b|\b(sent|paid|transferred|moved) to (self|your own)\b'
+    r'|\bown (bank )?account\b|\bbetween your (own )?accounts\b',
+  );
 
   static final _credit = RegExp(
     r'\b(paid|sent) you\b|\byou(.ve| have)? received\b'

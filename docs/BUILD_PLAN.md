@@ -99,7 +99,8 @@ the user only taps if something is wrong.
     reads payment app alerts once the user allows Notification access, only from: Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, MobiKwik, Freecharge, CRED, super.money, Navi and the HDFC, SBI (YONO, BHIM SBI Pay), ICICI, Axis, Kotak and IDFC FIRST bank apps
     (the list in `lib/features/notifications/payment_apps.dart`; keep this line in step with it). A payment seen as both an SMS and an alert is logged once (same UPI reference, or
     same amount and direction within 3 minutes with matching payees); the bank's values win and the app's
-    payee fills in a missing name. When a bank SMS balance drops more than the logged payments explain,
+    payee fills in a missing name. A "Self transfer" alert, and the bank credit it
+    caused on the user's other account, are left out of totals. When a bank SMS balance drops more than the logged payments explain,
     Home shows a "Missing amount" card: add as expense, it was cash, or ignore. Never added automatically.
 11. XP and badges are saved on the phone and never go down (tour, quests, badges); Home shows a ⚡ chip.
 

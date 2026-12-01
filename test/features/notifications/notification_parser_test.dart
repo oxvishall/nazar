@@ -108,6 +108,27 @@ void main() {
     });
   });
 
+  group('own-account transfers', () {
+    for (final (title, text) in [
+      ('Self transfer of ₹5,000 successful', 'HDFC Bank ••1234 to SBI ••5678'),
+      ('Money sent', '₹5,000 sent to self, from HDFC Bank ••1234'),
+      ('Transfer successful', '₹5,000 transferred to your own account'),
+    ]) {
+      test(title, () {
+        final p = parse(title, text, app: phonepe)!;
+        expect(p.ownTransfer, isTrue);
+        expect(p.amountPaise, 500000);
+        expect(p.direction, Direction.debit);
+        expect(p.payee, 'Self transfer');
+        expect(p.category, Category.transfer);
+      });
+    }
+
+    test('an ordinary payment is not one', () {
+      expect(parse('₹40 paid to Raju Tea Stall', '')!.ownTransfer, isFalse);
+    });
+  });
+
   group('not payments', () {
     for (final (title, text) in [
       ('Rahul requested ₹500', 'Tap to pay'),
