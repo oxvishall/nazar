@@ -1,0 +1,119 @@
+package app.nazar.nazar
+
+import android.app.Notification
+import android.content.Context
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Reads payment notifications from UPI and bank apps (Google Pay, PhonePe,
+ * Paytm…), for small payments the bank sends no SMS about.
+ *
+ * Only apps in [PAYMENT_APPS] are looked at, and only notifications that
+ * mention an amount are kept, in a small private queue on the phone until
+ * the app reads them ([take]). Nothing else is stored and nothing leaves
+ * the phone. The Dart side (lib/features/notifications) decides which ones
+ * are payments; the rest are dropped.
+ */
+class PaymentNotificationListener : NotificationListenerService() {
+
+    companion object {
+        /**
+         * Package names of payment apps. Keep in sync with `paymentApps` in
+         * lib/features/notifications/payment_apps.dart.
+         */
+        val PAYMENT_APPS = setOf(
+            "com.google.android.apps.nbu.paisa.user", // Google Pay
+            "com.phonepe.app",
+            "net.one97.paytm",
+            "in.org.npci.upiapp", // BHIM
+            "in.amazon.mShop.android.shopping", // Amazon Pay
+            "com.mobikwik_new",
+            "com.freecharge.android",
+            "com.dreamplug.androidapp", // CRED
+            "money.super.payments",
+            "com.naviapp",
+            "com.snapwork.hdfc", // HDFC Bank
+            "com.sbi.lotusintouch", // YONO SBI
+            "com.sbi.upi", // BHIM SBI Pay
+            "com.csam.icici.bank.imobile", // ICICI iMobile
+            "com.axis.mobile",
+            "com.msf.kbank.mobile", // Kotak
+            "com.idfcfirstbank.optimus",
+        )
+
+        private val MONEY = Regex("(₹|\\brs\\.?|\\binr)\\s*\\d", RegexOption.IGNORE_CASE)
+        private const val PREFS = "nazar_payment_notifications"
+        private const val KEY = "queue"
+        private const val MAX = 300
+
+        /** Called (on any thread) after a notification is queued. */
+        @Volatile
+        var onQueued: (() -> Unit)? = null
+
+        /** Queued notifications, oldest first; the queue is emptied. */
+        @Synchronized
+        fun take(context: Context): List<Map<String, Any>> {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val array = JSONArray(prefs.getString(KEY, "[]"))
+            prefs.edit().remove(KEY).apply()
+            return (0 until array.length()).map { i ->
+                val o = array.getJSONObject(i)
+                mapOf(
+                    "package" to o.getString("package"),
+                    "key" to o.getString("key"),
+                    "title" to o.getString("title"),
+                    "text" to o.getString("text"),
+                    "posted" to o.getLong("posted"),
+                )
+            }
+        }
+
+        @Synchronized
+        private fun enqueue(context: Context, item: JSONObject) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val array = JSONArray(prefs.getString(KEY, "[]"))
+            array.put(item)
+            // Keep the newest MAX if the app isn't opened for a long time.
+            val start = maxOf(0, array.length() - MAX)
+            val kept = JSONArray()
+            for (i in start until array.length()) kept.put(array.get(i))
+            prefs.edit().putString(KEY, kept.toString()).apply()
+        }
+    }
+
+    override fun onListenerConnected() {
+        // Payments notified before access was granted, still in the shade.
+        runCatching { activeNotifications?.forEach { handle(it) } }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        handle(sbn)
+    }
+
+    private fun handle(sbn: StatusBarNotification) {
+        if (sbn.packageName !in PAYMENT_APPS) return
+        val n = sbn.notification ?: return
+        if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val extras = n.extras ?: return
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+        val text = (
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+            )?.toString() ?: ""
+        if (!MONEY.containsMatchIn("$title $text")) return
+        val posted = if (n.`when` > 0) n.`when` else sbn.postTime
+        enqueue(
+            applicationContext,
+            JSONObject()
+                .put("package", sbn.packageName)
+                .put("key", sbn.key ?: "")
+                .put("title", title)
+                .put("text", text)
+                .put("posted", posted),
+        )
+        onQueued?.invoke()
+    }
+}
