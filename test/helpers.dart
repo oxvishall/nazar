@@ -8,6 +8,7 @@ import 'package:nazar/data/models/transaction.dart';
 import 'package:nazar/data/repositories/transaction_repository.dart';
 import 'package:nazar/data/settings_store.dart';
 import 'package:nazar/data/transaction_store.dart';
+import 'package:nazar/features/app_usage/usage_source.dart';
 import 'package:nazar/features/notifications/notification_parser.dart';
 import 'package:nazar/features/notifications/notification_source.dart';
 import 'package:nazar/features/notifications/notification_sync.dart';
@@ -90,6 +91,36 @@ class FakeNotificationSource implements NotificationSource {
 
   @override
   Stream<void> get changes => _changes.stream;
+}
+
+/// In-memory stand-in for Android's record of when payment apps were open.
+class FakeUsageSource implements UsageSource {
+  /// Whether the user allowed Usage access.
+  bool access = false;
+
+  /// Payment apps coming and going.
+  final log = <UsageEvent>[];
+
+  /// Times the app opened Usage access.
+  int settingsOpened = 0;
+
+  /// Records [packageName] open from [start] to [end].
+  void open(String packageName, DateTime start, DateTime end) => log.addAll([
+    UsageEvent(packageName: packageName, start: true, time: start),
+    UsageEvent(packageName: packageName, start: false, time: end),
+  ]);
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<bool> hasAccess() async => access;
+
+  @override
+  Future<void> openAccessSettings() async => settingsOpened++;
+
+  @override
+  Future<List<UsageEvent>> events({required DateTime since}) async => [...log];
 }
 
 /// In-memory stand-in for the phone's SMS.
