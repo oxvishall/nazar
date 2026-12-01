@@ -43,8 +43,13 @@ class ParsedSms {
     this.account,
     this.reference,
     this.bank,
+    this.balancePaise,
     this.fromBiller = false,
   });
+
+  /// Account balance after this payment ("Avl Bal Rs 12,340.50"), in paise,
+  /// when the SMS says it. Used to spot money that left without a message.
+  final int? balancePaise;
 
   /// True when this came from a biller's own receipt (Vi, Airtel, Jio…)
   /// rather than the bank. It counts as money out until the bank's debit
@@ -161,9 +166,10 @@ abstract final class SmsParser {
       channel: channel,
       category: category,
       confident: found != null && parsedDate != null,
-      account: _account(text),
+      account: accountIn(text),
       reference: _reference(text),
       bank: bankName(sender, text),
+      balancePaise: balanceIn(text),
     );
   }
 
@@ -425,6 +431,31 @@ abstract final class SmsParser {
     caseSensitive: false,
   );
 
+  /// First currency amount in [text] that isn't a balance or limit, in
+  /// paise. Shared with the payment-app notification parser.
+  static int? amountIn(String text) => _amount(text);
+
+  /// Balance after the payment: "Avl Bal Rs.12,340.50", "Available balance
+  /// is INR 5,000", "Bal:1234.00". Limits ("Avl Lmt") are not balances.
+  static int? balanceIn(String text) {
+    for (final r in _balances) {
+      final m = r.firstMatch(text);
+      if (m != null) return _toPaise(m.group(1)!);
+    }
+    return null;
+  }
+
+  static final _balances = [
+    RegExp(
+      r'\b(?:bal|balance)\b[^₹\d]{0,30}?(?:\brs\.?|\binr|₹)\s*([\d,]+(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'\b(?:bal|balance)\b\s*(?:is\s*)?[:-]\s*([\d,]+(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    ),
+  ];
+
   /// First currency amount that isn't a balance or limit, in paise.
   static int? _amount(String text) {
     for (final m in _money.allMatches(text)) {
@@ -570,14 +601,16 @@ abstract final class SmsParser {
 
   static final _accounts = [
     RegExp(
-      r'(?:a/?c|acct|account|card|ac)\b[^0-9x*]{0,14}[x*]+\s*(\d{3,6})',
+      r'(?:a/?c|acct|account|card|ac)\b[^0-9x*•]{0,14}[x*•]+\s*(\d{3,6})',
       caseSensitive: false,
     ),
     RegExp(r'card (?:no\.? |ending )?(\d{4})\b', caseSensitive: false),
-    RegExp(r'[x*]{2,}(\d{3,6})\b', caseSensitive: false),
+    RegExp(r'[x*•]{2,}\s?(\d{3,6})\b', caseSensitive: false),
   ];
 
-  static String? _account(String text) {
+  /// Last digits of the account or card in [text] ("A/c XX1234",
+  /// "card ending 4821", "HDFC ••1234"), or null.
+  static String? accountIn(String text) {
     for (final r in _accounts) {
       final m = r.firstMatch(text);
       if (m != null) {

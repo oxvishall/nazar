@@ -555,4 +555,59 @@ void main() {
       expect(p.amountPaise, 53218);
     });
   });
+
+  group('balance after the payment', () {
+    int? balance(String body) => parse('VM-HDFCBK-S', body)?.balancePaise;
+
+    test('Avl Bal with currency', () {
+      expect(
+        balance(
+          'Rs.450.00 debited from A/c XX1234 on 14-10-26 to VPA '
+          'raju.tea@okaxis. Avl Bal Rs.12,340.50',
+        ),
+        1234050,
+      );
+    });
+
+    test('Available balance is INR', () {
+      expect(
+        balance(
+          'INR 2,000.00 credited to your A/c XX1234 on 14-10-26. '
+          'Available balance is INR 5,000.00',
+        ),
+        500000,
+      );
+    });
+
+    test('Bal: without a currency', () {
+      expect(
+        balance(
+          'Rs 120 debited from a/c **1234 UPI Ref 612345678901. Bal:880.00',
+        ),
+        88000,
+      );
+    });
+
+    test('the amount is never taken as the balance, nor a card limit', () {
+      final p = parse(
+        'AX-SBICRD-S',
+        'Rs.799 spent on SBI Card ending 4821 at NETFLIX on 14/10/26. '
+            'Avl Lmt Rs.45,000',
+      );
+      expect(p!.amountPaise, 79900);
+      expect(p.balancePaise, isNull);
+    });
+
+    test('no balance in the SMS', () {
+      expect(
+        balance('Sent Rs.232.00 From HDFC Bank A/C *4821 To RAJU On 14/10/26'),
+        isNull,
+      );
+    });
+
+    test('account written as ••1234', () {
+      expect(SmsParser.accountIn('Paid from HDFC Bank ••1234'), '1234');
+      expect(SmsParser.accountIn('A/c XX5678 debited'), '5678');
+    });
+  });
 }
