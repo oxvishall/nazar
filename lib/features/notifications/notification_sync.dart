@@ -29,6 +29,10 @@ class NotificationSync extends ChangeNotifier with WidgetsBindingObserver {
   bool _hasAccess = false;
   bool _draining = false;
 
+  /// Set when a drain was asked for while one was running: run again
+  /// after it, so that alert isn't left waiting for the next resume.
+  ({bool live})? _again;
+
   /// Called with payments logged from notifications that arrived while the
   /// app was open.
   void Function(List<Transaction> added)? onNewPayments;
@@ -66,9 +70,13 @@ class NotificationSync extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> openAccessSettings() => source.openAccessSettings();
 
   /// Logs queued notifications. [live] ones are reported to
-  /// [onNewPayments].
+  /// [onNewPayments]. Asked for while one is running, it runs again right
+  /// after.
   Future<NotificationImportResult?> drain({bool live = false}) async {
-    if (_draining) return null;
+    if (_draining) {
+      _again = (live: live || (_again?.live ?? false));
+      return null;
+    }
     _draining = true;
     try {
       final pending = await source.pending();
@@ -84,6 +92,9 @@ class NotificationSync extends ChangeNotifier with WidgetsBindingObserver {
       return null;
     } finally {
       _draining = false;
+      final again = _again;
+      _again = null;
+      if (again != null) unawaited(drain(live: again.live));
     }
   }
 

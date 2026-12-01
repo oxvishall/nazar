@@ -74,6 +74,28 @@ void main() {
     expect(source.queue, isEmpty);
     expect(stores.store.transactions.single.payee, 'Raju Tea Stall');
   });
+
+  test(
+    'an alert arriving while others are being saved is logged too',
+    () async {
+      final stores = await makeStores();
+      final sync = stores.notifications;
+      final source = stores.notificationSource..access = true;
+      final live = <Transaction>[];
+      sync.onNewPayments = live.addAll;
+      await sync.start();
+
+      source.queue.add(paid('Paid ₹40 to Raju Tea Stall'));
+      final first = sync.drain(live: true);
+      // Arrives mid-save: its event's drain is skipped, then re-run.
+      source.post(paid('Paid ₹60 to Ramesh Auto', key: 'k2'));
+      await first;
+      await pumpEventQueue();
+      expect(stores.store.transactions, hasLength(2));
+      expect(live.map((t) => t.payee), contains('Ramesh Auto'));
+      sync.dispose();
+    },
+  );
 }
 
 /// A database that can't be written to.
