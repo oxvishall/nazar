@@ -25,15 +25,18 @@ lib/
     app_shell.dart              4 tabs in an IndexedStack (own navigators), fade-through on switch
     glass_tab_bar.dart          Floating liquid-glass tab bar with centre + for Quick add (same on Android and iOS)
   features/
-    home/                       Dashboard: greeting + live logo (no title), month total, ring, week chart, latest
+    home/                       Dashboard: greeting + live logo (no title), month total, ring, week chart, latest,
+                                nudges, "Missing amount" cards (balance_gaps.dart)
     activity/                   Transactions list (filters, swipe, context menu) + transaction detail
     insights/                   Reports (Week / Month / Year by category, vs previous period)
-    quick_add/                  Quick add sheet + rule-based phrase parser
+    quick_add/                  Quick add sheet + rule-based phrase parser + home screen widget launches
     review/                     Card-by-card review of payments that need a category check
     export/                     Export report model + Excel/PDF builders + share (Settings → Export)
     intro/                      Animated logo played once at launch
     categories/                 Categories screen, editor (custom categories), applyCategory (learn + toast)
-    sms/                        Bank SMS: parser, importer (de-dup), sync service, Android source, Settings UI
+    sms/                        Bank SMS: parser, importer (de-dup), SMS ↔ notification matching, sync service,
+                                Android source, Settings UI
+    notifications/              Payment app alerts (Android): allowlist, parser, importer, sync, Settings UI
     settings/                   Appearance, budget, about
   widgets/                      Shared widgets: rows, tiles, Pressable, AnimatedRupees, FadeSlideIn,
                                 toast, NazarEye (live logo), ThemeReveal
@@ -71,6 +74,30 @@ When parser rules improve, bump `_categorizerVersion` in `main.dart`: on upgrade
 scanned once more. Totals always go through `Transaction.countsAsSpend` / `countsAsIncome`, which leave out
 payments marked `excluded` (schema 4).
 
+## Payment app alerts and missing money
+
+Banks skip SMS for small UPI payments (HDFC: debits under ₹100), so three on-device layers fill the gap:
+
+```
+PaymentNotificationListener.kt (allowlisted payment apps only, only alerts with an amount; private queue)
+   → NotificationBridge.kt → PlatformNotificationSource → NotificationSync (launch, resume, live)
+   → NotificationImporter (NotificationParser, reusing SmsParser + Categorizer) → TransactionStore
+```
+
+1. **Alerts.** `paymentApps` (Dart) and `PAYMENT_APPS` (Kotlin) list the only packages read; keep them in
+   sync. Nothing outside the list is stored; alerts that aren't payments are dropped when read.
+2. **One payment, two sources.** `lib/features/sms/payment_match.dart`: same UPI reference and direction,
+   or same amount and direction within 3 minutes with look-alike payees (or one unnamed). Both importers
+   merge instead of adding (`mergeSmsWithNotification`: the bank's values, the app's payee if the SMS had
+   none, both texts kept). Same-app alerts a minute apart stay two payments.
+3. **Balance gaps.** Bank SMS balances (schema 5: `account`, `balancePaise`) are compared in order per
+   account (`findBalanceGaps`); a drop of more than ₹1 beyond the logged payments shows a "Missing amount"
+   card on Home. Nothing is added without a tap; Ignore is remembered in `SettingsStore.dismissedGaps`.
+
+Fallback: the Android home screen widget (`QuickAddWidget.kt` → `LaunchBridge.kt` → `QuickAddLaunches`)
+opens Quick add with a category picked. iPhone can't read other apps' alerts; it relies on balance gaps
+from Shortcut-forwarded SMS and Quick add.
+
 The parser is pure Dart (`lib/features/sms/sms_parser.dart`) and fully unit-tested; add a test case for every
 new bank format before changing a rule. The raw SMS is stored with the payment (on device only) so the user
 can see what was parsed.
@@ -91,7 +118,7 @@ can see what was parsed.
 | share_plus | System share sheet to save or send an export |
 | path_provider | Temporary folder for export files |
 | drift, drift_flutter (+ drift_dev, build_runner) | On-device SQLite database for payments |
-| androidx.core (Android) | Permission helpers for the SMS bridge |
+| androidx.core (Android) | Permission helpers for the SMS bridge, Notification access check |
 
 No state-management package: `ChangeNotifier` + `InheritedNotifier` is enough at this size.
 
@@ -118,6 +145,7 @@ Build order from the plan:
   - [x] Money in / out everywhere (red ↗ / green ↙ arrows), monthly income on Home, automatic "not counted"
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option
+  - [x] Small payments without SMS: payment app alerts, SMS ↔ alert de-dup, balance gap cards, Quick add widget
   - [x] 19 built-in categories, custom categories (with required description), learning from corrections
   - [x] Browse previous months (Activity chips) and periods (Insights navigator)
 - [ ] 2. SMS on Android

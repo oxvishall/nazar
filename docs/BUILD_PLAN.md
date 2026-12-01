@@ -95,7 +95,13 @@ the user only taps if something is wrong.
    card to count, and money "credited to" a biller is never money in. An SMS delivered twice is logged once.
 9. Money month: the user can start months on their salary day (1st–28th). Home, budget, income, nudges,
    Insights' Month and Export's This/Last month all follow it; Export also has custom dates.
-10. XP and badges are saved on the phone and never go down (tour, quests, badges); Home shows a ⚡ chip.
+10. Small payments with no SMS (banks skip them, e.g. HDFC under ₹100; UPI Lite): on Android Nazar also
+    reads payment app alerts (Google Pay, PhonePe, Paytm, BHIM, bank apps only) once the user allows
+    Notification access. A payment seen as both an SMS and an alert is logged once (same UPI reference, or
+    same amount and direction within 3 minutes with matching payees); the bank's values win and the app's
+    payee fills in a missing name. When a bank SMS balance drops more than the logged payments explain,
+    Home shows a "Missing amount" card: add as expense, it was cash, or ignore. Never added automatically.
+11. XP and badges are saved on the phone and never go down (tour, quests, badges); Home shows a ⚡ chip.
 
 **Tabs and screens**
 
@@ -104,11 +110,11 @@ the user only taps if something is wrong.
 | Home | Dashboard | This month's total in large type, budget ring, money in / money out, what's left of the monthly income (can go below zero), 7-day chart, then "Nazar noticed" tiles designed per kind (heads up, nice, tip, fun fact; rule-based on device), 5 latest payments, all over a soft illustrated backdrop, "Needs review" chip | Large title, card, swipeable cards, list tiles |
 | Home | Quick add (+ button) | One field: type or speak "200 petrol"; Paid / Received switch; Today / Yesterday / pick a date; AI fills amount and category | Bottom sheet, mic button, date wheel, haptic on save |
 | Activity | Transactions | Payments grouped by day (out and in per day), search, filter by category and by money out / money in | Search field, segmented control, swipe left = change category, swipe right = delete |
-| Activity | Transaction detail | Amount, payee with direction arrow, category, note, original SMS | Inset grouped list, context menu |
+| Activity | Transaction detail | Amount, payee with direction arrow, category, note, where it came from (bank SMS, app alert or both), original SMS and alert text | Inset grouped list, context menu |
 | Insights | Reports | Week / Month / Year spend by category, AI summary in two sentences | Segmented control, bar chart |
 | Insights | Ask | "How much on food in November?" with the answer and matching payments | Chat-style sheet, suggested questions |
-| Settings | Settings | Monthly income, month starts on (salary day), budgets, categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
-| (first run) | Onboarding | 4 screens: what it does, privacy + turn on bank SMS, monthly income (optional), monthly budget (suggested at 70% of income) | Page dots, one big button per screen |
+| Settings | Settings | Monthly income, month starts on (salary day), budgets, payment app alerts (Notification access), categories, banks detected, iPhone Shortcut setup, export to Excel/PDF, privacy, backup | Inset grouped list, switches |
+| (first run) | Onboarding | 4–5 screens: what it does, privacy + turn on bank SMS, (Android) payment app alerts, monthly income (optional), monthly budget (suggested at 70% of income) | Page dots, one big button per screen |
 | (first run) | Product tour | Gamified spotlight tour over Home and the tab bar (+20 XP a step, "Sharp Eye" badge), then a "Getting started" quests card on Home (Level 2 / "Money Master" badge). Replay from Settings → Help | Dim overlay with spotlight, XP bar, confetti once |
 
 **Where AI is used**
@@ -153,7 +159,13 @@ iCloud backup) are turned off for Nazar, so payments never leave the phone silen
 
 **Play Store note:** Google only allows SMS access for certain uses and asks apps to fill in a Permissions
 Declaration Form. Check the current rules for SMS-based money management before publishing, and keep a manual
-mode so the app still works if SMS access is declined.
+mode so the app still works if SMS access is declined. Notification access (payment app alerts) also needs a
+clear in-app explanation (the onboarding step and Settings dialog) that matches the core purpose, expense
+tracking, and must be listed in the privacy policy: which apps are read, that only payment alerts are kept,
+and that nothing leaves the phone.
+
+**Home screen widget (Android):** Chai / food, Auto, Groceries and + Add buttons open Quick add with the
+category picked; only the amount is left to type. An iPhone widget needs a WidgetKit extension (later).
 
 **Running costs (approximate; check current pricing)**
 

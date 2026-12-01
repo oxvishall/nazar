@@ -117,6 +117,10 @@ flutter run
 - Never log raw SMS or amounts to the console in release builds.
 - SMS: only business senders (IDs containing letters) may be read; never read or store personal SMS.
   New parser rules need a test with a made-up example of that bank's format first.
+- Notifications: only apps in `paymentApps` / `PAYMENT_APPS` (keep both lists in sync) are read, and only
+  alerts mentioning an amount are queued; never add chat or social apps. Alerts that aren't payments are
+  dropped, never stored. New formats need a made-up test in `notification_parser_test.dart` first.
+- Balance gaps never create payments on their own; the user always chooses.
 
 ## Keeping docs current
 
