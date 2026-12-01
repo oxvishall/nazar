@@ -111,12 +111,6 @@ void main() {
       final t = store.transactions.single;
       expect(t.payee, 'Sharma Snacks');
       expect(t.rawNotification, isNotNull);
-
-      // Re-read later (listener reconnects): still one.
-      await notifications.import([
-        note('₹250 paid to Sharma Snacks', after: const Duration(seconds: 30)),
-      ]);
-      expect(store.transactions, hasLength(1));
     });
 
     test('matched by UPI reference even minutes apart', () async {
@@ -195,6 +189,50 @@ void main() {
       await sms.import([bankSms(smsNoName)]);
       expect(store.transactions, hasLength(2));
     });
+
+    test('two ₹150 payments: both SMS first, then both alerts', () async {
+      await sms.import([
+        bankSms('Rs.150.00 debited from A/c XX1234. UPI Ref 611111111111'),
+        bankSms(
+          'Rs.150.00 debited from A/c XX1234. UPI Ref 622222222222',
+          after: const Duration(minutes: 2),
+        ),
+      ]);
+      expect(store.transactions, hasLength(2));
+      // The second alert is closer in time to the first SMS, which the first
+      // alert already took: it must pair with the second SMS.
+      await notifications.import([
+        note('₹150 paid to Sharma Snacks', key: 'a'),
+        note(
+          '₹150 paid to Sharma Snacks',
+          key: 'b',
+          after: const Duration(seconds: 50),
+        ),
+      ]);
+      expect(store.transactions, hasLength(2));
+      expect(
+        store.transactions.every((t) => t.rawNotification != null),
+        isTrue,
+      );
+    });
+
+    test(
+      'one SMS, two same-app alerts: the second is its own payment',
+      () async {
+        await sms.import([
+          bankSms('Rs.150.00 debited from A/c XX1234 by UPI.'),
+        ]);
+        await notifications.import([
+          note('₹150 paid to Sharma Snacks', key: 'a'),
+          note(
+            '₹150 paid to Sharma Snacks',
+            key: 'b',
+            after: const Duration(minutes: 1),
+          ),
+        ]);
+        expect(store.transactions, hasLength(2));
+      },
+    );
 
     test('different UPI references', () async {
       await notifications.import([

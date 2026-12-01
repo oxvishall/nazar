@@ -29,10 +29,12 @@ class NotificationImportResult {
 /// Turns payment app notifications into payments, without duplicates.
 ///
 /// - The same notification read twice is skipped (same
-///   [PaymentNotification.stableId], or the same text already merged into a
-///   bank SMS payment within 10 minutes).
-/// - A bank SMS payment for the same money ([samePayment]) gets the
-///   notification merged in rather than a second payment.
+///   [PaymentNotification.stableId]). The Android listener also never
+///   queues one notification twice, which covers alerts already merged
+///   into a bank SMS payment.
+/// - A bank SMS payment for the same money ([samePayment]) that has no
+///   alert yet gets the notification merged in rather than a second
+///   payment.
 /// - Another app's notification about the same payment (Google Pay and the
 ///   bank's app both notifying) is skipped.
 /// - Two notifications from the same app with the same amount a minute
@@ -64,16 +66,6 @@ class NotificationImporter {
         continue;
       }
       final text = n.fullText;
-      final alreadyMerged = known.any(
-        (o) =>
-            o.source == TransactionSource.sms &&
-            o.rawNotification == text &&
-            o.date.difference(n.posted).abs() <= const Duration(minutes: 10),
-      );
-      if (alreadyMerged) {
-        ignored++;
-        continue;
-      }
       final category =
           categorizer?.categorize(
             parsed.payee,
@@ -97,31 +89,38 @@ class NotificationImporter {
         app: paymentApps[n.packageName]!.name,
       );
 
-      final twin = closestTwin(t, [
+      // 1. The bank's SMS for it, not yet merged with an alert.
+      final sms = closestTwin(t, [
         for (final o in known)
-          // Another app's notice about it, or the bank's SMS.
-          if (o.source == TransactionSource.sms ||
-              (o.source == TransactionSource.notification &&
-                  (o.app != t.app ||
-                      (o.reference != null && o.reference == t.reference))))
-            o,
+          if (o.source == TransactionSource.sms && o.rawNotification == null) o,
       ]);
-      if (twin == null) {
-        added.add(t);
-        known.add(t);
-        knownIds.add(t.id);
-      } else if (twin.source == TransactionSource.sms &&
-          twin.rawNotification == null) {
+      if (sms != null) {
         final one = mergeSmsWithNotification(
-          sms: twin,
+          sms: sms,
           notification: t,
           smsWasSaved: true,
         );
         updated[one.id] = one;
-        known[known.indexOf(twin)] = one;
-      } else {
-        ignored++;
+        known[known.indexOf(sms)] = one;
+        continue;
       }
+      // 2. Another app's alert about the same payment (Google Pay and the
+      // bank's app), alone or already merged. The same app's alert with
+      // the same amount is another payment, unless the reference matches.
+      final otherApp = closestTwin(t, [
+        for (final o in known)
+          if (o.rawNotification != null &&
+              (o.app != t.app ||
+                  (o.reference != null && o.reference == t.reference)))
+            o,
+      ]);
+      if (otherApp != null) {
+        ignored++;
+        continue;
+      }
+      added.add(t);
+      known.add(t);
+      knownIds.add(t.id);
     }
 
     await store.addAll(added);
