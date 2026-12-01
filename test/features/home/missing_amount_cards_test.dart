@@ -1,0 +1,93 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/data/models/category.dart';
+import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/features/home/home_screen.dart';
+
+import '../../helpers.dart';
+
+/// Made-up account and balances.
+void main() {
+  Transaction sms(String id, int rupees, DateTime at, int balance) =>
+      Transaction(
+        id: id,
+        amountPaise: rupees * 100,
+        payee: 'Payee $id',
+        category: Category.groceries,
+        date: at,
+        source: TransactionSource.sms,
+        bank: 'HDFC Bank',
+        account: '1234',
+        balancePaise: balance * 100,
+      );
+
+  // Yesterday 10 AM: ₹10,000 left. Today 11 AM: ₹300 paid, ₹9,580 left, so
+  // ₹120 went somewhere Nazar didn't see.
+  final yesterday = testNow.subtract(const Duration(hours: 26));
+  final today = testNow.subtract(const Duration(hours: 1));
+
+  Future<TestStores> pumpHome(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(1170, 5000)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final stores = await makeStores(
+      transactions: [
+        sms('a', 500, yesterday, 10000),
+        sms('b', 300, today, 9580),
+      ],
+    );
+    await tester.pumpWidget(wrapApp(stores, const HomeScreen()));
+    await tester.pumpAndSettle();
+    return stores;
+  }
+
+  testWidgets('shows the missing amount and adds it as an expense', (
+    tester,
+  ) async {
+    final stores = await pumpHome(tester);
+    expect(find.text('₹120 unaccounted'), findsOneWidget);
+    expect(
+      find.text('On HDFC Bank XX1234 since yesterday. Add it?'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Add as expense'));
+    await tester.pumpAndSettle();
+    // Quick add opens with the amount filled in; the user names it.
+    expect(find.textContaining('What was it?'), findsOneWidget);
+    await tester.enterText(find.byType(CupertinoTextField), '120 chai');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final added = stores.store.transactions.firstWhere(
+      (t) => t.source == TransactionSource.manual,
+    );
+    expect(added.amountPaise, 12000);
+    expect(added.account, '1234');
+    expect(added.date, today);
+    expect(find.text('₹120 unaccounted'), findsNothing);
+  });
+
+  testWidgets('"It was cash" logs a cash withdrawal', (tester) async {
+    final stores = await pumpHome(tester);
+    await tester.tap(find.text('It was cash'));
+    await tester.pumpAndSettle();
+    final cash = stores.store.transactions.firstWhere(
+      (t) => t.source == TransactionSource.manual,
+    );
+    expect(cash.category, Category.cash);
+    expect(cash.amountPaise, 12000);
+    expect(find.text('₹120 unaccounted'), findsNothing);
+  });
+
+  testWidgets('Ignore hides it for good, adding nothing', (tester) async {
+    final stores = await pumpHome(tester);
+    await tester.tap(find.text('Ignore'));
+    await tester.pumpAndSettle();
+    expect(find.text('₹120 unaccounted'), findsNothing);
+    expect(stores.store.transactions, hasLength(2));
+    expect(stores.settings.dismissedGaps, hasLength(1));
+  });
+}

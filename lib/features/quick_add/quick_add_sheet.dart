@@ -14,12 +14,44 @@ import '../../widgets/toast.dart';
 import 'quick_add_parser.dart';
 import '../../widgets/nazar_button.dart';
 
-/// Opens the Quick add bottom sheet over the current screen.
-Future<void> showQuickAddSheet(BuildContext context) {
+/// Opens the Quick add bottom sheet over the current screen, optionally
+/// filled in from [prefill] (a "Missing amount" card).
+Future<void> showQuickAddSheet(
+  BuildContext context, {
+  QuickAddPrefill? prefill,
+}) {
   return showCupertinoModalPopup<void>(
     context: context,
-    builder: (_) => const QuickAddSheet(),
+    builder: (_) => QuickAddSheet(prefill: prefill),
   );
+}
+
+/// What Quick add starts with when opened for money that left a bank
+/// account without a message.
+class QuickAddPrefill {
+  /// Creates a prefill.
+  const QuickAddPrefill({
+    required this.amountPaise,
+    required this.date,
+    required this.hint,
+    this.bank,
+    this.account,
+  });
+
+  /// Amount to start with.
+  final int amountPaise;
+
+  /// When it happened.
+  final DateTime date;
+
+  /// Line shown under the title ("Left HDFC Bank XX1234 since yesterday").
+  final String hint;
+
+  /// Bank the money left, saved on the payment.
+  final String? bank;
+
+  /// Account digits, saved on the payment (closes the card).
+  final String? account;
 }
 
 /// Bottom sheet with one field: type "200 petrol" and the app fills in the
@@ -30,7 +62,10 @@ Future<void> showQuickAddSheet(BuildContext context) {
 /// shows an "Added" toast with Undo.
 class QuickAddSheet extends StatefulWidget {
   /// Creates the sheet.
-  const QuickAddSheet({super.key});
+  const QuickAddSheet({super.key, this.prefill});
+
+  /// Starting amount, date and account, or null for a blank sheet.
+  final QuickAddPrefill? prefill;
 
   @override
   State<QuickAddSheet> createState() => _QuickAddSheetState();
@@ -48,6 +83,21 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
 
   /// When it happened; null means now.
   DateTime? _date;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.prefill;
+    if (p == null) return;
+    final paise = p.amountPaise;
+    final text =
+        '${paise % 100 == 0 ? paise ~/ 100 : (paise / 100).toStringAsFixed(2)} ';
+    _controller
+      ..text = text
+      ..selection = TextSelection.collapsed(offset: text.length);
+    _draft = parseQuickAdd(text);
+    _date = p.date;
+  }
 
   Future<void> _pickDate() async {
     final now = AppScope.read(context).now;
@@ -155,6 +205,8 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
       category: _category,
       direction: _direction,
       date: _date,
+      bank: widget.prefill?.bank,
+      account: widget.prefill?.account,
     );
     navigator.pop();
     HapticFeedback.mediumImpact();
@@ -232,6 +284,13 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
                 ),
               ],
             ),
+            if (widget.prefill != null) ...[
+              const SizedBox(height: NazarSpacing.xxs),
+              Text(
+                widget.prefill!.hint,
+                style: NazarText.caption.resolve(context),
+              ),
+            ],
             const SizedBox(height: NazarSpacing.md),
             CupertinoTextField(
               controller: _controller,

@@ -204,7 +204,8 @@ class TransactionStore extends ChangeNotifier {
   // ---- Mutations -----------------------------------------------------------
 
   /// Adds a manually entered payment (a debit unless [direction] says
-  /// money was received) and returns it.
+  /// money was received) and returns it. [bank] and [account] are set when
+  /// it was added for a bank account's "Missing amount" card.
   Future<Transaction> addManual({
     required int amountPaise,
     required String payee,
@@ -212,6 +213,8 @@ class TransactionStore extends ChangeNotifier {
     Direction direction = Direction.debit,
     DateTime? date,
     String? note,
+    String? bank,
+    String? account,
   }) async {
     final t = Transaction(
       id: 'm-${now.microsecondsSinceEpoch}-${_idCounter++}',
@@ -221,6 +224,8 @@ class TransactionStore extends ChangeNotifier {
       date: date ?? now,
       direction: direction,
       note: note,
+      bank: bank,
+      account: account,
     );
     await _repository.save(t);
     _setTransactions([..._transactions, t]);

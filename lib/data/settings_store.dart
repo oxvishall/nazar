@@ -78,6 +78,7 @@ class SettingsStore extends ChangeNotifier {
   static const _fontKey = 'font';
   static const _smsKey = 'sms_enabled';
   static const _smsScanKey = 'sms_last_scan_ms';
+  static const _dismissedGapsKey = 'dismissed_balance_gaps';
 
   /// Budget used until the user sets one: ₹30,000.
   static const defaultBudgetPaise = 3000000;
@@ -198,6 +199,21 @@ class SettingsStore extends ChangeNotifier {
   /// Hides (or shows again) the getting-started card.
   Future<void> setQuestsHidden({bool hidden = true}) async {
     await _prefs.setBool(_questsHiddenKey, hidden);
+    notifyListeners();
+  }
+
+  /// Ids of "Missing amount" cards the user chose to ignore.
+  Set<String> get dismissedGaps =>
+      (_prefs.getStringList(_dismissedGapsKey) ?? const []).toSet();
+
+  /// Hides a "Missing amount" card for good. Keeps the newest 200 ids.
+  Future<void> dismissGap(String id) async {
+    final list = [
+      ...?_prefs.getStringList(_dismissedGapsKey),
+      if (!dismissedGaps.contains(id)) id,
+    ];
+    final kept = list.length > 200 ? list.sublist(list.length - 200) : list;
+    await _prefs.setStringList(_dismissedGapsKey, kept);
     notifyListeners();
   }
 

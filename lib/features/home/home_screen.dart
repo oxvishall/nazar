@@ -15,9 +15,11 @@ import '../review/review_sheet.dart';
 import '../tour/progress_sheet.dart';
 import '../tour/quests_card.dart';
 import '../tour/tour_keys.dart';
+import 'balance_gaps.dart';
 import 'nudges.dart';
 import 'widgets/home_backdrop.dart';
 import 'widgets/income_card.dart';
+import 'widgets/missing_amount_cards.dart';
 import 'widgets/nudge_cards.dart';
 import 'widgets/month_summary_card.dart';
 import 'widgets/week_chart.dart';
@@ -25,7 +27,8 @@ import 'widgets/week_chart.dart';
 /// Home tab, top to bottom: a greeting with the XP chip and live eye logo
 /// over a soft illustrated backdrop ([HomeBackdrop], parallax); this month's
 /// total, budget ring and money in / out; what's left of the income; a
-/// "needs review" chip; getting-started quests; the 7-day chart you can
+/// "needs review" chip; "Missing amount" cards (bank balance dropped more
+/// than the logged payments, see [findBalanceGaps]); getting-started quests; the 7-day chart you can
 /// scrub; "Nazar noticed" tiles (see `NudgeEngine`); the 5 latest payments.
 ///
 /// Quick add lives in the centre of the tab bar, reachable from every tab.
@@ -167,6 +170,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
+                    ),
+                    MissingAmountCards(
+                      gaps: findBalanceGaps(
+                        store.transactions,
+                        now: store.now,
+                        dismissed: settings.dismissedGaps,
+                      ),
                     ),
                     const QuestsSlot(),
                     const SizedBox(height: NazarSpacing.sm),
