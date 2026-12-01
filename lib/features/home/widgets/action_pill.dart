@@ -35,16 +35,19 @@ class ActionPill extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: NazarSpacing.minTapTarget),
         padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.md),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: fill,
           borderRadius: BorderRadius.circular(NazarRadius.pill),
         ),
-        child: Text(
-          label,
-          style: NazarText.caption
-              .copyWith(color: ink, fontWeight: FontWeight.w600)
-              .resolve(context),
+        // Hug the label (a Container alignment would fill the row).
+        child: Align(
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: NazarText.caption
+                .copyWith(color: ink, fontWeight: FontWeight.w600)
+                .resolve(context),
+          ),
         ),
       ),
     ),

@@ -57,6 +57,14 @@ void main() {
     expect(find.text('Did you pay someone?'), findsNothing);
   });
 
+  testWidgets('the choices sit side by side', (tester) async {
+    await pumpHome(tester);
+    expect(
+      tester.getCenter(find.text('No')).dy,
+      tester.getCenter(find.text('Add payment')).dy,
+    );
+  });
+
   testWidgets('No hides it, with Undo', (tester) async {
     final stores = await pumpHome(tester);
     await tester.tap(find.text('No'));
