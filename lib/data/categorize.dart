@@ -66,6 +66,7 @@ class Categorizer {
     for (final (pattern, category) in _shopWordPatterns) {
       if (pattern.hasMatch(p)) return category;
     }
+    if (_squashedFood.hasMatch(p)) return Category.food;
 
     if (RegExp(
       r'mandate|\bnach\b|\becs\b|autopay|standing instruction',
@@ -204,7 +205,11 @@ final _businessWords = RegExp(
   r'bazaar|super|market|hospital|clinic|school|college|academy|travels?|'
   r'petroleum|fuels?|filling|station|electricals?|hardware|textiles?|'
   r'jewell?ers?|bakery|sweets|dairy|kirana|provision|general|company|co|'
-  r'garments|fashion|collection|mobiles?|digital|online|express|logistics)\b',
+  r'garments|fashion|collection|mobiles?|digital|online|express|logistics|'
+  r'pizzas?|pizzeria|burgers?|tacos?|burritos?|biryani|kebabs?|kababs?|'
+  r'shawarma|momos?|grills?|bistro|diner|eatery|dhaba|bhojanalaya|rasoi|thali|'
+  r'tiffins?|canteen|caterers|bakes?|cakes?|donuts?|waffles?|chicken|'
+  r'brewery|pub|mithai|halwai)\b',
 );
 
 /// Known merchants and brands → category. Matched as whole words, so "ola"
@@ -256,6 +261,33 @@ const Map<String, Category> _merchants = {
   'naturals ice cream': Category.food, 'keventers': Category.food,
   'biryani': Category.food, 'dhaba': Category.food, 'canteen': Category.food,
   'tiffin': Category.food, 'mess': Category.food, 'pizza': Category.food,
+  'taco bell': Category.food, 'tacobell': Category.food,
+  'wendys': Category.food, "wendy's": Category.food, 'popeyes': Category.food,
+  'dunkin': Category.food, 'krispy kreme': Category.food,
+  'papa johns': Category.food, "papa john's": Category.food,
+  'la pinoz': Category.food, "la pino'z": Category.food,
+  'oven story': Category.food, 'ovenstory': Category.food,
+  'mojo pizza': Category.food, 'burger singh': Category.food,
+  'biggies': Category.food, 'good bowl': Category.food,
+  'sweet truth': Category.food, 'lunchbox': Category.food,
+  'freshmenu': Category.food, 'rolls mania': Category.food,
+  'kathi junction': Category.food, 'mad over donuts': Category.food,
+  'belgian waffle': Category.food, 'hocco': Category.food,
+  'cream stone': Category.food, 'havmor': Category.food,
+  'natural ice cream': Category.food,
+  'bikanervala': Category.food, 'bikano': Category.food,
+  'saravana bhavan': Category.food, 'adyar ananda bhavan': Category.food,
+  'a2b': Category.food, 'sagar ratna': Category.food, 'mtr': Category.food,
+  'paradise biryani': Category.food, 'meghana foods': Category.food,
+  'mainland china': Category.food, 'nandos': Category.food,
+  "nando's": Category.food, 'california burrito': Category.food,
+  'hard rock cafe': Category.food, 'truffles': Category.food,
+  'smoke house deli': Category.food, 'social': Category.food,
+  'chili\'s': Category.food, 'tgi fridays': Category.food,
+  'beer cafe': Category.food,
+  'wow china': Category.food, 'punjab grill': Category.food,
+  'barbeque': Category.food, 'absolute barbecues': Category.food,
+  'udupi': Category.food,
   // shopping
   'amazon': Category.shopping,
   'amzn': Category.shopping,
@@ -521,6 +553,15 @@ const Map<String, Category> _merchants = {
   'igp': Category.gifts,
 };
 
+/// Food words inside a one-word payee, as UPI ids squash names together
+/// ("tacobell", "thebiryanihouse", "cakezone").
+final _squashedFood = RegExp(
+  r'^[a-z0-9]*(pizza|burger|biryani|taco|burrito|bakery|bakes|cake|cafe'
+  r'|kitchen|restaurant|dhaba|sweets|momos|shawarma|kebab|kabab|donut'
+  r'|waffle|icecream|tiffin|canteen|rasoi|bhojan|eatery|foods?'
+  r'|coffee|juice|grill)[a-z0-9]*$',
+);
+
 final _merchantPatterns = [
   for (final e in _merchants.entries) (_wordPattern(e.key), e.value),
 ];
@@ -546,6 +587,86 @@ final _shopWordPatterns = [
     'kitchen': Category.food,
     'foods': Category.food,
     'juice': Category.food,
+    // Anything that sounds like a place to eat or drink.
+    'restaurants': Category.food,
+    'resto': Category.food,
+    'hotels': Category.food,
+    'cafes': Category.food,
+    'kitchens': Category.food,
+    'food': Category.food,
+    'food court': Category.food,
+    'eatery': Category.food,
+    'eats': Category.food,
+    'bistro': Category.food,
+    'diner': Category.food,
+    'dine': Category.food,
+    'grill': Category.food,
+    'grills': Category.food,
+    'bbq': Category.food,
+    'tandoor': Category.food,
+    'tandoori': Category.food,
+    'dhaba': Category.food,
+    'bhojanalaya': Category.food,
+    'bhojanalay': Category.food,
+    'bhojan': Category.food,
+    'rasoi': Category.food,
+    'thali': Category.food,
+    'tiffins': Category.food,
+    'canteen': Category.food,
+    'mess': Category.food,
+    'caterers': Category.food,
+    'catering': Category.food,
+    'pizza': Category.food,
+    'pizzas': Category.food,
+    'pizzeria': Category.food,
+    'burger': Category.food,
+    'burgers': Category.food,
+    'taco': Category.food,
+    'tacos': Category.food,
+    'burrito': Category.food,
+    'burritos': Category.food,
+    'biryani': Category.food,
+    'kebab': Category.food,
+    'kebabs': Category.food,
+    'kabab': Category.food,
+    'kababs': Category.food,
+    'shawarma': Category.food,
+    'momo': Category.food,
+    'momos': Category.food,
+    'noodles': Category.food,
+    'chinese': Category.food,
+    'dosa': Category.food,
+    'idli': Category.food,
+    'chaat': Category.food,
+    'rolls': Category.food,
+    'chicken': Category.food,
+    'fried chicken': Category.food,
+    'bakes': Category.food,
+    'bake': Category.food,
+    'cake': Category.food,
+    'cakes': Category.food,
+    'patisserie': Category.food,
+    'confectionery': Category.food,
+    'donut': Category.food,
+    'donuts': Category.food,
+    'waffle': Category.food,
+    'waffles': Category.food,
+    'ice cream': Category.food,
+    'icecream': Category.food,
+    'gelato': Category.food,
+    'creamery': Category.food,
+    'shakes': Category.food,
+    'juices': Category.food,
+    'chai': Category.food,
+    'coffee': Category.food,
+    'tea stall': Category.food,
+    'mithai': Category.food,
+    'halwai': Category.food,
+    'namkeen': Category.food,
+    'snacks': Category.food,
+    'pub': Category.food,
+    'brewery': Category.food,
+    'brewing': Category.food,
     'petroleum': Category.fuel,
     'fuels': Category.fuel,
     'service station': Category.fuel,

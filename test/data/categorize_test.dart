@@ -16,6 +16,102 @@ void main() {
     expect(guessCategory('INDIAN OIL CORP'), Category.fuel);
   });
 
+  group('restaurants and food places are Food, never a person', () {
+    const c = Categorizer();
+
+    test('chains', () {
+      for (final name in [
+        'Taco Bell',
+        'TACO BELL INDIA',
+        "Wendy's",
+        'Popeyes',
+        'Dunkin Donuts',
+        'Krispy Kreme',
+        "La Pino'z Pizza",
+        'Oven Story',
+        'Burger Singh',
+        'Biggies Burger',
+        'Mad Over Donuts',
+        'Belgian Waffle',
+        'Bikanervala',
+        'Saravana Bhavan',
+        'Adyar Ananda Bhavan',
+        'Sagar Ratna',
+        'Paradise Biryani',
+        'Meghana Foods',
+        'Mainland China',
+        "Nando's",
+        'California Burrito',
+        'Hard Rock Cafe',
+        'Mojo Pizza',
+        'Sweet Truth',
+        'Freshmenu',
+        'Kathi Junction',
+        'Rolls Mania',
+        'Truffles',
+        'Smoke House Deli',
+        'Natural Ice Cream',
+        'Hocco',
+        'Cream Stone',
+        'Havmor',
+      ]) {
+        expect(c.categorize(name), Category.food, reason: name);
+      }
+    });
+
+    test('any food word in a two-word name', () {
+      for (final name in [
+        'Raju Tacos',
+        'Kumar Biryani',
+        'Hyderabad Grill',
+        'Sharma Bakes',
+        'Anand Bhojanalaya',
+        'Delhi Rasoi',
+        'Mumbai Shawarma',
+        'Royal Kebabs',
+        'Annapurna Thali',
+        'Sri Krishna Tiffins',
+        'Urban Eatery',
+        'Corner Bistro',
+        'Highway Diner',
+        'Momo King',
+        'Chicken Point',
+        'Shree Caterers',
+        'Lucky Pizzeria',
+        'Bombay Brewery',
+        'Agarwal Mithai',
+        'Ram Halwai',
+        'Cake Walk',
+        'Chai Sutta Bar',
+        'Food Court',
+      ]) {
+        expect(c.categorize(name), Category.food, reason: name);
+      }
+    });
+
+    test('squashed UPI ids', () {
+      for (final name in [
+        'tacobell',
+        'tacobellindia',
+        'burgerpoint',
+        'pizzaexpress',
+        'thebiryanihouse',
+        'cakezone',
+      ]) {
+        expect(c.categorize(name), Category.food, reason: name);
+      }
+    });
+
+    test('people with ordinary names are still transfers', () {
+      expect(c.categorize('Meena R K'), Category.transfer);
+      expect(c.categorize('Rohit Bell'), Category.transfer);
+      expect(c.categorize('Farhan Irani'), Category.transfer);
+      expect(c.categorize('Giani Singh'), Category.transfer);
+      expect(c.categorize('chaitanya'), isNot(Category.food));
+      expect(c.categorize('Wings Travels'), Category.travel);
+    });
+  });
+
   test('Quick add words, including Hinglish', () {
     expect(guessCategory('doodh'), Category.groceries);
     expect(guessCategory('petrol'), Category.fuel);
