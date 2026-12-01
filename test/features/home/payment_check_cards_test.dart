@@ -35,11 +35,9 @@ void main() {
     tester,
   ) async {
     final stores = await pumpHome(tester);
-    expect(find.text('Did you pay someone?'), findsOneWidget);
-    expect(
-      find.text('You used Google Pay at 11:31 AM and nothing was logged.'),
-      findsOneWidget,
-    );
+    expect(find.text('Did you pay with Google Pay?'), findsOneWidget);
+    expect(find.text('11:31 AM'), findsOneWidget);
+    expect(find.text('Nothing was logged around then.'), findsOneWidget);
 
     await tester.tap(find.text('Add payment'));
     await tester.pumpAndSettle();
@@ -54,7 +52,7 @@ void main() {
     expect(added.date, end);
     expect(added.app, 'Google Pay');
     expect(added.source, TransactionSource.manual);
-    expect(find.text('Did you pay someone?'), findsNothing);
+    expect(find.text('Did you pay with Google Pay?'), findsNothing);
   });
 
   testWidgets('the choices sit side by side', (tester) async {
@@ -69,13 +67,49 @@ void main() {
     final stores = await pumpHome(tester);
     await tester.tap(find.text('No'));
     await tester.pumpAndSettle();
-    expect(find.text('Did you pay someone?'), findsNothing);
+    expect(find.text('Did you pay with Google Pay?'), findsNothing);
     expect(stores.settings.dismissedVisits, hasLength(1));
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.text('Did you pay someone?'), findsOneWidget);
+    expect(find.text('Did you pay with Google Pay?'), findsOneWidget);
     expect(stores.store.transactions, isEmpty);
+  });
+
+  testWidgets('several visits: one at a time, each named and timed', (
+    tester,
+  ) async {
+    final stores = await pumpHome(tester);
+    // PhonePe at 9 AM, three hours before the Google Pay visit.
+    stores.usageSource.open(
+      'com.phonepe.app',
+      DateTime(2026, 11, 20, 9),
+      DateTime(2026, 11, 20, 9, 1),
+    );
+    await stores.usage.refresh();
+    await tester.pumpAndSettle();
+    expect(find.text('Did you pay with Google Pay?'), findsOneWidget);
+    expect(find.text('11:31 AM'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
+    expect(find.text('Did you pay with PhonePe?'), findsNothing);
+
+    // No answers that visit only; the next one takes its place.
+    await tester.tap(find.text('No'));
+    await tester.pumpAndSettle();
+    expect(find.text('Got it, no payment at 11:31 AM'), findsOneWidget);
+    expect(find.text('Did you pay with Google Pay?'), findsNothing);
+    expect(find.text('Did you pay with PhonePe?'), findsOneWidget);
+    expect(find.text('9:01 AM'), findsOneWidget);
+    expect(find.text('1 of 2'), findsNothing);
+
+    await tester.tap(find.text('No'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Did you pay with'), findsNothing);
+
+    // Coming back to the app reads the visits again: still answered.
+    await stores.usage.refresh();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Did you pay with'), findsNothing);
   });
 
   testWidgets('not asked when a payment was logged then', (tester) async {
@@ -92,11 +126,11 @@ void main() {
         ),
       ],
     );
-    expect(find.text('Did you pay someone?'), findsNothing);
+    expect(find.text('Did you pay with Google Pay?'), findsNothing);
   });
 
   testWidgets('not asked without usage access', (tester) async {
     await pumpHome(tester, access: false);
-    expect(find.text('Did you pay someone?'), findsNothing);
+    expect(find.text('Did you pay with Google Pay?'), findsNothing);
   });
 }

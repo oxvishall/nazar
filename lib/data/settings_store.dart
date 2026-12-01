@@ -232,23 +232,27 @@ class SettingsStore extends ChangeNotifier {
   Set<String> get dismissedVisits =>
       (_prefs.getStringList(_dismissedVisitsKey) ?? const []).toSet();
 
-  /// Hides a "Did you pay?" card for good. Keeps the newest 200 ids.
-  Future<void> dismissVisit(String id) async {
+  /// Stops asking about these payment app visits ("Did you pay?" → No).
+  /// Keeps the newest 200 ids.
+  Future<void> dismissVisits(Iterable<String> ids) async {
+    final before = dismissedVisits;
     final list = [
       ...?_prefs.getStringList(_dismissedVisitsKey),
-      if (!dismissedVisits.contains(id)) id,
+      for (final id in {...ids})
+        if (!before.contains(id)) id,
     ];
     final kept = list.length > 200 ? list.sublist(list.length - 200) : list;
     await _prefs.setStringList(_dismissedVisitsKey, kept);
     notifyListeners();
   }
 
-  /// Shows a dismissed "Did you pay?" card again (Undo).
-  Future<void> undismissVisit(String id) async {
+  /// Asks about these visits again (Undo).
+  Future<void> undismissVisits(Iterable<String> ids) async {
+    final drop = ids.toSet();
     final list = _prefs.getStringList(_dismissedVisitsKey) ?? const [];
     await _prefs.setStringList(_dismissedVisitsKey, [
       for (final d in list)
-        if (d != id) d,
+        if (!drop.contains(d)) d,
     ]);
     notifyListeners();
   }

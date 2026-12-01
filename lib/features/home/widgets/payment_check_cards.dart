@@ -10,31 +10,50 @@ import '../../app_usage/app_sessions.dart';
 import '../../quick_add/quick_add_sheet.dart';
 import 'action_pill.dart';
 
-/// "Did you pay someone?" cards on Home: a payment app was open with no
-/// payment logged around it (see [findUnloggedSessions]), usually money
-/// sent with Google Pay or PhonePe, which notify you about nothing you
-/// send. Add opens Quick add at that time; No hides the card (with Undo).
-/// Nothing is added without a tap.
+/// The "Did you pay with Google Pay?" card on Home: payment apps were open
+/// with no payment logged around them (see [findUnloggedSessions]),
+/// usually money sent with Google Pay or PhonePe, which notify you about
+/// nothing you send. One visit at a time, newest first, naming the app and
+/// the time, with "1 of 3" when more are waiting; answering one fades it
+/// out and brings in the next. Add opens Quick add at that time; No stops
+/// asking about that visit (with Undo). Nothing is added without a tap.
 ///
-/// Shows the two newest; hidden when there are none.
+/// Hidden when there are none.
 class PaymentCheckCards extends StatelessWidget {
-  /// Creates the cards for [visits] (newest first).
+  /// Creates the card for [visits] (newest first).
   const PaymentCheckCards({super.key, required this.visits});
 
-  /// Payment app visits to ask about.
+  /// Payment app visits to ask about, newest first.
   final List<AppSession> visits;
 
   @override
   Widget build(BuildContext context) {
-    if (visits.isEmpty) return const SizedBox.shrink();
-    return Column(
-      children: [
-        for (final v in visits.take(2))
-          Padding(
-            padding: const EdgeInsets.only(top: NazarSpacing.sm),
-            child: _VisitCard(key: ValueKey(v.id), visit: v),
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 0.06),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
           ),
-      ],
+        ),
+        child: visits.isEmpty
+            ? const SizedBox(key: ValueKey('none'), width: double.infinity)
+            : Padding(
+                key: ValueKey(visits.first.id),
+                padding: const EdgeInsets.only(top: NazarSpacing.sm),
+                child: _VisitCard(visit: visits.first, total: visits.length),
+              ),
+      ),
     );
   }
 }
@@ -49,10 +68,22 @@ String visitTimeLabel(DateTime at, DateTime now) {
   };
 }
 
+/// The time chip: "2:32 PM", "Yesterday, 9:10 PM", "Mon, 16 Nov, 9:10 PM".
+String visitChipLabel(DateTime at, DateTime now) {
+  final time = formatTime(at);
+  return switch (formatDayLabel(at, now)) {
+    'Today' => time,
+    final day => '$day, $time',
+  };
+}
+
 class _VisitCard extends StatelessWidget {
-  const _VisitCard({super.key, required this.visit});
+  const _VisitCard({required this.visit, required this.total});
 
   final AppSession visit;
+
+  /// Visits waiting, this one included.
+  final int total;
 
   void _add(BuildContext context) {
     HapticFeedback.lightImpact();
@@ -72,12 +103,13 @@ class _VisitCard extends StatelessWidget {
   void _no(BuildContext context) {
     HapticFeedback.lightImpact();
     final settings = SettingsScope.read(context);
-    settings.dismissVisit(visit.id);
+    final now = AppScope.read(context).now;
+    settings.dismissVisits([visit.id]);
     showToast(
       context,
-      'Got it, no payment then',
+      'Got it, no payment ${visitTimeLabel(visit.end, now)}',
       actionLabel: 'Undo',
-      onAction: () => settings.undismissVisit(visit.id),
+      onAction: () => settings.undismissVisits([visit.id]),
     );
   }
 
@@ -115,14 +147,63 @@ class _VisitCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Did you pay someone?',
+                      'Did you pay with ${visit.appName}?',
                       style: NazarText.title.resolve(context),
                     ),
-                    const SizedBox(height: NazarSpacing.xxs),
+                    const SizedBox(height: NazarSpacing.xs),
+                    Wrap(
+                      spacing: NazarSpacing.xs,
+                      runSpacing: NazarSpacing.xxs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: NazarSpacing.sm,
+                            vertical: NazarSpacing.xxs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: CupertinoDynamicColor.resolve(
+                              NazarColors.track,
+                              context,
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              NazarRadius.pill,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.clock,
+                                size: NazarSize.badgeIcon,
+                                color: CupertinoDynamicColor.resolve(
+                                  NazarColors.ink,
+                                  context,
+                                ),
+                              ),
+                              const SizedBox(width: NazarSpacing.xxs),
+                              Text(
+                                visitChipLabel(visit.end, now),
+                                style: NazarText.caption
+                                    .copyWith(
+                                      color: NazarColors.ink,
+                                      fontWeight: FontWeight.w600,
+                                    )
+                                    .resolve(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (total > 1)
+                          Text(
+                            '1 of $total',
+                            style: NazarText.caption.resolve(context),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: NazarSpacing.xs),
                     Text(
-                      'You used ${visit.appName} '
-                      '${visitTimeLabel(visit.end, now)} and nothing was '
-                      'logged.',
+                      'Nothing was logged around then.',
                       style: NazarText.caption.resolve(context),
                     ),
                   ],
