@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/theme.dart';
 import 'notification_sync.dart';
+import 'payment_apps.dart';
 
 /// Settings section for reading payment app notifications (Android only):
 /// shows whether Notification access is on and opens the system screen to
@@ -25,8 +26,9 @@ class NotificationSettingsSection extends StatelessWidget {
           padding: EdgeInsets.only(top: NazarSpacing.xs),
           child: Text(
             'Banks skip SMS for small UPI payments. Nazar can log them from '
-            'Google Pay, PhonePe, Paytm, BHIM and bank app alerts instead. '
-            'Only those apps are read, on this phone; nothing is uploaded.\n\n'
+            'UPI and bank app alerts (Google Pay, PhonePe, Paytm…) instead. '
+            'Only the apps listed in Settings are read, on this phone; '
+            'nothing is uploaded.\n\n'
             'Turn Nazar on in the next screen. If Android says it\'s a '
             'restricted setting, allow it from Nazar\'s App info (⋮ menu).',
             textAlign: TextAlign.left,
@@ -54,10 +56,10 @@ class NotificationSettingsSection extends StatelessWidget {
     if (!sync.isSupported) return const SizedBox.shrink();
     return CupertinoListSection.insetGrouped(
       header: const Text('Payment app alerts'),
-      footer: const Text(
-        'For small UPI payments your bank sends no SMS about. Only payment '
-        'apps (Google Pay, PhonePe, Paytm, BHIM, bank apps) are read, on this '
-        'phone. A payment seen in both an SMS and an alert is logged once.',
+      footer: Text(
+        'For small UPI payments your bank sends no SMS about. Only these '
+        'apps are read, on this phone: ${paymentAppNames()}. A payment seen '
+        'in both an SMS and an alert is logged once.',
       ),
       children: [
         CupertinoListTile(

@@ -244,7 +244,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       points: [
         (
           CupertinoIcons.checkmark_shield_fill,
-          'Only Google Pay, PhonePe, Paytm, BHIM and bank apps',
+          'Only UPI and bank apps (Google Pay, PhonePe, Paytm…), never chats',
         ),
         (
           CupertinoIcons.device_phone_portrait,

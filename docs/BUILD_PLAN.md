@@ -96,8 +96,8 @@ the user only taps if something is wrong.
 9. Money month: the user can start months on their salary day (1st–28th). Home, budget, income, nudges,
    Insights' Month and Export's This/Last month all follow it; Export also has custom dates.
 10. Small payments with no SMS (banks skip them, e.g. HDFC under ₹100; UPI Lite): on Android Nazar also
-    reads payment app alerts (Google Pay, PhonePe, Paytm, BHIM, bank apps only) once the user allows
-    Notification access. A payment seen as both an SMS and an alert is logged once (same UPI reference, or
+    reads payment app alerts once the user allows Notification access, only from: Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, MobiKwik, Freecharge, CRED, super.money, Navi and the HDFC, SBI (YONO, BHIM SBI Pay), ICICI, Axis, Kotak and IDFC FIRST bank apps
+    (the list in `lib/features/notifications/payment_apps.dart`; keep this line in step with it). A payment seen as both an SMS and an alert is logged once (same UPI reference, or
     same amount and direction within 3 minutes with matching payees); the bank's values win and the app's
     payee fills in a missing name. When a bank SMS balance drops more than the logged payments explain,
     Home shows a "Missing amount" card: add as expense, it was cash, or ignore. Never added automatically.
@@ -161,7 +161,7 @@ iCloud backup) are turned off for Nazar, so payments never leave the phone silen
 Declaration Form. Check the current rules for SMS-based money management before publishing, and keep a manual
 mode so the app still works if SMS access is declined. Notification access (payment app alerts) also needs a
 clear in-app explanation (the onboarding step and Settings dialog) that matches the core purpose, expense
-tracking, and must be listed in the privacy policy: which apps are read, that only payment alerts are kept,
+tracking, and must be listed in the privacy policy: which apps are read (the full list above), that only payment alerts are kept,
 and that nothing leaves the phone.
 
 **Home screen widget (Android):** Chai / food, Auto, Groceries and + Add buttons open Quick add with the

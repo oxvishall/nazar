@@ -10,6 +10,13 @@ class PaymentApp {
   final String? bank;
 }
 
+/// Every allowlisted app's name, for Settings ("Google Pay, PhonePe, …
+/// and IDFC FIRST").
+String paymentAppNames() {
+  final names = {for (final a in paymentApps.values) a.name}.toList();
+  return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+}
+
 /// The only apps whose notifications are read, by Android package name.
 /// Everything else is ignored by the listener and never stored.
 ///
