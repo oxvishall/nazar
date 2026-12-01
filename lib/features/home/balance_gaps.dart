@@ -50,10 +50,11 @@ const minBalanceGapPaise = 100;
 /// expected − the later balance.
 ///
 /// Payments logged without an account (from an app alert that didn't name
-/// the account) may explain part of a gap: each is counted once, toward
-/// the first gap it fits in. Hand-added payments only count when they were
-/// added for that account (from the gap card), since cash spends don't move
-/// the bank balance.
+/// the account, or added from a "Did you pay?" card, which records the
+/// payment app) may explain part of a gap: each is counted once, toward
+/// the first gap it fits in. Other hand-added payments only count when
+/// they were added for that account (from the gap card), since cash spends
+/// don't move the bank balance.
 ///
 /// Never adds anything: the card asks the user.
 List<BalanceGap> findBalanceGaps(
@@ -74,7 +75,9 @@ List<BalanceGap> findBalanceGaps(
 
   final unattributed = [
     for (final t in all)
-      if (t.account == null && t.source != TransactionSource.manual) t,
+      if (t.account == null &&
+          (t.source != TransactionSource.manual || t.app != null))
+        t,
   ]..sort((a, b) => a.date.compareTo(b.date));
   final claimed = <String>{};
   final cutoff = now.subtract(lookback);

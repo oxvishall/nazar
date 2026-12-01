@@ -11,6 +11,8 @@ import '../../widgets/pressable.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
 import '../activity/transaction_detail_screen.dart';
+import '../app_usage/app_sessions.dart';
+import '../app_usage/usage_watch.dart';
 import '../review/review_sheet.dart';
 import '../tour/progress_sheet.dart';
 import '../tour/quests_card.dart';
@@ -21,6 +23,7 @@ import 'widgets/home_backdrop.dart';
 import 'widgets/income_card.dart';
 import 'widgets/missing_amount_cards.dart';
 import 'widgets/nudge_cards.dart';
+import 'widgets/payment_check_cards.dart';
 import 'widgets/month_summary_card.dart';
 import 'widgets/week_chart.dart';
 
@@ -28,7 +31,9 @@ import 'widgets/week_chart.dart';
 /// over a soft illustrated backdrop ([HomeBackdrop], parallax); this month's
 /// total, budget ring and money in / out; what's left of the income; a
 /// "needs review" chip; "Missing amount" cards (bank balance dropped more
-/// than the logged payments, see [findBalanceGaps]); getting-started quests; the 7-day chart you can
+/// than the logged payments, see [findBalanceGaps]); "Did you pay someone?"
+/// cards (a payment app was open with nothing logged, see
+/// [findUnloggedSessions]); getting-started quests; the 7-day chart you can
 /// scrub; "Nazar noticed" tiles (see `NudgeEngine`); the 5 latest payments.
 ///
 /// Quick add lives in the centre of the tab bar, reachable from every tab.
@@ -176,6 +181,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         store.transactions,
                         now: store.now,
                         dismissed: settings.dismissedGaps,
+                      ),
+                    ),
+                    PaymentCheckCards(
+                      visits: findUnloggedSessions(
+                        UsageScope.of(context).sessions,
+                        store.transactions,
+                        now: store.now,
+                        dismissed: settings.dismissedVisits,
                       ),
                     ),
                     const QuestsSlot(),

@@ -215,6 +215,7 @@ class TransactionStore extends ChangeNotifier {
     String? note,
     String? bank,
     String? account,
+    String? app,
   }) async {
     final t = Transaction(
       id: 'm-${now.microsecondsSinceEpoch}-${_idCounter++}',
@@ -226,6 +227,7 @@ class TransactionStore extends ChangeNotifier {
       note: note,
       bank: bank,
       account: account,
+      app: app,
     );
     await _repository.save(t);
     _setTransactions([..._transactions, t]);

@@ -132,6 +132,22 @@ void main() {
     expect(gaps, isEmpty);
   });
 
+  test('added from a "Did you pay?" card (paid with an app) closes it', () {
+    final gaps = findBalanceGaps([
+      sms('a', 500, hour: 9, balance: 10000),
+      Transaction(
+        id: 'm',
+        amountPaise: 12000,
+        payee: 'Rahul',
+        category: Category.other,
+        date: day.add(const Duration(hours: 11)),
+        app: 'Google Pay',
+      ),
+      sms('b', 300, hour: 17, balance: 9580),
+    ], now: now);
+    expect(gaps, isEmpty);
+  });
+
   test('accounts are checked separately', () {
     expect(
       findBalanceGaps([

@@ -79,6 +79,7 @@ class SettingsStore extends ChangeNotifier {
   static const _smsKey = 'sms_enabled';
   static const _smsScanKey = 'sms_last_scan_ms';
   static const _dismissedGapsKey = 'dismissed_balance_gaps';
+  static const _dismissedVisitsKey = 'dismissed_app_visits';
 
   /// Budget used until the user sets one: ₹30,000.
   static const defaultBudgetPaise = 3000000;
@@ -221,6 +222,31 @@ class SettingsStore extends ChangeNotifier {
   Future<void> undismissGap(String id) async {
     final list = _prefs.getStringList(_dismissedGapsKey) ?? const [];
     await _prefs.setStringList(_dismissedGapsKey, [
+      for (final d in list)
+        if (d != id) d,
+    ]);
+    notifyListeners();
+  }
+
+  /// Ids of "Did you pay?" cards the user answered No to.
+  Set<String> get dismissedVisits =>
+      (_prefs.getStringList(_dismissedVisitsKey) ?? const []).toSet();
+
+  /// Hides a "Did you pay?" card for good. Keeps the newest 200 ids.
+  Future<void> dismissVisit(String id) async {
+    final list = [
+      ...?_prefs.getStringList(_dismissedVisitsKey),
+      if (!dismissedVisits.contains(id)) id,
+    ];
+    final kept = list.length > 200 ? list.sublist(list.length - 200) : list;
+    await _prefs.setStringList(_dismissedVisitsKey, kept);
+    notifyListeners();
+  }
+
+  /// Shows a dismissed "Did you pay?" card again (Undo).
+  Future<void> undismissVisit(String id) async {
+    final list = _prefs.getStringList(_dismissedVisitsKey) ?? const [];
+    await _prefs.setStringList(_dismissedVisitsKey, [
       for (final d in list)
         if (d != id) d,
     ]);

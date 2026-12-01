@@ -15,7 +15,8 @@ import 'quick_add_parser.dart';
 import '../../widgets/nazar_button.dart';
 
 /// Opens the Quick add bottom sheet over the current screen, optionally
-/// filled in from [prefill] (a "Missing amount" card) or with [category]
+/// filled in from [prefill] (a "Missing amount" or "Did you pay?" card) or
+/// with [category]
 /// already picked (the home screen widget).
 Future<void> showQuickAddSheet(
   BuildContext context, {
@@ -29,19 +30,21 @@ Future<void> showQuickAddSheet(
 }
 
 /// What Quick add starts with when opened for money that left a bank
-/// account without a message.
+/// account without a message, or for a payment app visit with nothing
+/// logged.
 class QuickAddPrefill {
   /// Creates a prefill.
   const QuickAddPrefill({
-    required this.amountPaise,
+    this.amountPaise,
     required this.date,
     required this.hint,
     this.bank,
     this.account,
+    this.app,
   });
 
-  /// Amount to start with.
-  final int amountPaise;
+  /// Amount to start with, or null to type it.
+  final int? amountPaise;
 
   /// When it happened.
   final DateTime date;
@@ -54,6 +57,9 @@ class QuickAddPrefill {
 
   /// Account digits, saved on the payment (closes the card).
   final String? account;
+
+  /// Payment app it was paid with ("Google Pay"), saved on the payment.
+  final String? app;
 }
 
 /// Bottom sheet with one field: type "200 petrol" and the app fills in the
@@ -96,14 +102,15 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
     _pickedCategory = widget.category;
     final p = widget.prefill;
     if (p == null) return;
+    _date = p.date;
     final paise = p.amountPaise;
+    if (paise == null) return;
     final text =
         '${paise % 100 == 0 ? paise ~/ 100 : (paise / 100).toStringAsFixed(2)} ';
     _controller
       ..text = text
       ..selection = TextSelection.collapsed(offset: text.length);
     _draft = parseQuickAdd(text);
-    _date = p.date;
   }
 
   Future<void> _pickDate() async {
@@ -214,6 +221,7 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
       date: _date,
       bank: widget.prefill?.bank,
       account: widget.prefill?.account,
+      app: widget.prefill?.app,
     );
     navigator.pop();
     HapticFeedback.mediumImpact();
