@@ -17,6 +17,7 @@ import 'features/app_usage/usage_watch.dart';
 import 'features/notifications/notification_source.dart';
 import 'features/quick_add/quick_add_launches.dart';
 import 'features/notifications/notification_sync.dart';
+import 'features/sms/payment_match.dart';
 import 'features/sms/sms_repair.dart';
 import 'features/sms/sms_source.dart';
 import 'features/sms/sms_sync.dart';
@@ -99,7 +100,9 @@ Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
 /// - 6: billers' receipts count as money out (unless the bank's debit is
 ///   there); the inbox is re-read to restore ones version 5 dropped.
 /// - 7: account and balance read from saved SMS (missing-money check).
-const _categorizerVersion = 7;
+/// - 8: a bank SMS and an app alert saved twice for one payment (names
+///   differed) are merged.
+const _categorizerVersion = 8;
 
 Future<void> _repairOnUpgrade(
   TransactionStore store,
@@ -112,6 +115,7 @@ Future<void> _repairOnUpgrade(
   if (from < 6) await repairSmsPayments(store);
   if (from < 6) await settings.clearLastSmsScan();
   if (from < 7) await backfillSmsAccounts(store);
+  if (from < 8) await mergeSavedSmsAlertTwins(store);
   await store.recategorize();
   await prefs.setInt(key, _categorizerVersion);
 }
