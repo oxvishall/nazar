@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 
+import '../app_usage/usage_settings_section.dart';
 import '../../core/format/currency.dart';
 import '../../core/theme/theme.dart';
 import '../../data/category_store.dart';
@@ -160,6 +161,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SmsSettingsSection(),
               const NotificationSettingsSection(),
+              const UsageSettingsSection(),
               CupertinoListSection.insetGrouped(
                 header: const Text('Payments'),
                 children: [
