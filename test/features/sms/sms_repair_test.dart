@@ -143,4 +143,30 @@ void main() {
     expect(t.payee, 'Vi');
     expect(t.category, Category.bills);
   });
+
+  test('backfills the account and balance on older SMS payments', () async {
+    final store = TransactionStore(
+      repository: InMemoryTransactionRepository([
+        old(
+          'a',
+          'Raju',
+          'Rs.450.00 debited from A/c XX1234 on 14-10-26 to VPA '
+              'raju@okaxis. Avl Bal Rs.12,340.50',
+        ),
+        Transaction(
+          id: 'm',
+          amountPaise: 2000,
+          payee: 'Chai',
+          category: Category.food,
+          date: at,
+        ),
+      ]),
+    );
+    await store.load();
+    expect(await backfillSmsAccounts(store), 1);
+    final t = store.byId('a')!;
+    expect(t.account, '1234');
+    expect(t.balancePaise, 1234050);
+    expect(await backfillSmsAccounts(store), 0);
+  });
 }

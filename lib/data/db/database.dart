@@ -53,6 +53,18 @@ class Payments extends Table {
   /// schema 4.
   BoolColumn get excluded => boolean().withDefault(const Constant(false))();
 
+  /// Last digits of the account or card (added in schema 5).
+  TextColumn get account => text().nullable()();
+
+  /// Balance after the payment, in paise, from the SMS (schema 5).
+  IntColumn get balancePaise => integer().nullable()();
+
+  /// Payment app notification text (schema 5; never leaves the phone).
+  TextColumn get rawNotification => text().nullable()();
+
+  /// Payment app that notified, e.g. "Google Pay" (schema 5).
+  TextColumn get app => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -114,7 +126,7 @@ class NazarDatabase extends _$NazarDatabase {
   NazarDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -137,6 +149,14 @@ class NazarDatabase extends _$NazarDatabase {
       }
       // v4: payments the user (or the self-transfer check) left out of totals.
       if (from < 4) await m.addColumn(payments, payments.excluded);
+      // v5: account and balance (missing-money checks), and payments read
+      // from payment app notifications.
+      if (from < 5) {
+        await m.addColumn(payments, payments.account);
+        await m.addColumn(payments, payments.balancePaise);
+        await m.addColumn(payments, payments.rawNotification);
+        await m.addColumn(payments, payments.app);
+      }
     },
   );
 }
@@ -158,6 +178,10 @@ extension PaymentRowMapping on PaymentRow {
     bank: bank,
     needsReview: needsReview,
     excluded: excluded,
+    account: account,
+    balancePaise: balancePaise,
+    rawNotification: rawNotification,
+    app: app,
   );
 }
 
@@ -176,6 +200,10 @@ PaymentsCompanion paymentFrom(Transaction t) => PaymentsCompanion.insert(
   bank: Value(t.bank),
   needsReview: Value(t.needsReview),
   excluded: Value(t.excluded),
+  account: Value(t.account),
+  balancePaise: Value(t.balancePaise),
+  rawNotification: Value(t.rawNotification),
+  app: Value(t.app),
 );
 
 /// Converts between custom category rows and [Category].

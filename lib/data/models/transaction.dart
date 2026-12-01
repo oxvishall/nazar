@@ -16,6 +16,10 @@ enum TransactionSource {
 
   /// Typed or spoken by the user in Quick add.
   manual,
+
+  /// Read from a payment app's notification (Google Pay, PhonePe…) on
+  /// Android, for payments the bank sent no SMS about.
+  notification,
 }
 
 /// One payment. Immutable; use [copyWith] to change fields.
@@ -36,6 +40,10 @@ class Transaction {
     this.bank,
     this.needsReview = false,
     this.excluded = false,
+    this.account,
+    this.balancePaise,
+    this.rawNotification,
+    this.app,
   }) : categoryId = category.id,
        assert(amountPaise > 0, 'amountPaise must be positive');
 
@@ -86,6 +94,33 @@ class Transaction {
   /// reversal, a card bill. It still shows in lists, marked "Not counted".
   final bool excluded;
 
+  /// Last digits of the bank account or card ("1234"), when known. Balance
+  /// checks match payments to an account by this.
+  final String? account;
+
+  /// The account's balance right after this payment, in paise, when the
+  /// bank SMS said it.
+  final int? balancePaise;
+
+  /// The payment app's notification text ("Paid ₹40 to Raju Tea Stall"),
+  /// kept on the phone only. A payment can have both this and [rawSms] when
+  /// the bank SMS and the app notification were merged.
+  final String? rawNotification;
+
+  /// Name of the payment app that notified about it ("Google Pay").
+  final String? app;
+
+  /// Where Nazar got this payment from, for the detail screen and Export:
+  /// "Bank SMS", "Google Pay notification", "Bank SMS + Google Pay",
+  /// "Added by you".
+  String get sourceLabel => switch (source) {
+    TransactionSource.sms when rawNotification != null =>
+      'Bank SMS + ${app ?? 'payment app'}',
+    TransactionSource.sms => 'Bank SMS',
+    TransactionSource.notification => '${app ?? 'Payment app'} notification',
+    TransactionSource.manual => 'Added by you',
+  };
+
   /// True for money spent.
   bool get isDebit => direction == Direction.debit;
 
@@ -106,6 +141,10 @@ class Transaction {
     String? note,
     bool? needsReview,
     bool? excluded,
+    String? account,
+    int? balancePaise,
+    String? rawNotification,
+    String? app,
   }) {
     return Transaction(
       id: id,
@@ -121,6 +160,10 @@ class Transaction {
       bank: bank,
       needsReview: needsReview ?? this.needsReview,
       excluded: excluded ?? this.excluded,
+      account: account ?? this.account,
+      balancePaise: balancePaise ?? this.balancePaise,
+      rawNotification: rawNotification ?? this.rawNotification,
+      app: app ?? this.app,
     );
   }
 }

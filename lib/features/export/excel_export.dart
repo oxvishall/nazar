@@ -1,7 +1,6 @@
 import 'package:excel/excel.dart';
 
 import '../../core/format/date.dart';
-import '../../data/models/transaction.dart';
 import 'export_report.dart';
 
 /// Builds an .xlsx workbook for [report] and returns its bytes.
@@ -249,14 +248,7 @@ void _transactionsSheet(Sheet s, ExportReport r) {
         horizontalAlign: HorizontalAlign.Right,
       ),
     );
-    _put(
-      s,
-      6,
-      row,
-      TextCellValue(
-        t.source == TransactionSource.sms ? 'Bank SMS' : 'Added by you',
-      ),
-    );
+    _put(s, 6, row, TextCellValue(t.sourceLabel));
     _put(s, 7, row, TextCellValue(t.note ?? ''));
     row++;
   }

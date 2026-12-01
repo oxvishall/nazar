@@ -78,7 +78,8 @@ Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
 /// - 5: billers' "your payment … was successful" receipts dropped.
 /// - 6: billers' receipts count as money out (unless the bank's debit is
 ///   there); the inbox is re-read to restore ones version 5 dropped.
-const _categorizerVersion = 6;
+/// - 7: account and balance read from saved SMS (missing-money check).
+const _categorizerVersion = 7;
 
 Future<void> _repairOnUpgrade(
   TransactionStore store,
@@ -90,6 +91,7 @@ Future<void> _repairOnUpgrade(
   if (from >= _categorizerVersion) return;
   if (from < 6) await repairSmsPayments(store);
   if (from < 6) await settings.clearLastSmsScan();
+  if (from < 7) await backfillSmsAccounts(store);
   await store.recategorize();
   await prefs.setInt(key, _categorizerVersion);
 }

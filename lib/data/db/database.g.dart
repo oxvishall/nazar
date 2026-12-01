@@ -144,6 +144,48 @@ class $PaymentsTable extends Payments
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _accountMeta = const VerificationMeta(
+    'account',
+  );
+  @override
+  late final GeneratedColumn<String> account = GeneratedColumn<String>(
+    'account',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _balancePaiseMeta = const VerificationMeta(
+    'balancePaise',
+  );
+  @override
+  late final GeneratedColumn<int> balancePaise = GeneratedColumn<int>(
+    'balance_paise',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rawNotificationMeta = const VerificationMeta(
+    'rawNotification',
+  );
+  @override
+  late final GeneratedColumn<String> rawNotification = GeneratedColumn<String>(
+    'raw_notification',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _appMeta = const VerificationMeta('app');
+  @override
+  late final GeneratedColumn<String> app = GeneratedColumn<String>(
+    'app',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -159,6 +201,10 @@ class $PaymentsTable extends Payments
     bank,
     needsReview,
     excluded,
+    account,
+    balancePaise,
+    rawNotification,
+    app,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -251,6 +297,36 @@ class $PaymentsTable extends Payments
         excluded.isAcceptableOrUnknown(data['excluded']!, _excludedMeta),
       );
     }
+    if (data.containsKey('account')) {
+      context.handle(
+        _accountMeta,
+        account.isAcceptableOrUnknown(data['account']!, _accountMeta),
+      );
+    }
+    if (data.containsKey('balance_paise')) {
+      context.handle(
+        _balancePaiseMeta,
+        balancePaise.isAcceptableOrUnknown(
+          data['balance_paise']!,
+          _balancePaiseMeta,
+        ),
+      );
+    }
+    if (data.containsKey('raw_notification')) {
+      context.handle(
+        _rawNotificationMeta,
+        rawNotification.isAcceptableOrUnknown(
+          data['raw_notification']!,
+          _rawNotificationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('app')) {
+      context.handle(
+        _appMeta,
+        app.isAcceptableOrUnknown(data['app']!, _appMeta),
+      );
+    }
     return context;
   }
 
@@ -316,6 +392,22 @@ class $PaymentsTable extends Payments
         DriftSqlType.bool,
         data['${effectivePrefix}excluded'],
       )!,
+      account: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account'],
+      ),
+      balancePaise: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}balance_paise'],
+      ),
+      rawNotification: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_notification'],
+      ),
+      app: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app'],
+      ),
     );
   }
 
@@ -372,6 +464,18 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   /// Left out of totals (own-account transfer, reversal…). Added in
   /// schema 4.
   final bool excluded;
+
+  /// Last digits of the account or card (added in schema 5).
+  final String? account;
+
+  /// Balance after the payment, in paise, from the SMS (schema 5).
+  final int? balancePaise;
+
+  /// Payment app notification text (schema 5; never leaves the phone).
+  final String? rawNotification;
+
+  /// Payment app that notified, e.g. "Google Pay" (schema 5).
+  final String? app;
   const PaymentRow({
     required this.id,
     required this.amountPaise,
@@ -386,6 +490,10 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     this.bank,
     required this.needsReview,
     required this.excluded,
+    this.account,
+    this.balancePaise,
+    this.rawNotification,
+    this.app,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -419,6 +527,18 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     }
     map['needs_review'] = Variable<bool>(needsReview);
     map['excluded'] = Variable<bool>(excluded);
+    if (!nullToAbsent || account != null) {
+      map['account'] = Variable<String>(account);
+    }
+    if (!nullToAbsent || balancePaise != null) {
+      map['balance_paise'] = Variable<int>(balancePaise);
+    }
+    if (!nullToAbsent || rawNotification != null) {
+      map['raw_notification'] = Variable<String>(rawNotification);
+    }
+    if (!nullToAbsent || app != null) {
+      map['app'] = Variable<String>(app);
+    }
     return map;
   }
 
@@ -441,6 +561,16 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       bank: bank == null && nullToAbsent ? const Value.absent() : Value(bank),
       needsReview: Value(needsReview),
       excluded: Value(excluded),
+      account: account == null && nullToAbsent
+          ? const Value.absent()
+          : Value(account),
+      balancePaise: balancePaise == null && nullToAbsent
+          ? const Value.absent()
+          : Value(balancePaise),
+      rawNotification: rawNotification == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawNotification),
+      app: app == null && nullToAbsent ? const Value.absent() : Value(app),
     );
   }
 
@@ -467,6 +597,10 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       bank: serializer.fromJson<String?>(json['bank']),
       needsReview: serializer.fromJson<bool>(json['needsReview']),
       excluded: serializer.fromJson<bool>(json['excluded']),
+      account: serializer.fromJson<String?>(json['account']),
+      balancePaise: serializer.fromJson<int?>(json['balancePaise']),
+      rawNotification: serializer.fromJson<String?>(json['rawNotification']),
+      app: serializer.fromJson<String?>(json['app']),
     );
   }
   @override
@@ -490,6 +624,10 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       'bank': serializer.toJson<String?>(bank),
       'needsReview': serializer.toJson<bool>(needsReview),
       'excluded': serializer.toJson<bool>(excluded),
+      'account': serializer.toJson<String?>(account),
+      'balancePaise': serializer.toJson<int?>(balancePaise),
+      'rawNotification': serializer.toJson<String?>(rawNotification),
+      'app': serializer.toJson<String?>(app),
     };
   }
 
@@ -507,6 +645,10 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     Value<String?> bank = const Value.absent(),
     bool? needsReview,
     bool? excluded,
+    Value<String?> account = const Value.absent(),
+    Value<int?> balancePaise = const Value.absent(),
+    Value<String?> rawNotification = const Value.absent(),
+    Value<String?> app = const Value.absent(),
   }) => PaymentRow(
     id: id ?? this.id,
     amountPaise: amountPaise ?? this.amountPaise,
@@ -521,6 +663,12 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     bank: bank.present ? bank.value : this.bank,
     needsReview: needsReview ?? this.needsReview,
     excluded: excluded ?? this.excluded,
+    account: account.present ? account.value : this.account,
+    balancePaise: balancePaise.present ? balancePaise.value : this.balancePaise,
+    rawNotification: rawNotification.present
+        ? rawNotification.value
+        : this.rawNotification,
+    app: app.present ? app.value : this.app,
   );
   PaymentRow copyWithCompanion(PaymentsCompanion data) {
     return PaymentRow(
@@ -541,6 +689,14 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           ? data.needsReview.value
           : this.needsReview,
       excluded: data.excluded.present ? data.excluded.value : this.excluded,
+      account: data.account.present ? data.account.value : this.account,
+      balancePaise: data.balancePaise.present
+          ? data.balancePaise.value
+          : this.balancePaise,
+      rawNotification: data.rawNotification.present
+          ? data.rawNotification.value
+          : this.rawNotification,
+      app: data.app.present ? data.app.value : this.app,
     );
   }
 
@@ -559,7 +715,11 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           ..write('reference: $reference, ')
           ..write('bank: $bank, ')
           ..write('needsReview: $needsReview, ')
-          ..write('excluded: $excluded')
+          ..write('excluded: $excluded, ')
+          ..write('account: $account, ')
+          ..write('balancePaise: $balancePaise, ')
+          ..write('rawNotification: $rawNotification, ')
+          ..write('app: $app')
           ..write(')'))
         .toString();
   }
@@ -579,6 +739,10 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     bank,
     needsReview,
     excluded,
+    account,
+    balancePaise,
+    rawNotification,
+    app,
   );
   @override
   bool operator ==(Object other) =>
@@ -596,7 +760,11 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           other.reference == this.reference &&
           other.bank == this.bank &&
           other.needsReview == this.needsReview &&
-          other.excluded == this.excluded);
+          other.excluded == this.excluded &&
+          other.account == this.account &&
+          other.balancePaise == this.balancePaise &&
+          other.rawNotification == this.rawNotification &&
+          other.app == this.app);
 }
 
 class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
@@ -613,6 +781,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   final Value<String?> bank;
   final Value<bool> needsReview;
   final Value<bool> excluded;
+  final Value<String?> account;
+  final Value<int?> balancePaise;
+  final Value<String?> rawNotification;
+  final Value<String?> app;
   final Value<int> rowid;
   const PaymentsCompanion({
     this.id = const Value.absent(),
@@ -628,6 +800,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.bank = const Value.absent(),
     this.needsReview = const Value.absent(),
     this.excluded = const Value.absent(),
+    this.account = const Value.absent(),
+    this.balancePaise = const Value.absent(),
+    this.rawNotification = const Value.absent(),
+    this.app = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PaymentsCompanion.insert({
@@ -644,6 +820,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.bank = const Value.absent(),
     this.needsReview = const Value.absent(),
     this.excluded = const Value.absent(),
+    this.account = const Value.absent(),
+    this.balancePaise = const Value.absent(),
+    this.rawNotification = const Value.absent(),
+    this.app = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        amountPaise = Value(amountPaise),
@@ -666,6 +846,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Expression<String>? bank,
     Expression<bool>? needsReview,
     Expression<bool>? excluded,
+    Expression<String>? account,
+    Expression<int>? balancePaise,
+    Expression<String>? rawNotification,
+    Expression<String>? app,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -682,6 +866,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       if (bank != null) 'bank': bank,
       if (needsReview != null) 'needs_review': needsReview,
       if (excluded != null) 'excluded': excluded,
+      if (account != null) 'account': account,
+      if (balancePaise != null) 'balance_paise': balancePaise,
+      if (rawNotification != null) 'raw_notification': rawNotification,
+      if (app != null) 'app': app,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -700,6 +888,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Value<String?>? bank,
     Value<bool>? needsReview,
     Value<bool>? excluded,
+    Value<String?>? account,
+    Value<int?>? balancePaise,
+    Value<String?>? rawNotification,
+    Value<String?>? app,
     Value<int>? rowid,
   }) {
     return PaymentsCompanion(
@@ -716,6 +908,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       bank: bank ?? this.bank,
       needsReview: needsReview ?? this.needsReview,
       excluded: excluded ?? this.excluded,
+      account: account ?? this.account,
+      balancePaise: balancePaise ?? this.balancePaise,
+      rawNotification: rawNotification ?? this.rawNotification,
+      app: app ?? this.app,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -766,6 +962,18 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     if (excluded.present) {
       map['excluded'] = Variable<bool>(excluded.value);
     }
+    if (account.present) {
+      map['account'] = Variable<String>(account.value);
+    }
+    if (balancePaise.present) {
+      map['balance_paise'] = Variable<int>(balancePaise.value);
+    }
+    if (rawNotification.present) {
+      map['raw_notification'] = Variable<String>(rawNotification.value);
+    }
+    if (app.present) {
+      map['app'] = Variable<String>(app.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -788,6 +996,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
           ..write('bank: $bank, ')
           ..write('needsReview: $needsReview, ')
           ..write('excluded: $excluded, ')
+          ..write('account: $account, ')
+          ..write('balancePaise: $balancePaise, ')
+          ..write('rawNotification: $rawNotification, ')
+          ..write('app: $app, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1527,6 +1739,10 @@ typedef $$PaymentsTableCreateCompanionBuilder =
       Value<String?> bank,
       Value<bool> needsReview,
       Value<bool> excluded,
+      Value<String?> account,
+      Value<int?> balancePaise,
+      Value<String?> rawNotification,
+      Value<String?> app,
       Value<int> rowid,
     });
 typedef $$PaymentsTableUpdateCompanionBuilder =
@@ -1544,6 +1760,10 @@ typedef $$PaymentsTableUpdateCompanionBuilder =
       Value<String?> bank,
       Value<bool> needsReview,
       Value<bool> excluded,
+      Value<String?> account,
+      Value<int?> balancePaise,
+      Value<String?> rawNotification,
+      Value<String?> app,
       Value<int> rowid,
     });
 
@@ -1622,6 +1842,26 @@ class $$PaymentsTableFilterComposer
     column: $table.excluded,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get balancePaise => $composableBuilder(
+    column: $table.balancePaise,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rawNotification => $composableBuilder(
+    column: $table.rawNotification,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$PaymentsTableOrderingComposer
@@ -1697,6 +1937,26 @@ class $$PaymentsTableOrderingComposer
     column: $table.excluded,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get balancePaise => $composableBuilder(
+    column: $table.balancePaise,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rawNotification => $composableBuilder(
+    column: $table.rawNotification,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PaymentsTableAnnotationComposer
@@ -1750,6 +2010,22 @@ class $$PaymentsTableAnnotationComposer
 
   GeneratedColumn<bool> get excluded =>
       $composableBuilder(column: $table.excluded, builder: (column) => column);
+
+  GeneratedColumn<String> get account =>
+      $composableBuilder(column: $table.account, builder: (column) => column);
+
+  GeneratedColumn<int> get balancePaise => $composableBuilder(
+    column: $table.balancePaise,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get rawNotification => $composableBuilder(
+    column: $table.rawNotification,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get app =>
+      $composableBuilder(column: $table.app, builder: (column) => column);
 }
 
 class $$PaymentsTableTableManager
@@ -1796,6 +2072,10 @@ class $$PaymentsTableTableManager
                 Value<String?> bank = const Value.absent(),
                 Value<bool> needsReview = const Value.absent(),
                 Value<bool> excluded = const Value.absent(),
+                Value<String?> account = const Value.absent(),
+                Value<int?> balancePaise = const Value.absent(),
+                Value<String?> rawNotification = const Value.absent(),
+                Value<String?> app = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PaymentsCompanion(
                 id: id,
@@ -1811,6 +2091,10 @@ class $$PaymentsTableTableManager
                 bank: bank,
                 needsReview: needsReview,
                 excluded: excluded,
+                account: account,
+                balancePaise: balancePaise,
+                rawNotification: rawNotification,
+                app: app,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1828,6 +2112,10 @@ class $$PaymentsTableTableManager
                 Value<String?> bank = const Value.absent(),
                 Value<bool> needsReview = const Value.absent(),
                 Value<bool> excluded = const Value.absent(),
+                Value<String?> account = const Value.absent(),
+                Value<int?> balancePaise = const Value.absent(),
+                Value<String?> rawNotification = const Value.absent(),
+                Value<String?> app = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PaymentsCompanion.insert(
                 id: id,
@@ -1843,6 +2131,10 @@ class $$PaymentsTableTableManager
                 bank: bank,
                 needsReview: needsReview,
                 excluded: excluded,
+                account: account,
+                balancePaise: balancePaise,
+                rawNotification: rawNotification,
+                app: app,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

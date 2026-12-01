@@ -27,6 +27,10 @@ void main() {
     rawSms: 'Rs 250.50 debited from A/c XX0000 to swiggy@fakebank',
     reference: '000000000001',
     needsReview: true,
+    account: '0000',
+    balancePaise: 1234050,
+    rawNotification: 'Paid ₹250.50 to Swiggy',
+    app: 'Google Pay',
   );
 
   test('round-trips every field', () async {
@@ -45,6 +49,10 @@ void main() {
     expect(loaded.rawSms, full.rawSms);
     expect(loaded.reference, '000000000001');
     expect(loaded.needsReview, isTrue);
+    expect(loaded.account, '0000');
+    expect(loaded.balancePaise, 1234050);
+    expect(loaded.rawNotification, 'Paid ₹250.50 to Swiggy');
+    expect(loaded.app, 'Google Pay');
     expect(await repo.isEmpty(), isFalse);
   });
 

@@ -148,6 +148,8 @@ class SmsImporter {
         reference: parsed.reference,
         bank: parsed.bank,
         needsReview: category == Category.other,
+        account: parsed.account,
+        balancePaise: parsed.balancePaise,
       );
       final dupe =
           knownIds.contains(t.id) ||

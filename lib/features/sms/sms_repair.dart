@@ -17,6 +17,25 @@ const _fallbackPayees = {
   'Money received',
 };
 
+/// Fills in the account and the balance after the payment on bank SMS
+/// payments saved before Nazar read them (schema 5), so the missing-money
+/// check also works on older payments. Returns how many changed.
+Future<int> backfillSmsAccounts(TransactionStore store) async {
+  final changed = <Transaction>[];
+  for (final t in store.transactions) {
+    final raw = t.rawSms;
+    if (t.source != TransactionSource.sms || raw == null) continue;
+    if (t.account != null && t.balancePaise != null) continue;
+    final text = raw.replaceAll(RegExp(r'\s+'), ' ');
+    final account = t.account ?? SmsParser.accountIn(text);
+    final balance = t.balancePaise ?? SmsParser.balanceIn(text);
+    if (account == t.account && balance == t.balancePaise) continue;
+    changed.add(t.copyWith(account: account, balancePaise: balance));
+  }
+  await store.updateAll(changed);
+  return changed.length;
+}
+
 /// Re-reads every stored bank SMS with the current parser rules and fixes
 /// what older versions got wrong:
 /// - direction (paid ↔ received) and amount;

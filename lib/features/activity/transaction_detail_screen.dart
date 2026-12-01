@@ -179,11 +179,7 @@ class TransactionDetailScreen extends StatelessWidget {
                 ),
                 CupertinoListTile(
                   title: const Text('Logged from'),
-                  additionalInfo: Text(
-                    t.source == TransactionSource.sms
-                        ? 'Bank SMS'
-                        : 'Added by you',
-                  ),
+                  additionalInfo: Text(t.sourceLabel),
                 ),
                 CupertinoListTile(
                   title: const Text('Note'),
@@ -204,6 +200,20 @@ class TransactionDetailScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(NazarSpacing.md),
                     child: Text(
                       t.rawSms!,
+                      style: NazarText.secondary.resolve(context),
+                    ),
+                  ),
+                ],
+              ),
+            if (t.rawNotification != null)
+              CupertinoListSection.insetGrouped(
+                header: Text('${t.app ?? 'Payment app'} notification'),
+                footer: const Text('Stays on this phone.'),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(NazarSpacing.md),
+                    child: Text(
+                      t.rawNotification!,
                       style: NazarText.secondary.resolve(context),
                     ),
                   ),
