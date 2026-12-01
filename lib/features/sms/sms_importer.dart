@@ -294,7 +294,10 @@ String smsTextKey(String body) =>
 /// A pair is the same amount in opposite directions, not already excluded,
 /// with either the same reference, or (when one has no reference) different
 /// banks within 10 minutes. A payment app's "Self transfer" alert (already
-/// left out) also takes the matching bank credit within 10 minutes with it.
+/// left out, alone or merged with its bank SMS, see [isSelfTransferAlert])
+/// also takes the closest matching bank credit within 10 minutes with it:
+/// not on the account the money left, not with a different reference, and
+/// only once (a credit already left out as its partner counts).
 /// When [among] is given, only pairs that include one of those payments are
 /// returned (the rest were checked before).
 List<Transaction> findOwnTransfers(
@@ -347,41 +350,55 @@ List<Transaction> findOwnTransfers(
     }
   }
 
-  // The other half of a self transfer seen only as an app alert.
-  final selfTransfers = [
-    for (final t in all)
-      if (t.source == TransactionSource.notification &&
-          t.excluded &&
-          t.category == Category.transfer)
-        t,
-  ];
-  for (final alert in selfTransfers) {
-    if (used.contains(alert.id)) continue;
-    for (final other in candidates) {
-      if (used.contains(other.id) ||
-          other.direction == alert.direction ||
-          other.amountPaise != alert.amountPaise ||
-          other.date.difference(alert.date).abs() >
-              const Duration(minutes: 10)) {
-        continue;
-      }
+  // The other half of a self transfer an app alert told us about: the
+  // bank credit on the user's other account (or the debit, for a credit
+  // alert). The alert may be alone or merged with its own bank SMS.
+  bool partnerOf(Transaction anchor, Transaction o) =>
+      o.id != anchor.id &&
+      o.direction != anchor.direction &&
+      o.amountPaise == anchor.amountPaise &&
+      o.date.difference(anchor.date).abs() <= const Duration(minutes: 10) &&
+      // Not the same account the money left: that's another payment.
+      !(o.account != null &&
+          anchor.account != null &&
+          o.account == anchor.account &&
+          o.bank == anchor.bank) &&
+      !(o.reference != null &&
+          anchor.reference != null &&
+          o.reference != anchor.reference);
+  for (final anchor in all.where(isSelfTransferAlert)) {
+    if (used.contains(anchor.id)) continue;
+    // Already paired (in an earlier import): its partner is left out too.
+    final paired = all.any(
+      (o) =>
+          o.excluded && o.category == Category.transfer && partnerOf(anchor, o),
+    );
+    if (paired) continue;
+    Transaction? best;
+    for (final o in candidates) {
+      if (used.contains(o.id) || !partnerOf(anchor, o)) continue;
       if (fresh != null &&
-          !fresh.contains(alert.id) &&
-          !fresh.contains(other.id)) {
+          !fresh.contains(anchor.id) &&
+          !fresh.contains(o.id)) {
         continue;
       }
-      used
-        ..add(alert.id)
-        ..add(other.id);
-      result.add(
-        other.copyWith(
-          excluded: true,
-          needsReview: false,
-          category: Category.transfer,
-        ),
-      );
-      break;
+      if (best == null ||
+          o.date.difference(anchor.date).abs() <
+              best.date.difference(anchor.date).abs()) {
+        best = o;
+      }
     }
+    if (best == null) continue;
+    used
+      ..add(anchor.id)
+      ..add(best.id);
+    result.add(
+      best.copyWith(
+        excluded: true,
+        needsReview: false,
+        category: Category.transfer,
+      ),
+    );
   }
   return result;
 }

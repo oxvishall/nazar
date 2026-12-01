@@ -170,6 +170,70 @@ void main() {
       expectNoTotals();
     });
 
+    test('alert merged with its debit SMS, then the credit', () async {
+      await notifications.import([
+        note(
+          'Self transfer of ₹5,000 successful',
+          text: 'HDFC Bank ••1234 to SBI ••5678',
+          app: phonepe,
+        ),
+      ]);
+      await sms.import([
+        bankSms(
+          'Rs.5,000.00 debited from A/c XX1234 on 20-11-26 by UPI.',
+          after: const Duration(seconds: 20),
+        ),
+      ]);
+      expect(store.transactions, hasLength(1)); // merged
+      await sms.import([sbiCredit(after: const Duration(minutes: 1))]);
+      expectNoTotals();
+    });
+
+    test('paired once: a later same-amount credit is real income', () async {
+      await notifications.import([
+        note('Self transfer of ₹5,000 successful', app: phonepe),
+      ]);
+      await sms.import([sbiCredit(after: const Duration(minutes: 1))]);
+      // A friend sends ₹5,000 six minutes later, in a separate import.
+      await sms.import([
+        SmsMessage(
+          sender: 'VM-SBIINB-S',
+          body:
+              'Your A/c XX5678 is credited by Rs.5,000.00 on 20-11-26 by '
+              'UPI from Rahul. Ref 699999999999',
+          received: t0.add(const Duration(minutes: 6)),
+        ),
+      ]);
+      expect(store.transactions.where((t) => t.countsAsIncome), hasLength(1));
+    });
+
+    test(
+      'a credit back on the account the money left is not its pair',
+      () async {
+        await notifications.import([
+          note(
+            'Self transfer of ₹5,000 successful',
+            text: 'HDFC Bank ••1234 to SBI ••5678',
+            app: phonepe,
+          ),
+        ]);
+        await sms.import([
+          bankSms(
+            'Rs.5,000.00 credited to A/c XX1234 on 20-11-26. Refund from Zepto.',
+            after: const Duration(minutes: 1),
+          ),
+          // 4+ minutes after the refund, so SMS de-dup keeps both.
+          sbiCredit(after: const Duration(minutes: 5)),
+        ]);
+        final hdfc = store.transactions.firstWhere(
+          (t) => t.account == '1234' && !t.isDebit,
+        );
+        final sbi = store.transactions.firstWhere((t) => t.account == '5678');
+        expect(hdfc.countsAsIncome, isTrue);
+        expect(sbi.excluded, isTrue);
+      },
+    );
+
     test('bank credit first, then the alert', () async {
       await sms.import([sbiCredit()]);
       expect(store.transactions.single.countsAsIncome, isTrue);

@@ -127,6 +127,15 @@ void main() {
     test('an ordinary payment is not one', () {
       expect(parse('₹40 paid to Raju Tea Stall', '')!.ownTransfer, isFalse);
     });
+
+    test('paying someone from "your own bank account" is not one', () {
+      final p = parse(
+        'Payment successful',
+        '₹1,200 paid to Ravi Kumar from your own bank account XX1234',
+      )!;
+      expect(p.ownTransfer, isFalse);
+      expect(p.payee, 'Ravi Kumar');
+    });
   });
 
   group('not payments', () {

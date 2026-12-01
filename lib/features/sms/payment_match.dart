@@ -6,6 +6,28 @@ import 'sms_parser.dart';
 /// can be (when neither has the UPI reference).
 const sameMomentWindow = Duration(minutes: 3);
 
+/// True when a payment app alert says the money moved between the user's
+/// own accounts: "Self transfer", "sent to self", "transferred to your own
+/// account", "between your accounts". Merely mentioning an account the
+/// money came *from* ("from your own bank account") doesn't count.
+bool isOwnTransferText(String text) =>
+    _ownTransfer.hasMatch(text.toLowerCase());
+
+final _ownTransfer = RegExp(
+  r'\bself[- ]?transfer\b'
+  r'|\b(sent|paid|transferred|moved|added) to (self|your own (bank )?(a/?c|account))\b'
+  r'|\bbetween your (own )?accounts\b',
+);
+
+/// True when [t] is the user's own-account transfer as an app alert said
+/// (alone, or merged with its bank SMS): left out of totals, in Transfers,
+/// with the alert text saying so.
+bool isSelfTransferAlert(Transaction t) =>
+    t.excluded &&
+    t.category == Category.transfer &&
+    t.rawNotification != null &&
+    isOwnTransferText(t.rawNotification!);
+
 /// True when [t] has only a stand-in name ("UPI payment"), not a payee.
 bool hasNoPayee(Transaction t) => SmsParser.fallbackPayees.contains(t.payee);
 
