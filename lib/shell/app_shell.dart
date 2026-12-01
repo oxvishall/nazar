@@ -9,6 +9,7 @@ import '../core/format/currency.dart';
 import '../features/activity/transaction_detail_screen.dart';
 import '../features/quick_add/quick_add_launches.dart';
 import '../features/quick_add/quick_add_sheet.dart';
+import '../data/models/category.dart';
 import '../data/models/transaction.dart';
 import '../features/notifications/notification_sync.dart';
 import '../features/sms/sms_sync.dart';
@@ -105,9 +106,7 @@ class _AppShellState extends State<AppShell>
       value: 1,
     );
     // Opened from the home screen widget: straight into Quick add.
-    QuickAddLaunches.listen((category) {
-      if (mounted) showQuickAddSheet(context, category: category);
-    });
+    QuickAddLaunches.listen(_openFromWidget);
   }
 
   @override
@@ -136,8 +135,17 @@ class _AppShellState extends State<AppShell>
     );
   }
 
+  void _openFromWidget(Category? category) {
+    // May come from initState (a tap made during onboarding): open after
+    // the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showQuickAddSheet(context, category: category);
+    });
+  }
+
   @override
   void dispose() {
+    QuickAddLaunches.stop(_openFromWidget);
     _switch.dispose();
     super.dispose();
   }

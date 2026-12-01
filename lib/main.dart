@@ -13,6 +13,7 @@ import 'data/repositories/sample_data.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
 import 'features/notifications/notification_source.dart';
+import 'features/quick_add/quick_add_launches.dart';
 import 'features/notifications/notification_sync.dart';
 import 'features/sms/sms_repair.dart';
 import 'features/sms/sms_source.dart';
@@ -50,6 +51,9 @@ Future<void> main() async {
     source: PlatformNotificationSource(),
   );
   unawaited(notifications.start());
+
+  // Home screen widget taps, kept until the tab shell can open Quick add.
+  unawaited(QuickAddLaunches.start());
 
   runApp(
     NazarApp(

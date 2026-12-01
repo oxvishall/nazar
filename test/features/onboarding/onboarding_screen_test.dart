@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/app.dart';
+import 'package:nazar/data/models/category.dart';
+import 'package:nazar/features/quick_add/quick_add_launches.dart';
 import 'package:nazar/shell/app_shell.dart';
 
 import '../../helpers.dart';
@@ -75,5 +77,22 @@ void main() {
     expect(stores.settings.onboardingDone, isTrue);
     expect(stores.settings.hasIncome, isFalse);
     expect(find.byType(AppShell), findsOneWidget);
+  });
+
+  testWidgets('a widget tap during onboarding opens Quick add after it', (
+    tester,
+  ) async {
+    await pumpFresh(tester);
+    QuickAddLaunches.reset();
+    QuickAddLaunches.deliver(Category.travel);
+    await tester.pumpAndSettle();
+    expect(find.text('Quick add'), findsNothing);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quick add'), findsOneWidget);
+    await tester.enterText(find.byType(CupertinoTextField), '60');
+    await tester.pump();
+    expect(find.text('Travel · today'), findsOneWidget);
   });
 }
