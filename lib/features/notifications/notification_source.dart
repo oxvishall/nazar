@@ -17,9 +17,13 @@ abstract interface class NotificationSource {
   /// Opens the system Notification access screen.
   Future<void> openAccessSettings();
 
-  /// Notifications queued since the last call (oldest first); the queue is
-  /// emptied.
-  Future<List<PaymentNotification>> takePending();
+  /// Queued notifications, oldest first. They stay queued until
+  /// [acknowledge], so nothing is lost if saving them fails.
+  Future<List<PaymentNotification>> pending();
+
+  /// Removes the oldest [count] from the queue (the ones [pending]
+  /// returned, now saved).
+  Future<void> acknowledge(int count);
 
   /// Fires when a new one is queued while the app is running.
   Stream<void> get changes;
@@ -43,10 +47,17 @@ class PlatformNotificationSource implements NotificationSource {
   }
 
   @override
-  Future<List<PaymentNotification>> takePending() async {
+  Future<void> acknowledge(int count) async {
+    if (isSupported && count > 0) {
+      await _methods.invokeMethod<bool>('ack', {'count': count});
+    }
+  }
+
+  @override
+  Future<List<PaymentNotification>> pending() async {
     if (!isSupported) return const [];
     final raw = await _methods.invokeListMethod<Map<Object?, Object?>>(
-      'takePending',
+      'pending',
     );
     return [
       for (final m in raw ?? const <Map<Object?, Object?>>[])

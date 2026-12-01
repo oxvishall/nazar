@@ -58,8 +58,8 @@ class FakeNotificationSource implements NotificationSource {
   /// Whether the user allowed Notification access.
   bool access = false;
 
-  /// Notifications waiting to be read.
-  final pending = <PaymentNotification>[];
+  /// Notifications waiting to be read and saved.
+  final queue = <PaymentNotification>[];
 
   /// Times the app opened Notification access.
   int settingsOpened = 0;
@@ -68,7 +68,7 @@ class FakeNotificationSource implements NotificationSource {
 
   /// Simulates a payment notification arriving while the app is open.
   void post(PaymentNotification n) {
-    pending.add(n);
+    queue.add(n);
     _changes.add(null);
   }
 
@@ -82,11 +82,11 @@ class FakeNotificationSource implements NotificationSource {
   Future<void> openAccessSettings() async => settingsOpened++;
 
   @override
-  Future<List<PaymentNotification>> takePending() async {
-    final out = [...pending];
-    pending.clear();
-    return out;
-  }
+  Future<List<PaymentNotification>> pending() async => [...queue];
+
+  @override
+  Future<void> acknowledge(int count) async =>
+      queue.removeRange(0, count.clamp(0, queue.length));
 
   @override
   Stream<void> get changes => _changes.stream;

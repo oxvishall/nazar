@@ -13,7 +13,7 @@ import org.json.JSONObject
  *
  * Only apps in [PAYMENT_APPS] are looked at, and only notifications that
  * mention an amount are kept, in a small private queue on the phone until
- * the app reads them ([take]). Nothing else is stored and nothing leaves
+ * the app has saved them ([peek], then [ack]). Nothing else is stored and nothing leaves
  * the phone. The Dart side (lib/features/notifications) decides which ones
  * are payments; the rest are dropped.
  */
@@ -55,12 +55,14 @@ class PaymentNotificationListener : NotificationListenerService() {
         @Volatile
         var onQueued: (() -> Unit)? = null
 
-        /** Queued notifications, oldest first; the queue is emptied. */
+        /**
+         * Queued notifications, oldest first. They stay queued until [ack]
+         * says the app saved them, so a failed import loses nothing.
+         */
         @Synchronized
-        fun take(context: Context): List<Map<String, Any>> {
+        fun peek(context: Context): List<Map<String, Any>> {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val array = JSONArray(prefs.getString(KEY, "[]"))
-            prefs.edit().remove(KEY).apply()
             return (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
                 mapOf(
@@ -79,6 +81,16 @@ class PaymentNotificationListener : NotificationListenerService() {
          * the listener reconnects (reboot, update, access toggled); without
          * this, a payment the user deleted would come back.
          */
+        /** Removes the oldest [count] (the ones [peek] returned and the app saved). */
+        @Synchronized
+        fun ack(context: Context, count: Int) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val array = JSONArray(prefs.getString(KEY, "[]"))
+            val kept = JSONArray()
+            for (i in minOf(count, array.length()) until array.length()) kept.put(array.get(i))
+            prefs.edit().putString(KEY, kept.toString()).apply()
+        }
+
         @Synchronized
         private fun enqueue(context: Context, id: String, item: JSONObject): Boolean {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

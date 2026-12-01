@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar/data/models/transaction.dart';
+import 'package:nazar/data/repositories/transaction_repository.dart';
+import 'package:nazar/data/transaction_store.dart';
 import 'package:nazar/features/notifications/notification_parser.dart';
+import 'package:nazar/features/notifications/notification_sync.dart';
 
 import '../../helpers.dart';
 
@@ -19,7 +22,7 @@ void main() {
   test('does nothing without Notification access', () async {
     final stores = await makeStores();
     final sync = stores.notifications;
-    stores.notificationSource.pending.add(paid('Paid ₹40 to Raju Tea Stall'));
+    stores.notificationSource.queue.add(paid('Paid ₹40 to Raju Tea Stall'));
     await sync.start();
     expect(sync.hasAccess, isFalse);
     expect(stores.store.transactions, isEmpty);
@@ -30,7 +33,7 @@ void main() {
     final stores = await makeStores();
     final sync = stores.notifications;
     final source = stores.notificationSource..access = true;
-    source.pending.add(paid('Paid ₹40 to Raju Tea Stall'));
+    source.queue.add(paid('Paid ₹40 to Raju Tea Stall'));
     final live = <Transaction>[];
     sync.onNewPayments = live.addAll;
 
@@ -49,10 +52,36 @@ void main() {
   test('alerts that are not payments are dropped, never stored', () async {
     final stores = await makeStores();
     final source = stores.notificationSource..access = true;
-    source.pending.add(paid('Ravi requested ₹200'));
+    source.queue.add(paid('Ravi requested ₹200'));
     await stores.notifications.start();
     expect(stores.store.transactions, isEmpty);
-    expect(source.pending, isEmpty);
+    expect(source.queue, isEmpty);
     stores.notifications.dispose();
   });
+
+  test('if saving fails, the alerts stay queued for the next try', () async {
+    final stores = await makeStores();
+    final source = stores.notificationSource..access = true;
+    source.queue.add(paid('Paid ₹40 to Raju Tea Stall'));
+    final failing = NotificationSync(
+      store: TransactionStore(repository: _FailingRepository()),
+      source: source,
+    );
+    await failing.drain();
+    expect(source.queue, hasLength(1));
+
+    await stores.notifications.drain();
+    expect(source.queue, isEmpty);
+    expect(stores.store.transactions.single.payee, 'Raju Tea Stall');
+  });
+}
+
+/// A database that can't be written to.
+class _FailingRepository extends InMemoryTransactionRepository {
+  @override
+  Future<void> saveAll(List<Transaction> items) async =>
+      throw StateError('disk full');
+
+  @override
+  Future<void> save(Transaction t) async => throw StateError('disk full');
 }
