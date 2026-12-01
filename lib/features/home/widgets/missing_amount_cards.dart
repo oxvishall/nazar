@@ -94,7 +94,14 @@ class _GapCard extends StatelessWidget {
 
   void _ignore(BuildContext context) {
     HapticFeedback.lightImpact();
-    SettingsScope.read(context).dismissGap(gap.id);
+    final settings = SettingsScope.read(context);
+    settings.dismissGap(gap.id);
+    showToast(
+      context,
+      'Ignored ${formatRupees(gap.amountPaise)} on ${gap.accountLabel}',
+      actionLabel: 'Undo',
+      onAction: () => settings.undismissGap(gap.id),
+    );
   }
 
   @override

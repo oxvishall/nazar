@@ -82,12 +82,18 @@ void main() {
     expect(find.text('₹120 unaccounted'), findsNothing);
   });
 
-  testWidgets('Ignore hides it for good, adding nothing', (tester) async {
+  testWidgets('Ignore hides it, adding nothing, with Undo', (tester) async {
     final stores = await pumpHome(tester);
     await tester.tap(find.text('Ignore'));
     await tester.pumpAndSettle();
     expect(find.text('₹120 unaccounted'), findsNothing);
     expect(stores.store.transactions, hasLength(2));
     expect(stores.settings.dismissedGaps, hasLength(1));
+
+    // Undo brings it back.
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('₹120 unaccounted'), findsOneWidget);
+    expect(stores.settings.dismissedGaps, isEmpty);
   });
 }

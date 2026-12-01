@@ -217,6 +217,16 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows an ignored "Missing amount" card again (Undo).
+  Future<void> undismissGap(String id) async {
+    final list = _prefs.getStringList(_dismissedGapsKey) ?? const [];
+    await _prefs.setStringList(_dismissedGapsKey, [
+      for (final d in list)
+        if (d != id) d,
+    ]);
+    notifyListeners();
+  }
+
   /// Day the user's money month starts (their salary day), 1–28. 1 means
   /// calendar months.
   int get monthStartDay => (_prefs.getInt(_cycleKey) ?? 1).clamp(1, 28);
