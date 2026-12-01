@@ -138,9 +138,12 @@ class _AppShellState extends State<AppShell>
   void _openFromWidget(Category? category) {
     // May come from initState (a tap made during onboarding): open after
     // the first frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) showQuickAddSheet(context, category: category);
-    });
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) showQuickAddSheet(context, category: category);
+      })
+      // An idle app draws no frame on its own.
+      ..scheduleFrame();
   }
 
   @override

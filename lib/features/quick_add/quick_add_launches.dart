@@ -66,6 +66,7 @@ abstract final class QuickAddLaunches {
 
   /// Stops calling [open] (the shell went away); later taps wait again.
   static void stop(void Function(Category? category) open) {
-    if (identical(_open, open)) _open = null;
+    // ==, not identical: each tear-off of a method is a new closure.
+    if (_open == open) _open = null;
   }
 }
