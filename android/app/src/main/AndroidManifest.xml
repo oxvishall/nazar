@@ -1,8 +1,15 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Bank SMS: read past bank messages and new ones while the app runs.
          Only business senders are read; nothing leaves the phone. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- When payment apps (Google Pay, PhonePe…) were open, to ask about
+         payments that leave no SMS or alert. Granted by the user in
+         Settings > Usage access; only allowlisted payment apps are looked at. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <application
         android:label="Nazar"
         android:allowBackup="false"

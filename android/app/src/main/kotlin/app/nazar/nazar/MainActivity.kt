@@ -8,12 +8,13 @@ import io.flutter.embedding.engine.FlutterEngine
 
 /**
  * Hosts the Flutter app, the bank-SMS bridge ([SmsBridge]), the
- * payment-app notification bridge ([NotificationBridge]) and the Quick add
- * widget's launches ([LaunchBridge]).
+ * payment-app notification bridge ([NotificationBridge]), payment app use
+ * ([UsageBridge]) and the Quick add widget's launches ([LaunchBridge]).
  */
 class MainActivity : FlutterActivity() {
     private var sms: SmsBridge? = null
     private var notifications: NotificationBridge? = null
+    private var usage: UsageBridge? = null
     private var launch: LaunchBridge? = null
     private var restored = false
 
@@ -27,6 +28,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         sms = SmsBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         notifications = NotificationBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        usage = UsageBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         launch = LaunchBridge(flutterEngine.dartExecutor.binaryMessenger).also {
             // A restored activity replays its old launch intent: not a tap.
             if (!restored) it.handle(intent, running = false)
@@ -55,6 +57,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         sms?.dispose()
         notifications?.dispose()
+        usage?.dispose()
         launch?.dispose()
         super.onDestroy()
     }
