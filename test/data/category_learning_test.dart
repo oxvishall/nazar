@@ -69,6 +69,39 @@ void main() {
     expect(stores.store.byId('d')!.category, Category.other);
   });
 
+  test(
+    're-check moves restaurants taken for people out of Transfers',
+    () async {
+      final stores = await makeStores(
+        transactions: [
+          sms('a', 'Taco Bell', c: Category.transfer, review: false),
+          sms('b', 'Meena R K', c: Category.transfer, review: false),
+          // An own-account transfer stays where it is.
+          sms(
+            'c',
+            'Burger Point',
+            c: Category.transfer,
+            review: false,
+          ).copyWith(excluded: true),
+        ],
+      );
+      final changed = await stores.store.recategorize();
+      expect(changed, 1);
+      expect(stores.store.byId('a')!.category, Category.food);
+      expect(stores.store.byId('b')!.category, Category.transfer);
+      expect(stores.store.byId('c')!.category, Category.transfer);
+    },
+  );
+
+  test('a Transfer the user chose for a restaurant stays', () async {
+    final stores = await makeStores(
+      transactions: [sms('a', 'Taco Bell', c: Category.food, review: false)],
+    );
+    await stores.store.setCategory('a', Category.transfer);
+    await stores.store.recategorize();
+    expect(stores.store.byId('a')!.category, Category.transfer);
+  });
+
   test('custom categories are saved and used for matching', () async {
     final stores = await makeStores(transactions: [sms('a', 'Supertails')]);
     final pets = await stores.categories.add(

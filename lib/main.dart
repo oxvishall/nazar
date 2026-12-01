@@ -102,7 +102,8 @@ Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
 /// - 7: account and balance read from saved SMS (missing-money check).
 /// - 8: a bank SMS and an app alert saved twice for one payment (names
 ///   differed) are merged.
-const _categorizerVersion = 8;
+/// - 9: restaurants and food places taken for people (Transfers) → Food.
+const _categorizerVersion = 9;
 
 Future<void> _repairOnUpgrade(
   TransactionStore store,

@@ -276,12 +276,31 @@ class TransactionStore extends ChangeNotifier {
   }
 
   /// Re-runs automatic categorisation on SMS payments still in Other (and
-  /// on money received, which older versions left in Other). Payments the
-  /// user confirmed are left alone. Returns how many changed category.
+  /// on money received, which older versions left in Other), and on
+  /// payments out that older rules took for money to a person (Transfers)
+  /// but are now known shops ("Taco Bell" → Food). Payments the user
+  /// confirmed are left alone (a Transfer they chose is a learned rule, so
+  /// it stays). Returns how many changed category.
   Future<int> recategorize() async {
     final categorizer = categories?.categorizer ?? const Categorizer();
     final changed = <Transaction>[];
     for (final t in _transactions) {
+      final guessedPerson =
+          t.category == Category.transfer &&
+          t.isDebit &&
+          !t.excluded &&
+          t.source != TransactionSource.manual;
+      if (guessedPerson) {
+        final c = categorizer.categorize(
+          t.payee,
+          direction: t.direction,
+          text: t.rawSms ?? t.rawNotification,
+        );
+        if (c != Category.transfer && c != Category.other) {
+          changed.add(t.copyWith(category: c, needsReview: false));
+        }
+        continue;
+      }
       if (t.source != TransactionSource.sms || t.category != Category.other) {
         continue;
       }
