@@ -89,7 +89,9 @@ PaymentNotificationListener.kt (allowlisted payment apps only, only alerts with 
 1. **Alerts.** `paymentApps` (Dart) and `PAYMENT_APPS` (Kotlin) list the only packages read; keep them in
    sync. Nothing outside the list is stored; alerts that aren't payments are dropped when read.
 2. **One payment, two sources.** `lib/features/sms/payment_match.dart`: same UPI reference and direction,
-   or same amount and direction within 3 minutes with look-alike payees (or one unnamed). Both importers
+   or same amount and direction within 3 minutes (`anyPayee`: the app's contact name and the bank's UPI id
+   rarely match; a look-alike payee only wins between candidates). Two alerts from different apps still
+   need look-alike payees. `mergeSavedSmsAlertTwins` folds older duplicates on upgrade. Both importers
    merge instead of adding (`mergeSmsWithNotification`: the bank's values, the app's payee if the SMS had
    none, both texts kept). Same-app alerts a minute apart stay two payments.
 3. **Balance gaps.** Bank SMS balances (schema 5: `account`, `balancePaise`) are compared in order per
