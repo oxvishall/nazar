@@ -134,4 +134,7 @@ abstract final class NazarColors {
 
   /// Track behind progress rings and bars.
   static const track = CupertinoColors.systemFill;
+
+  /// No fill (text-only pills and buttons).
+  static const clear = Color(0x00000000);
 }

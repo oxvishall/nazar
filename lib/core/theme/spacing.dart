@@ -25,6 +25,15 @@ abstract final class NazarSpacing {
   static const double minTapTarget = 44;
 }
 
+/// Fixed sizes of small recurring elements.
+abstract final class NazarSize {
+  /// Round icon badge on cards (income, missing amount).
+  static const double badge = 36;
+
+  /// Icon inside a [badge].
+  static const double badgeIcon = 18;
+}
+
 /// Corner radii.
 abstract final class NazarRadius {
   /// Small elements: category tiles, chips.

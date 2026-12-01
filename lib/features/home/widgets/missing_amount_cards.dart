@@ -114,15 +114,15 @@ class _GapCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: NazarSize.badge,
+                height: NazarSize.badge,
                 decoration: const BoxDecoration(
                   color: NazarColors.peach,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   CupertinoIcons.question,
-                  size: 18,
+                  size: NazarSize.badgeIcon,
                   color: NazarColors.onTile,
                 ),
               ),
@@ -135,7 +135,7 @@ class _GapCard extends StatelessWidget {
                       '${formatRupees(gap.amountPaise)} unaccounted',
                       style: NazarText.title.resolve(context),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: NazarSpacing.xxs),
                     Text(
                       'On ${gap.accountLabel} '
                       '${sinceLabel(gap.since, now)}. Add it?',
@@ -168,7 +168,7 @@ class _GapCard extends StatelessWidget {
               ),
               _Pill(
                 label: 'Ignore',
-                fill: const Color(0x00000000),
+                fill: NazarColors.clear,
                 ink: CupertinoDynamicColor.resolve(
                   NazarColors.inkSecondary,
                   context,
@@ -202,7 +202,7 @@ class _Pill extends StatelessWidget {
     child: Semantics(
       button: true,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: NazarSpacing.minTapTarget),
         padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.md),
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -211,10 +211,9 @@ class _Pill extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: NazarText.caption.copyWith(
-            color: ink,
-            fontWeight: FontWeight.w600,
-          ),
+          style: NazarText.caption
+              .copyWith(color: ink, fontWeight: FontWeight.w600)
+              .resolve(context),
         ),
       ),
     ),
