@@ -51,6 +51,18 @@ void main() {
       ]);
     });
 
+    test('popping back within 3 minutes to check is the same visit', () {
+      final s = buildSessions([
+        ev(gpay, true, DateTime(2026, 11, 20, 14, 30)),
+        ev(gpay, false, DateTime(2026, 11, 20, 14, 31)),
+        ev(gpay, true, DateTime(2026, 11, 20, 14, 33, 30)),
+        ev(gpay, false, DateTime(2026, 11, 20, 14, 34)),
+      ]);
+      expect(s, [
+        session(DateTime(2026, 11, 20, 14, 30), DateTime(2026, 11, 20, 14, 34)),
+      ]);
+    });
+
     test('visits minutes apart stay separate, per app', () {
       final s = buildSessions([
         ev(gpay, true, DateTime(2026, 11, 20, 9)),

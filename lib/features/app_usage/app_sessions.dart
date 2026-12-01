@@ -37,9 +37,10 @@ class AppSession {
   int get hashCode => Object.hash(packageName, start, end);
 }
 
-/// Screens inside one app come and go (scan → pay → PIN); gaps up to this
-/// long are one session.
-const sessionJoinGap = Duration(minutes: 1);
+/// Screens inside one app come and go (scan → pay → PIN), and people pop
+/// back to check a payment went through; gaps up to this long are one
+/// session.
+const sessionJoinGap = Duration(minutes: 3);
 
 /// Turns start/end [events] (oldest first) into sessions, oldest first.
 /// An end without a start (opened before the events begin) or a start
