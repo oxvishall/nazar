@@ -171,7 +171,7 @@ class SmsImporter {
       // Logged a moment ago from the payment app's notification: merge.
       final twin = parsed.fromBiller
           ? null
-          : closestTwin(t, [
+          : closestTwin(t, anyPayee: true, [
               for (final o in known)
                 if (o.source == TransactionSource.notification) o,
             ]);

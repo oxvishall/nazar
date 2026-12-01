@@ -273,18 +273,103 @@ void main() {
     });
   });
 
-  group('near-duplicates that are two payments', () {
-    test('same amount, different payees', () async {
-      await notifications.import([note('₹250 paid to Sharma Snacks')]);
+  group('names differ between the bank and the app', () {
+    test(
+      'money received: the app\'s contact name, the bank\'s UPI id',
+      () async {
+        await notifications.import([note('Mom paid you ₹500')]);
+        await sms.import([
+          bankSms(
+            'Rs. 500.00 credited to HDFC Bank A/c XX1234 on 20-11-26 from VPA '
+            'sunita.s@okhdfcbank (UPI 412345678901)',
+            after: const Duration(seconds: 20),
+          ),
+        ]);
+        final t = store.transactions.single;
+        expect(t.direction, Direction.credit);
+        expect(t.rawSms, isNotNull);
+        expect(t.rawNotification, isNotNull);
+      },
+    );
+
+    test('SMS first, then the alert with another name', () async {
       await sms.import([
         bankSms(
-          'Rs.250.00 debited from A/c XX1234 to VPA zepto@ybl on 20-11-26',
-          after: const Duration(minutes: 1),
+          'Rs.250.00 debited from A/c XX1234 to VPA paytmqr2810@paytm '
+          'on 20-11-26',
+        ),
+      ]);
+      await notifications.import([
+        note('₹250 paid to Sharma Snacks', after: const Duration(seconds: 30)),
+      ]);
+      expect(store.transactions.single.rawNotification, isNotNull);
+    });
+
+    test('two ₹500 credits a moment apart pair by name first', () async {
+      await notifications.import([
+        note('Amit Verma paid you ₹500', key: 'a'),
+        note(
+          'Neha Rao paid you ₹500',
+          key: 'b',
+          after: const Duration(seconds: 30),
+        ),
+      ]);
+      // Neha's SMS comes first and is closer in time to Amit's alert.
+      await sms.import([
+        bankSms(
+          'Rs.500.00 credited to A/c XX1234 from VPA neha.rao@oksbi',
+          after: const Duration(seconds: 10),
+        ),
+        bankSms(
+          'Rs.500.00 credited to A/c XX1234 from VPA amit.verma@ybl',
+          after: const Duration(seconds: 40),
         ),
       ]);
       expect(store.transactions, hasLength(2));
+      for (final t in store.transactions) {
+        final who = t.rawSms!.contains('neha') ? 'Neha' : 'Amit';
+        expect(t.rawNotification, contains(who));
+      }
     });
 
+    test('payments saved twice before are merged once', () async {
+      final alert = Transaction(
+        id: 'ntf-1',
+        amountPaise: 50000,
+        payee: 'Mom',
+        category: Category.income,
+        date: t0,
+        direction: Direction.credit,
+        source: TransactionSource.notification,
+        rawNotification: 'Mom paid you ₹500',
+        app: 'Google Pay',
+      );
+      final bank = Transaction(
+        id: 'sms-1',
+        amountPaise: 50000,
+        payee: 'sunita.s',
+        category: Category.income,
+        date: t0.add(const Duration(seconds: 20)),
+        direction: Direction.credit,
+        source: TransactionSource.sms,
+        rawSms:
+            'Rs. 500.00 credited to A/c XX1234 from VPA sunita.s@okhdfcbank',
+      );
+      final saved = TransactionStore(
+        repository: InMemoryTransactionRepository([alert, bank]),
+      );
+      await saved.load();
+
+      expect(await mergeSavedSmsAlertTwins(saved), 1);
+      final t = saved.transactions.single;
+      expect(t.id, 'sms-1');
+      expect(t.rawNotification, 'Mom paid you ₹500');
+      expect(t.app, 'Google Pay');
+      expect(await mergeSavedSmsAlertTwins(saved), 0);
+    });
+  });
+
+  group('near-duplicates that are two payments', () {
     test('same amount, more than 3 minutes apart', () async {
       await notifications.import([note('₹250 paid to Sharma Snacks')]);
       await sms.import([bankSms(smsNoName, after: const Duration(minutes: 5))]);

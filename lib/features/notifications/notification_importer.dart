@@ -94,7 +94,7 @@ class NotificationImporter {
       );
 
       // 1. The bank's SMS for it, not yet merged with an alert.
-      final sms = closestTwin(t, [
+      final sms = closestTwin(t, anyPayee: true, [
         for (final o in known)
           if (o.source == TransactionSource.sms && o.rawNotification == null) o,
       ]);

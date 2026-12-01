@@ -1,5 +1,6 @@
 import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
+import '../../data/transaction_store.dart';
 import 'sms_parser.dart';
 
 /// How far apart a bank SMS and an app notification about the same payment
@@ -35,10 +36,13 @@ bool hasNoPayee(Transaction t) => SmsParser.fallbackPayees.contains(t.payee);
 /// notification), are one payment:
 /// - the same UPI reference and direction, or
 /// - the same amount and direction within [sameMomentWindow], with payees
-///   that look alike or where one has no payee.
+///   that look alike or where one has no payee. With [anyPayee] the names
+///   may differ: a bank SMS and a payment app name the other person
+///   differently (the bank's "SUNITA S" or a UPI id, the app's contact name
+///   "Mom"), so a bank SMS and an app alert are matched on amount and time.
 ///
 /// Two different 12-digit UPI references mean two payments, however close.
-bool samePayment(Transaction a, Transaction b) {
+bool samePayment(Transaction a, Transaction b, {bool anyPayee = false}) {
   if (a.direction != b.direction) return false;
   final ra = a.reference;
   final rb = b.reference;
@@ -48,8 +52,11 @@ bool samePayment(Transaction a, Transaction b) {
   }
   return a.amountPaise == b.amountPaise &&
       a.date.difference(b.date).abs() <= sameMomentWindow &&
-      (hasNoPayee(a) || hasNoPayee(b) || payeesMatch(a.payee, b.payee));
+      (anyPayee || _payeesAlike(a, b));
 }
+
+bool _payeesAlike(Transaction a, Transaction b) =>
+    hasNoPayee(a) || hasNoPayee(b) || payeesMatch(a.payee, b.payee);
 
 final _upiRef = RegExp(r'^\d{12}$');
 
@@ -135,16 +142,61 @@ Transaction mergeSmsWithNotification({
   );
 }
 
-/// The payment in [candidates] closest in time to [t] that [samePayment]
-/// says is the same, or null.
-Transaction? closestTwin(Transaction t, Iterable<Transaction> candidates) {
+/// The payment in [candidates] that [samePayment] (with [anyPayee]) says
+/// is the same as [t], or null: one whose payee looks alike first, then the
+/// closest in time.
+Transaction? closestTwin(
+  Transaction t,
+  Iterable<Transaction> candidates, {
+  bool anyPayee = false,
+}) {
   Transaction? best;
+  bool? bestAlike;
   for (final o in candidates) {
-    if (o.id == t.id || !samePayment(o, t)) continue;
+    if (o.id == t.id || !samePayment(o, t, anyPayee: anyPayee)) continue;
+    final alike = _payeesAlike(o, t);
     if (best == null ||
-        o.date.difference(t.date).abs() < best.date.difference(t.date).abs()) {
+        (alike && !bestAlike!) ||
+        (alike == bestAlike &&
+            o.date.difference(t.date).abs() <
+                best.date.difference(t.date).abs())) {
       best = o;
+      bestAlike = alike;
     }
   }
   return best;
+}
+
+/// Merges bank SMS payments and app alert payments already saved twice for
+/// one payment (saved before names were allowed to differ): the alert is
+/// folded into its SMS ([mergeSmsWithNotification]) and removed. Returns
+/// how many were merged. Safe to run more than once.
+Future<int> mergeSavedSmsAlertTwins(TransactionStore store) async {
+  final sms = [
+    for (final t in store.transactions)
+      if (t.source == TransactionSource.sms && t.rawNotification == null) t,
+  ];
+  final alerts = [
+    for (final t in store.transactions)
+      if (t.source == TransactionSource.notification) t,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+  final changed = <Transaction>[];
+  final remove = <String>[];
+  for (final alert in alerts) {
+    final twin = closestTwin(alert, sms, anyPayee: true);
+    if (twin == null) continue;
+    sms.remove(twin);
+    changed.add(
+      mergeSmsWithNotification(
+        sms: twin,
+        notification: alert,
+        smsWasSaved: true,
+      ),
+    );
+    remove.add(alert.id);
+  }
+  if (changed.isEmpty) return 0;
+  await store.updateAll(changed);
+  await store.removeAll(remove);
+  return changed.length;
 }
