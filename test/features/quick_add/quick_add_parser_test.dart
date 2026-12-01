@@ -31,4 +31,19 @@ void main() {
     expect(parseQuickAdd('petrol').isValid, isFalse);
     expect(parseQuickAdd('').payee, 'Expense');
   });
+
+  test('short small-spend phrases, either order', () {
+    for (final (input, paise, payee, category) in [
+      ('40 chai', 4000, 'Chai', Category.food),
+      ('auto 60', 6000, 'Auto', Category.travel),
+      ('35 samosa', 3500, 'Samosa', Category.food),
+      ('vada pav 25', 2500, 'Vada Pav', Category.food),
+      ('momos 80', 8000, 'Momos', Category.food),
+    ]) {
+      final d = parseQuickAdd(input);
+      expect(d.amountPaise, paise, reason: input);
+      expect(d.payee, payee, reason: input);
+      expect(d.category, category, reason: input);
+    }
+  });
 }
