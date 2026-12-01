@@ -12,6 +12,8 @@ import 'data/repositories/drift_transaction_repository.dart';
 import 'data/repositories/sample_data.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
+import 'features/app_usage/usage_source.dart';
+import 'features/app_usage/usage_watch.dart';
 import 'features/notifications/notification_source.dart';
 import 'features/quick_add/quick_add_launches.dart';
 import 'features/notifications/notification_sync.dart';
@@ -51,6 +53,10 @@ Future<void> main() async {
     source: PlatformNotificationSource(),
   );
   unawaited(notifications.start());
+  // When payment apps were open, to ask about payments that left no SMS
+  // or alert (money sent with Google Pay…), if usage access was given.
+  final usage = UsageWatch(source: PlatformUsageSource());
+  unawaited(usage.start());
 
   // Home screen widget taps, kept until the tab shell can open Quick add.
   unawaited(QuickAddLaunches.start());
@@ -61,6 +67,7 @@ Future<void> main() async {
       settings: settings,
       sms: sms,
       notifications: notifications,
+      usage: usage,
       categories: categories,
     ),
   );

@@ -5,6 +5,7 @@ import 'data/app_scope.dart';
 import 'data/category_store.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
+import 'features/app_usage/usage_watch.dart';
 import 'features/intro/intro_overlay.dart';
 import 'features/notifications/notification_sync.dart';
 import 'features/onboarding/onboarding_screen.dart';
@@ -26,6 +27,7 @@ class NazarApp extends StatelessWidget {
     required this.settings,
     required this.sms,
     required this.notifications,
+    required this.usage,
     required this.categories,
     this.showIntro = true,
   });
@@ -41,6 +43,9 @@ class NazarApp extends StatelessWidget {
 
   /// Payment app notification sync (Android).
   final NotificationSync notifications;
+
+  /// When payment apps were open (Android).
+  final UsageWatch usage;
 
   /// Custom categories and learned rules.
   final CategoryStore categories;
@@ -60,24 +65,27 @@ class NazarApp extends StatelessWidget {
             sync: sms,
             child: NotificationScope(
               sync: notifications,
-              child: ListenableBuilder(
-                listenable: settings,
-                builder: (context, _) => CupertinoApp(
-                  title: 'Nazar',
-                  debugShowCheckedModeBanner: false,
-                  theme: buildNazarTheme(
-                    brightness: settings.themeMode.brightness,
-                    fontFamily: settings.font.family,
-                  ),
-                  // DefaultTextStyle makes text outside pages (intro, toasts) use
-                  // the chosen font too.
-                  builder: (context, child) => DefaultTextStyle(
-                    style: CupertinoTheme.of(context).textTheme.textStyle,
-                    child: ThemeReveal(
-                      child: IntroOverlay(enabled: showIntro, child: child!),
+              child: UsageScope(
+                watch: usage,
+                child: ListenableBuilder(
+                  listenable: settings,
+                  builder: (context, _) => CupertinoApp(
+                    title: 'Nazar',
+                    debugShowCheckedModeBanner: false,
+                    theme: buildNazarTheme(
+                      brightness: settings.themeMode.brightness,
+                      fontFamily: settings.font.family,
                     ),
+                    // DefaultTextStyle makes text outside pages (intro, toasts) use
+                    // the chosen font too.
+                    builder: (context, child) => DefaultTextStyle(
+                      style: CupertinoTheme.of(context).textTheme.textStyle,
+                      child: ThemeReveal(
+                        child: IntroOverlay(enabled: showIntro, child: child!),
+                      ),
+                    ),
+                    home: const _Root(),
                   ),
-                  home: const _Root(),
                 ),
               ),
             ),

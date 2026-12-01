@@ -18,6 +18,7 @@ void main() {
         settings: stores.settings,
         sms: stores.sms,
         notifications: stores.notifications,
+        usage: stores.usage,
         categories: stores.categories,
       ),
     );
@@ -57,6 +58,7 @@ void main() {
         settings: stores.settings,
         sms: stores.sms,
         notifications: stores.notifications,
+        usage: stores.usage,
         categories: stores.categories,
         showIntro: false,
       ),

@@ -9,6 +9,7 @@ import 'package:nazar/data/repositories/transaction_repository.dart';
 import 'package:nazar/data/settings_store.dart';
 import 'package:nazar/data/transaction_store.dart';
 import 'package:nazar/features/app_usage/usage_source.dart';
+import 'package:nazar/features/app_usage/usage_watch.dart';
 import 'package:nazar/features/notifications/notification_parser.dart';
 import 'package:nazar/features/notifications/notification_source.dart';
 import 'package:nazar/features/notifications/notification_sync.dart';
@@ -29,7 +30,8 @@ class TestStores {
       notifications = NotificationSync(
         store: store,
         source: FakeNotificationSource(),
-      );
+      ),
+      usage = UsageWatch(source: FakeUsageSource(), clock: () => testNow);
 
   /// Custom categories and learned rules.
   CategoryStore get categories => store.categories!;
@@ -48,6 +50,12 @@ class TestStores {
 
   /// Payment notification sync over a [FakeNotificationSource].
   final NotificationSync notifications;
+
+  /// When payment apps were open, over a [FakeUsageSource].
+  final UsageWatch usage;
+
+  /// The fake behind [usage].
+  FakeUsageSource get usageSource => usage.source as FakeUsageSource;
 
   /// The fake behind [notifications].
   FakeNotificationSource get notificationSource =>
@@ -200,9 +208,12 @@ Widget wrapApp(TestStores stores, Widget home) {
           sync: stores.sms,
           child: NotificationScope(
             sync: stores.notifications,
-            child: CupertinoApp(
-              builder: (context, child) => ThemeReveal(child: child!),
-              home: home,
+            child: UsageScope(
+              watch: stores.usage,
+              child: CupertinoApp(
+                builder: (context, child) => ThemeReveal(child: child!),
+                home: home,
+              ),
             ),
           ),
         ),
