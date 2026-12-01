@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.RemoteViews
 
 /**
@@ -30,10 +29,9 @@ class QuickAddWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val views = RemoteViews(context.packageName, R.layout.widget_quick_add)
         BUTTONS.forEachIndexed { i, (viewId, category) ->
+            // No action or data URI: Flutter would read a URI as a route to
+            // open. The request code (i) keeps the PendingIntents apart.
             val intent = Intent(context, MainActivity::class.java)
-                .setAction(Intent.ACTION_VIEW)
-                // A distinct URI per button keeps the PendingIntents apart.
-                .setData(Uri.parse("nazar://quick-add/$category"))
                 .putExtra(EXTRA_QUICK_ADD, category)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val pending = PendingIntent.getActivity(
