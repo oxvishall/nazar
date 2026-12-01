@@ -66,6 +66,8 @@ class PaymentNotificationListener : NotificationListenerService() {
             return (0 until array.length()).map { i ->
                 val o = array.getJSONObject(i)
                 mapOf(
+                    // Alerts queued by an older version have no id.
+                    "id" to o.optString("id"),
                     "package" to o.getString("package"),
                     "key" to o.getString("key"),
                     "title" to o.getString("title"),
@@ -76,21 +78,29 @@ class PaymentNotificationListener : NotificationListenerService() {
         }
 
         /**
+         * Removes the notifications with these [ids] (ones [peek] returned
+         * and the app saved). By id, so ones queued or trimmed meanwhile
+         * are never removed by mistake.
+         */
+        @Synchronized
+        fun ack(context: Context, ids: Collection<String>) {
+            val done = ids.toSet()
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val array = JSONArray(prefs.getString(KEY, "[]"))
+            val kept = JSONArray()
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                if (o.optString("id") !in done) kept.put(o)
+            }
+            prefs.edit().putString(KEY, kept.toString()).apply()
+        }
+
+        /**
          * Queues [item] unless a notification with the same [id] was queued
          * before. Android hands over every active notification again when
          * the listener reconnects (reboot, update, access toggled); without
          * this, a payment the user deleted would come back.
          */
-        /** Removes the oldest [count] (the ones [peek] returned and the app saved). */
-        @Synchronized
-        fun ack(context: Context, count: Int) {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val array = JSONArray(prefs.getString(KEY, "[]"))
-            val kept = JSONArray()
-            for (i in minOf(count, array.length()) until array.length()) kept.put(array.get(i))
-            prefs.edit().putString(KEY, kept.toString()).apply()
-        }
-
         @Synchronized
         private fun enqueue(context: Context, id: String, item: JSONObject): Boolean {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -104,7 +114,7 @@ class PaymentNotificationListener : NotificationListenerService() {
                 keptSeen.put(seen.get(i))
             }
             val array = JSONArray(prefs.getString(KEY, "[]"))
-            array.put(item)
+            array.put(item.put("id", id))
             // Keep the newest MAX if the app isn't opened for a long time.
             val start = maxOf(0, array.length() - MAX)
             val kept = JSONArray()

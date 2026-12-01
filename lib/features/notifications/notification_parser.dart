@@ -8,12 +8,16 @@ import 'payment_apps.dart';
 class PaymentNotification {
   /// Creates a notification.
   const PaymentNotification({
+    this.queueId = '',
     required this.packageName,
     required this.key,
     required this.title,
     required this.text,
     required this.posted,
   });
+
+  /// Its id in the Android listener's queue, used to remove it once saved.
+  final String queueId;
 
   /// Android package of the app that posted it.
   final String packageName;

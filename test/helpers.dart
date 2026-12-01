@@ -85,8 +85,8 @@ class FakeNotificationSource implements NotificationSource {
   Future<List<PaymentNotification>> pending() async => [...queue];
 
   @override
-  Future<void> acknowledge(int count) async =>
-      queue.removeRange(0, count.clamp(0, queue.length));
+  Future<void> acknowledge(List<PaymentNotification> saved) async =>
+      queue.removeWhere(saved.contains);
 
   @override
   Stream<void> get changes => _changes.stream;

@@ -21,9 +21,8 @@ abstract interface class NotificationSource {
   /// [acknowledge], so nothing is lost if saving them fails.
   Future<List<PaymentNotification>> pending();
 
-  /// Removes the oldest [count] from the queue (the ones [pending]
-  /// returned, now saved).
-  Future<void> acknowledge(int count);
+  /// Removes [saved] (returned by [pending], now saved) from the queue.
+  Future<void> acknowledge(List<PaymentNotification> saved);
 
   /// Fires when a new one is queued while the app is running.
   Stream<void> get changes;
@@ -47,9 +46,11 @@ class PlatformNotificationSource implements NotificationSource {
   }
 
   @override
-  Future<void> acknowledge(int count) async {
-    if (isSupported && count > 0) {
-      await _methods.invokeMethod<bool>('ack', {'count': count});
+  Future<void> acknowledge(List<PaymentNotification> saved) async {
+    if (isSupported && saved.isNotEmpty) {
+      await _methods.invokeMethod<bool>('ack', {
+        'ids': [for (final n in saved) n.queueId],
+      });
     }
   }
 
@@ -62,6 +63,7 @@ class PlatformNotificationSource implements NotificationSource {
     return [
       for (final m in raw ?? const <Map<Object?, Object?>>[])
         PaymentNotification(
+          queueId: m['id']! as String,
           packageName: m['package']! as String,
           key: m['key']! as String,
           title: m['title']! as String,

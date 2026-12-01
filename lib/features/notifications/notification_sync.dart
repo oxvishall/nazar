@@ -84,7 +84,7 @@ class NotificationSync extends ChangeNotifier with WidgetsBindingObserver {
       final result = await _importer.import(pending);
       // Only now, with the payments saved, leave the queue. If the import
       // threw, they stay queued for the next try.
-      await source.acknowledge(pending.length);
+      await source.acknowledge(pending);
       if (live && result.added.isNotEmpty) onNewPayments?.call(result.added);
       return result;
     } on Object catch (e) {

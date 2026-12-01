@@ -18,8 +18,8 @@ import io.flutter.plugin.common.MethodChannel
  *  - `hasAccess` → Boolean (the user allowed Nazar in "Notification access")
  *  - `openAccessSettings` → opens that system screen
  *  - `pending` → queued payment-app notifications, oldest first, as
- *    {package, key, title, text, posted}; they stay queued
- *  - `ack` {count} → removes the oldest `count`, once the app saved them
+ *    {id, package, key, title, text, posted}; they stay queued
+ *  - `ack` {ids} → removes those, once the app saved them
  *
  * Event channel `app.nazar/notification_events`: an event whenever a new
  * one is queued while the app is running (then call `pending`).
@@ -51,7 +51,10 @@ class NotificationBridge(
             }
             "pending" -> result.success(PaymentNotificationListener.peek(activity))
             "ack" -> {
-                PaymentNotificationListener.ack(activity, call.argument<Int>("count") ?: 0)
+                PaymentNotificationListener.ack(
+                    activity,
+                    call.argument<List<String>>("ids") ?: emptyList(),
+                )
                 result.success(true)
             }
             else -> result.notImplemented()
