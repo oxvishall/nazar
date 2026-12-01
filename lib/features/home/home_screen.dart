@@ -31,8 +31,8 @@ import 'widgets/week_chart.dart';
 /// over a soft illustrated backdrop ([HomeBackdrop], parallax); this month's
 /// total, budget ring and money in / out; what's left of the income; a
 /// "needs review" chip; "Missing amount" cards (bank balance dropped more
-/// than the logged payments, see [findBalanceGaps]); "Did you pay someone?"
-/// cards (a payment app was open with nothing logged, see
+/// than the logged payments, see [findBalanceGaps]); a "Did you pay with …?"
+/// card (a payment app was open with nothing logged, see
 /// [findUnloggedSessions]); getting-started quests; the 7-day chart you can
 /// scrub; "Nazar noticed" tiles (see `NudgeEngine`); the 5 latest payments.
 ///

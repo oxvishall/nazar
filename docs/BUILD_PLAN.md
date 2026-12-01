@@ -105,7 +105,8 @@ the user only taps if something is wrong.
     Home shows a "Missing amount" card: add as expense, it was cash, or ignore. Never added automatically.
     Money sent with Google Pay or PhonePe gets no alert at all: with Usage access (Android, optional), Nazar
     sees when an allowlisted payment app was open (times only, never the screen) and, when nothing was logged
-    from 2 minutes before to 10 minutes after, Home asks "Did you pay someone?": Add (Quick add at that time,
+    from 2 minutes before to 10 minutes after, Home asks "Did you pay with Google Pay?", one visit at a time with
+    its time and "1 of 3" when more wait (reopening within 3 minutes is one visit): Add (Quick add at that time,
     the app recorded) or No. Checked when Nazar opens; nothing runs in the background.
 11. XP and badges are saved on the phone and never go down (tour, quests, badges); Home shows a ⚡ chip.
 

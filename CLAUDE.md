@@ -122,7 +122,7 @@ flutter run
   dropped, never stored. New formats need a made-up test in `notification_parser_test.dart` first.
 - Usage access: only when `PAYMENT_APPS` were open (start/end times) is read, never other apps or what was on
   screen, and nothing is stored beyond the user's "No" answers.
-- Balance gaps and "Did you pay someone?" cards never create payments on their own; the user always chooses.
+- Balance gaps and "Did you pay with …?" cards never create payments on their own; the user always chooses.
 
 ## Keeping docs current
 

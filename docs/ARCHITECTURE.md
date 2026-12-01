@@ -38,7 +38,7 @@ lib/
                                 Android source, Settings UI
     notifications/              Payment app alerts (Android): allowlist, parser, importer, sync, Settings UI
     app_usage/                  When payment apps were open (Android usage access): sessions, watcher,
-                                Settings UI; feeds Home's "Did you pay someone?" cards
+                                Settings UI; feeds Home's "Did you pay with …?" card
     settings/                   Appearance, budget, about
   widgets/                      Shared widgets: rows, tiles, Pressable, AnimatedRupees, FadeSlideIn,
                                 toast, NazarEye (live logo), ThemeReveal
@@ -102,7 +102,8 @@ PaymentNotificationListener.kt (allowlisted payment apps only, only alerts with 
    access, `UsageBridge.kt` (allowlisted packages only, start/end times) → `PlatformUsageSource` →
    `UsageWatch` (launch and resume, last 24 hours) → `buildSessions` / `findUnloggedSessions`
    (`lib/features/app_usage/app_sessions.dart`): a visit of 5 s or more with nothing logged from 2 min
-   before to 10 min after shows a "Did you pay someone?" card. Add opens Quick add with the time and
+   before to 10 min after (returns within 3 min join one visit) is asked about on Home, one at a time,
+   newest first: "Did you pay with Google Pay?", a time chip, "1 of 3". Add opens Quick add with the time and
    app; payments added this way (manual, `app` set) also explain balance gaps. No is remembered in
    `SettingsStore.dismissedVisits`.
 
@@ -158,7 +159,7 @@ Build order from the plan:
   - [x] Local database (Drift / SQLite)
   - [x] Nazar text style (Poppins) with a System option
   - [x] Small payments without SMS: payment app alerts, SMS ↔ alert de-dup, balance gap cards, Quick add widget
-  - [x] Money sent with no alert: usage access, "Did you pay someone?" cards
+  - [x] Money sent with no alert: usage access, "Did you pay with …?" cards
   - [x] 19 built-in categories, custom categories (with required description), learning from corrections
   - [x] Browse previous months (Activity chips) and periods (Insights navigator)
 - [ ] 2. SMS on Android
