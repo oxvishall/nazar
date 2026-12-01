@@ -32,7 +32,7 @@ void main() {
   }
 
   testWidgets(
-    'first run walks through welcome, SMS, alerts, income and budget',
+    'first run walks through welcome, SMS, alerts, usage, income and budget',
     (tester) async {
       final stores = await pumpFresh(tester);
       expect(find.text('Every rupee, noticed.'), findsOneWidget);
@@ -50,6 +50,12 @@ void main() {
       await tester.tap(find.text('Allow payment alerts'));
       await tester.pumpAndSettle();
       expect(stores.notificationSource.settingsOpened, 1);
+
+      // Usage access, for money sent with apps that don't alert about it.
+      expect(find.text('And money you send'), findsOneWidget);
+      await tester.tap(find.text('Allow usage access'));
+      await tester.pumpAndSettle();
+      expect(stores.usageSource.settingsOpened, 1);
 
       expect(find.text('Skip for now'), findsOneWidget);
       await tester.enterText(find.byType(CupertinoTextField), '50000');

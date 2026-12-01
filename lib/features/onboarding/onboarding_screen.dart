@@ -8,14 +8,16 @@ import '../../widgets/fade_slide_in.dart';
 import '../../widgets/nazar_button.dart';
 import '../../widgets/nazar_eye.dart';
 import '../../widgets/pressable.dart';
+import '../app_usage/usage_watch.dart';
 import '../notifications/notification_sync.dart';
 import '../sms/sms_sync.dart';
 
 /// First-run welcome, short steps with one big button each:
 /// 1. what Nazar does; 2. privacy, and turning on bank SMS (Android);
 /// 3. (Android) payment app alerts, for small payments banks don't text
-/// about; 4. monthly income (optional); 5. monthly budget (suggested from
-/// income).
+/// about; 4. (Android) usage access, to ask about money sent with apps
+/// that send no alert for it; 5. monthly income (optional); 6. monthly
+/// budget (suggested from income).
 ///
 /// Finishing or skipping saves what was entered and sets
 /// [SettingsStore.onboardingDone]; the app then shows the tab shell and the
@@ -28,13 +30,14 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-enum _StepId { welcome, privacy, alerts, income, budget }
+enum _StepId { welcome, privacy, alerts, usage, income, budget }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   late final _flow = [
     _StepId.welcome,
     _StepId.privacy,
     if (NotificationScope.read(context).isSupported) _StepId.alerts,
+    if (UsageScope.read(context).isSupported) _StepId.usage,
     _StepId.income,
     _StepId.budget,
   ];
@@ -96,6 +99,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _allowAlerts() async {
     // Access is picked up when the user comes back (NotificationSync).
     await NotificationScope.read(context).openAccessSettings();
+    if (mounted) _next();
+  }
+
+  Future<void> _allowUsage() async {
+    // Access is picked up when the user comes back (UsageWatch).
+    await UsageScope.read(context).openAccessSettings();
     if (mounted) _next();
   }
 
@@ -182,6 +191,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ],
                 ),
+                _StepId.usage => Column(
+                  children: [
+                    NazarButton(
+                      label: 'Allow usage access',
+                      onPressed: _allowUsage,
+                    ),
+                    CupertinoButton(
+                      onPressed: _next,
+                      child: const Text('Not now'),
+                    ),
+                  ],
+                ),
                 _StepId.income => NazarButton(
                   label: _incomeRupees > 0 ? 'Continue' : 'Skip for now',
                   style: _incomeRupees > 0
@@ -249,6 +270,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         (
           CupertinoIcons.device_phone_portrait,
           'Read on this phone, never uploaded',
+        ),
+        (
+          CupertinoIcons.slider_horizontal_3,
+          'Turn Nazar on in the next screen, off any time',
+        ),
+      ],
+    ),
+    _StepId.usage => const _Step(
+      hero: _IconHero(CupertinoIcons.arrow_up_right),
+      title: 'And money you send',
+      body:
+          "Google Pay and PhonePe don't alert you about money you send. "
+          'Nazar can notice you used one and ask if you paid.',
+      points: [
+        (
+          CupertinoIcons.checkmark_shield_fill,
+          'Only sees when a payment app was open, never the screen',
+        ),
+        (
+          CupertinoIcons.device_phone_portrait,
+          'Checked on this phone, never uploaded',
         ),
         (
           CupertinoIcons.slider_horizontal_3,
