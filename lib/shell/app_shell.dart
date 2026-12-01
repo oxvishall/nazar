@@ -8,6 +8,8 @@ import '../features/settings/settings_screen.dart';
 import '../core/format/currency.dart';
 import '../features/activity/transaction_detail_screen.dart';
 import '../features/quick_add/quick_add_sheet.dart';
+import '../data/models/transaction.dart';
+import '../features/notifications/notification_sync.dart';
 import '../features/sms/sms_sync.dart';
 import '../widgets/toast.dart';
 import '../data/settings_store.dart';
@@ -106,21 +108,27 @@ class _AppShellState extends State<AppShell>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // A bank SMS arrived while the app is open: confirm it was logged.
-    SmsScope.read(context).onNewPayments = (added) {
-      if (!mounted) return;
-      final t = added.last;
-      showToast(
-        context,
-        '${formatRupees(t.amountPaise)} · ${t.payee} · ${t.category.label}',
-        icon: CupertinoIcons.chat_bubble_text_fill,
-        actionLabel: 'View',
-        onAction: () {
-          final nav = _navigatorKeys[_index].currentState;
-          if (nav != null) openTransactionDetail(nav.context, t.id);
-        },
-      );
-    };
+    // A bank SMS or payment app alert arrived while the app is open:
+    // confirm it was logged.
+    SmsScope.read(context).onNewPayments = (added) =>
+        _confirmLogged(added, CupertinoIcons.chat_bubble_text_fill);
+    NotificationScope.read(context).onNewPayments = (added) =>
+        _confirmLogged(added, CupertinoIcons.bell_fill);
+  }
+
+  void _confirmLogged(List<Transaction> added, IconData icon) {
+    if (!mounted) return;
+    final t = added.last;
+    showToast(
+      context,
+      '${formatRupees(t.amountPaise)} · ${t.payee} · ${t.category.label}',
+      icon: icon,
+      actionLabel: 'View',
+      onAction: () {
+        final nav = _navigatorKeys[_index].currentState;
+        if (nav != null) openTransactionDetail(nav.context, t.id);
+      },
+    );
   }
 
   @override

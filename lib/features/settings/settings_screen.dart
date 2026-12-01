@@ -13,6 +13,7 @@ import '../../widgets/amount_dialog.dart';
 import '../../widgets/nazar_eye.dart';
 import '../categories/categories_screen.dart';
 import '../export/export_screen.dart';
+import '../notifications/notification_settings_section.dart';
 import '../sms/sms_settings_section.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import 'widgets/appearance_picker.dart';
@@ -158,6 +159,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               const SmsSettingsSection(),
+              const NotificationSettingsSection(),
               CupertinoListSection.insetGrouped(
                 header: const Text('Payments'),
                 children: [

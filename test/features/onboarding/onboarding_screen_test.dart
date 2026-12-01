@@ -19,6 +19,7 @@ void main() {
         store: stores.store,
         settings: stores.settings,
         sms: stores.sms,
+        notifications: stores.notifications,
         categories: stores.categories,
         showIntro: false,
       ),
@@ -27,38 +28,45 @@ void main() {
     return stores;
   }
 
-  testWidgets('first run walks through welcome, SMS, income and budget', (
-    tester,
-  ) async {
-    final stores = await pumpFresh(tester);
-    expect(find.text('Every rupee, noticed.'), findsOneWidget);
-    expect(find.byType(AppShell), findsNothing);
+  testWidgets(
+    'first run walks through welcome, SMS, alerts, income and budget',
+    (tester) async {
+      final stores = await pumpFresh(tester);
+      expect(find.text('Every rupee, noticed.'), findsOneWidget);
+      expect(find.byType(AppShell), findsNothing);
 
-    await tester.tap(find.text('Get started'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your money stays on your phone'), findsOneWidget);
-    await tester.tap(find.text('Turn on bank SMS'));
-    await tester.pumpAndSettle();
-    expect(stores.settings.smsEnabled, isTrue);
+      await tester.tap(find.text('Get started'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your money stays on your phone'), findsOneWidget);
+      await tester.tap(find.text('Turn on bank SMS'));
+      await tester.pumpAndSettle();
+      expect(stores.settings.smsEnabled, isTrue);
 
-    expect(find.text('Skip for now'), findsOneWidget);
-    await tester.enterText(find.byType(CupertinoTextField), '50000');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+      // Payment app alerts, for small payments banks don't text about.
+      expect(find.text('Catch the small ones too'), findsOneWidget);
+      await tester.tap(find.text('Allow payment alerts'));
+      await tester.pumpAndSettle();
+      expect(stores.notificationSource.settingsOpened, 1);
 
-    // Budget suggested at 70% of income.
-    expect(find.text('35000'), findsOneWidget);
-    await tester.tap(find.text('80% of income'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start using Nazar'));
-    await tester.pumpAndSettle();
+      expect(find.text('Skip for now'), findsOneWidget);
+      await tester.enterText(find.byType(CupertinoTextField), '50000');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
 
-    expect(stores.settings.onboardingDone, isTrue);
-    expect(stores.settings.monthlyIncomePaise, 5000000);
-    expect(stores.settings.monthlyBudgetPaise, 4000000);
-    expect(find.byType(AppShell), findsOneWidget);
-  });
+      // Budget suggested at 70% of income.
+      expect(find.text('35000'), findsOneWidget);
+      await tester.tap(find.text('80% of income'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start using Nazar'));
+      await tester.pumpAndSettle();
+
+      expect(stores.settings.onboardingDone, isTrue);
+      expect(stores.settings.monthlyIncomePaise, 5000000);
+      expect(stores.settings.monthlyBudgetPaise, 4000000);
+      expect(find.byType(AppShell), findsOneWidget);
+    },
+  );
 
   testWidgets('Skip goes straight to the app', (tester) async {
     final stores = await pumpFresh(tester);

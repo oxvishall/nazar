@@ -12,6 +12,8 @@ import 'data/repositories/drift_transaction_repository.dart';
 import 'data/repositories/sample_data.dart';
 import 'data/settings_store.dart';
 import 'data/transaction_store.dart';
+import 'features/notifications/notification_source.dart';
+import 'features/notifications/notification_sync.dart';
 import 'features/sms/sms_repair.dart';
 import 'features/sms/sms_source.dart';
 import 'features/sms/sms_sync.dart';
@@ -42,12 +44,19 @@ Future<void> main() async {
   );
   // Catches up on bank SMS in the background if the user turned it on.
   unawaited(sms.start());
+  // Payments from Google Pay, PhonePe… notifications, if access was given.
+  final notifications = NotificationSync(
+    store: store,
+    source: PlatformNotificationSource(),
+  );
+  unawaited(notifications.start());
 
   runApp(
     NazarApp(
       store: store,
       settings: settings,
       sms: sms,
+      notifications: notifications,
       categories: categories,
     ),
   );

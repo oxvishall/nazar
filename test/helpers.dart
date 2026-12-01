@@ -8,6 +8,9 @@ import 'package:nazar/data/models/transaction.dart';
 import 'package:nazar/data/repositories/transaction_repository.dart';
 import 'package:nazar/data/settings_store.dart';
 import 'package:nazar/data/transaction_store.dart';
+import 'package:nazar/features/notifications/notification_parser.dart';
+import 'package:nazar/features/notifications/notification_source.dart';
+import 'package:nazar/features/notifications/notification_sync.dart';
 import 'package:nazar/features/sms/sms_importer.dart';
 import 'package:nazar/features/sms/sms_source.dart';
 import 'package:nazar/features/sms/sms_sync.dart';
@@ -21,7 +24,11 @@ final testNow = DateTime(2026, 11, 20, 12);
 class TestStores {
   /// Creates the pair.
   TestStores(this.store, this.settings, this.smsSource)
-    : sms = SmsSync(store: store, settings: settings, source: smsSource);
+    : sms = SmsSync(store: store, settings: settings, source: smsSource),
+      notifications = NotificationSync(
+        store: store,
+        source: FakeNotificationSource(),
+      );
 
   /// Custom categories and learned rules.
   CategoryStore get categories => store.categories!;
@@ -37,6 +44,52 @@ class TestStores {
 
   /// SMS sync over [smsSource].
   final SmsSync sms;
+
+  /// Payment notification sync over a [FakeNotificationSource].
+  final NotificationSync notifications;
+
+  /// The fake behind [notifications].
+  FakeNotificationSource get notificationSource =>
+      notifications.source as FakeNotificationSource;
+}
+
+/// In-memory stand-in for Android's payment notifications.
+class FakeNotificationSource implements NotificationSource {
+  /// Whether the user allowed Notification access.
+  bool access = false;
+
+  /// Notifications waiting to be read.
+  final pending = <PaymentNotification>[];
+
+  /// Times the app opened Notification access.
+  int settingsOpened = 0;
+
+  final _changes = StreamController<void>.broadcast();
+
+  /// Simulates a payment notification arriving while the app is open.
+  void post(PaymentNotification n) {
+    pending.add(n);
+    _changes.add(null);
+  }
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Future<bool> hasAccess() async => access;
+
+  @override
+  Future<void> openAccessSettings() async => settingsOpened++;
+
+  @override
+  Future<List<PaymentNotification>> takePending() async {
+    final out = [...pending];
+    pending.clear();
+    return out;
+  }
+
+  @override
+  Stream<void> get changes => _changes.stream;
 }
 
 /// In-memory stand-in for the phone's SMS.
@@ -114,9 +167,12 @@ Widget wrapApp(TestStores stores, Widget home) {
         store: stores.categories,
         child: SmsScope(
           sync: stores.sms,
-          child: CupertinoApp(
-            builder: (context, child) => ThemeReveal(child: child!),
-            home: home,
+          child: NotificationScope(
+            sync: stores.notifications,
+            child: CupertinoApp(
+              builder: (context, child) => ThemeReveal(child: child!),
+              home: home,
+            ),
           ),
         ),
       ),

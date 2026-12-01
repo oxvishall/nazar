@@ -8,11 +8,14 @@ import '../../widgets/fade_slide_in.dart';
 import '../../widgets/nazar_button.dart';
 import '../../widgets/nazar_eye.dart';
 import '../../widgets/pressable.dart';
+import '../notifications/notification_sync.dart';
 import '../sms/sms_sync.dart';
 
-/// First-run welcome, four short steps with one big button each:
+/// First-run welcome, short steps with one big button each:
 /// 1. what Nazar does; 2. privacy, and turning on bank SMS (Android);
-/// 3. monthly income (optional); 4. monthly budget (suggested from income).
+/// 3. (Android) payment app alerts, for small payments banks don't text
+/// about; 4. monthly income (optional); 5. monthly budget (suggested from
+/// income).
 ///
 /// Finishing or skipping saves what was entered and sets
 /// [SettingsStore.onboardingDone]; the app then shows the tab shell and the
@@ -25,8 +28,17 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
+enum _StepId { welcome, privacy, alerts, income, budget }
+
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _steps = 4;
+  late final _flow = [
+    _StepId.welcome,
+    _StepId.privacy,
+    if (NotificationScope.read(context).isSupported) _StepId.alerts,
+    _StepId.income,
+    _StepId.budget,
+  ];
+  int get _steps => _flow.length;
   final _pages = PageController();
   final _income = TextEditingController();
   late final _budget = TextEditingController(
@@ -57,7 +69,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _next() {
     HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
-    if (_page == 2 && !_budgetTouched && _incomeRupees > 0) {
+    if (_flow[_page] == _StepId.income &&
+        !_budgetTouched &&
+        _incomeRupees > 0) {
       // Suggest spending 70% of income, rounded to ₹1,000.
       _budget.text = ((_incomeRupees * 0.7 / 1000).round() * 1000).toString();
     }
@@ -77,6 +91,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!mounted) return;
     setState(() => _enablingSms = false);
     _next();
+  }
+
+  Future<void> _allowAlerts() async {
+    // Access is picked up when the user comes back (NotificationSync).
+    await NotificationScope.read(context).openAccessSettings();
+    if (mounted) _next();
   }
 
   Future<void> _finish() async {
@@ -118,102 +138,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 // Buttons move the flow so fields are never half-swiped.
                 physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: (i) => setState(() => _page = i),
-                children: [
-                  const _Step(
-                    hero: NazarEye(size: 112),
-                    title: 'Every rupee, noticed.',
-                    body:
-                        'Nazar logs your UPI payments from bank SMS, sorts '
-                        'them and tells you what it noticed. You just glance.',
-                    points: [
-                      (
-                        CupertinoIcons.envelope_fill,
-                        'Reads bank SMS, logs payments',
-                      ),
-                      (
-                        CupertinoIcons.square_grid_2x2_fill,
-                        'Sorts them into categories',
-                      ),
-                      (
-                        CupertinoIcons.sparkles,
-                        'Spots habits and saves you money',
-                      ),
-                    ],
-                  ),
-                  const _Step(
-                    hero: _IconHero(CupertinoIcons.lock_shield_fill),
-                    title: 'Your money stays on your phone',
-                    body: 'No account, no sign-up, no servers.',
-                    points: [
-                      (
-                        CupertinoIcons.checkmark_shield_fill,
-                        'Only bank messages are read, never personal chats',
-                      ),
-                      (
-                        CupertinoIcons.device_phone_portrait,
-                        'Payments are stored on this phone only',
-                      ),
-                      (
-                        CupertinoIcons.slider_horizontal_3,
-                        'Turn SMS off any time in Settings',
-                      ),
-                    ],
-                  ),
-                  _Step(
-                    hero: const _IconHero(CupertinoIcons.arrow_down_left),
-                    title: 'What comes in each month?',
-                    body:
-                        "Your salary or usual income. Home shows what's left "
-                        'after spending. You can skip this.',
-                    field: _AmountField(
-                      controller: _income,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  _Step(
-                    hero: const _IconHero(CupertinoIcons.chart_pie_fill),
-                    title: 'How much do you want to spend?',
-                    body: _incomeRupees > 0
-                        ? 'Spending 70–80% of ${formatRupees(_incomeRupees * 100)} '
-                              'leaves the rest for savings.'
-                        : 'A monthly budget. Nazar tells you when you are '
-                              'getting close.',
-                    field: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _AmountField(
-                          controller: _budget,
-                          onChanged: (_) =>
-                              setState(() => _budgetTouched = true),
-                        ),
-                        if (_incomeRupees > 0) ...[
-                          const SizedBox(height: NazarSpacing.sm),
-                          Wrap(
-                            spacing: NazarSpacing.xs,
-                            children: [
-                              for (final p in const [50, 70, 80])
-                                _Chip(
-                                  label: '$p% of income',
-                                  selected:
-                                      _budgetRupees ==
-                                      (_incomeRupees * p / 100 / 1000).round() *
-                                          1000,
-                                  onTap: () => setState(() {
-                                    _budgetTouched = true;
-                                    _budget.text =
-                                        ((_incomeRupees * p / 100 / 1000)
-                                                    .round() *
-                                                1000)
-                                            .toString();
-                                  }),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+                children: [for (final id in _flow) _stepFor(id)],
               ),
             ),
             Padding(
@@ -223,9 +148,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 NazarSpacing.lg,
                 NazarSpacing.md,
               ),
-              child: switch (_page) {
-                0 => NazarButton(label: 'Get started', onPressed: _next),
-                1 when sms.isSupported => Column(
+              child: switch (_flow[_page]) {
+                _StepId.welcome => NazarButton(
+                  label: 'Get started',
+                  onPressed: _next,
+                ),
+                _StepId.privacy when sms.isSupported => Column(
                   children: [
                     NazarButton(
                       label: 'Turn on bank SMS',
@@ -238,15 +166,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ],
                 ),
-                1 => NazarButton(label: 'Continue', onPressed: _next),
-                2 => NazarButton(
+                _StepId.privacy => NazarButton(
+                  label: 'Continue',
+                  onPressed: _next,
+                ),
+                _StepId.alerts => Column(
+                  children: [
+                    NazarButton(
+                      label: 'Allow payment alerts',
+                      onPressed: _allowAlerts,
+                    ),
+                    CupertinoButton(
+                      onPressed: _next,
+                      child: const Text('Not now'),
+                    ),
+                  ],
+                ),
+                _StepId.income => NazarButton(
                   label: _incomeRupees > 0 ? 'Continue' : 'Skip for now',
                   style: _incomeRupees > 0
                       ? NazarButtonStyle.primary
                       : NazarButtonStyle.tinted,
                   onPressed: _next,
                 ),
-                _ => NazarButton(
+                _StepId.budget => NazarButton(
                   label: _budgetRupees > 0
                       ? 'Start using Nazar'
                       : 'Add a budget to start',
@@ -259,6 +202,111 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
   }
+
+  Widget _stepFor(_StepId id) => switch (id) {
+    _StepId.welcome => const _Step(
+      hero: NazarEye(size: 112),
+      title: 'Every rupee, noticed.',
+      body:
+          'Nazar logs your UPI payments from bank SMS, sorts '
+          'them and tells you what it noticed. You just glance.',
+      points: [
+        (CupertinoIcons.envelope_fill, 'Reads bank SMS, logs payments'),
+        (CupertinoIcons.square_grid_2x2_fill, 'Sorts them into categories'),
+        (CupertinoIcons.sparkles, 'Spots habits and saves you money'),
+      ],
+    ),
+    _StepId.privacy => const _Step(
+      hero: _IconHero(CupertinoIcons.lock_shield_fill),
+      title: 'Your money stays on your phone',
+      body: 'No account, no sign-up, no servers.',
+      points: [
+        (
+          CupertinoIcons.checkmark_shield_fill,
+          'Only bank messages are read, never personal chats',
+        ),
+        (
+          CupertinoIcons.device_phone_portrait,
+          'Payments are stored on this phone only',
+        ),
+        (
+          CupertinoIcons.slider_horizontal_3,
+          'Turn SMS off any time in Settings',
+        ),
+      ],
+    ),
+    _StepId.alerts => const _Step(
+      hero: _IconHero(CupertinoIcons.bell_fill),
+      title: 'Catch the small ones too',
+      body:
+          'Banks skip SMS for small UPI payments, like a ₹20 chai. Nazar can '
+          'log them from your payment app alerts instead.',
+      points: [
+        (
+          CupertinoIcons.checkmark_shield_fill,
+          'Only Google Pay, PhonePe, Paytm, BHIM and bank apps',
+        ),
+        (
+          CupertinoIcons.device_phone_portrait,
+          'Read on this phone, never uploaded',
+        ),
+        (
+          CupertinoIcons.slider_horizontal_3,
+          'Turn Nazar on in the next screen, off any time',
+        ),
+      ],
+    ),
+    _StepId.income => _Step(
+      hero: const _IconHero(CupertinoIcons.arrow_down_left),
+      title: 'What comes in each month?',
+      body:
+          "Your salary or usual income. Home shows what's left "
+          'after spending. You can skip this.',
+      field: _AmountField(
+        controller: _income,
+        onChanged: (_) => setState(() {}),
+      ),
+    ),
+    _StepId.budget => _Step(
+      hero: const _IconHero(CupertinoIcons.chart_pie_fill),
+      title: 'How much do you want to spend?',
+      body: _incomeRupees > 0
+          ? 'Spending 70–80% of ${formatRupees(_incomeRupees * 100)} '
+                'leaves the rest for savings.'
+          : 'A monthly budget. Nazar tells you when you are '
+                'getting close.',
+      field: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _AmountField(
+            controller: _budget,
+            onChanged: (_) => setState(() => _budgetTouched = true),
+          ),
+          if (_incomeRupees > 0) ...[
+            const SizedBox(height: NazarSpacing.sm),
+            Wrap(
+              spacing: NazarSpacing.xs,
+              children: [
+                for (final p in const [50, 70, 80])
+                  _Chip(
+                    label: '$p% of income',
+                    selected:
+                        _budgetRupees ==
+                        (_incomeRupees * p / 100 / 1000).round() * 1000,
+                    onTap: () => setState(() {
+                      _budgetTouched = true;
+                      _budget.text =
+                          ((_incomeRupees * p / 100 / 1000).round() * 1000)
+                              .toString();
+                    }),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    ),
+  };
 }
 
 /// One step: a hero, title, body, then either feature points or a field.

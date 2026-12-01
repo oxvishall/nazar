@@ -14,6 +14,7 @@ void main() {
         store: stores.store,
         settings: stores.settings,
         sms: stores.sms,
+        notifications: stores.notifications,
         categories: stores.categories,
         showIntro: false,
       ),
