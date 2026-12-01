@@ -48,6 +48,8 @@ class PaymentNotificationListener : NotificationListenerService() {
         private const val PREFS = "nazar_payment_notifications"
         private const val KEY = "queue"
         private const val MAX = 300
+        private const val SEEN = "seen"
+        private const val MAX_SEEN = 500
 
         /** Called (on any thread) after a notification is queued. */
         @Volatile
@@ -71,16 +73,35 @@ class PaymentNotificationListener : NotificationListenerService() {
             }
         }
 
+        /**
+         * Queues [item] unless a notification with the same [id] was queued
+         * before. Android hands over every active notification again when
+         * the listener reconnects (reboot, update, access toggled); without
+         * this, a payment the user deleted would come back.
+         */
         @Synchronized
-        private fun enqueue(context: Context, item: JSONObject) {
+        private fun enqueue(context: Context, id: String, item: JSONObject): Boolean {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val seen = JSONArray(prefs.getString(SEEN, "[]"))
+            for (i in 0 until seen.length()) {
+                if (seen.getString(i) == id) return false
+            }
+            seen.put(id)
+            val keptSeen = JSONArray()
+            for (i in maxOf(0, seen.length() - MAX_SEEN) until seen.length()) {
+                keptSeen.put(seen.get(i))
+            }
             val array = JSONArray(prefs.getString(KEY, "[]"))
             array.put(item)
             // Keep the newest MAX if the app isn't opened for a long time.
             val start = maxOf(0, array.length() - MAX)
             val kept = JSONArray()
             for (i in start until array.length()) kept.put(array.get(i))
-            prefs.edit().putString(KEY, kept.toString()).apply()
+            prefs.edit()
+                .putString(KEY, kept.toString())
+                .putString(SEEN, keptSeen.toString())
+                .apply()
+            return true
         }
     }
 
@@ -105,8 +126,10 @@ class PaymentNotificationListener : NotificationListenerService() {
             )?.toString() ?: ""
         if (!MONEY.containsMatchIn("$title $text")) return
         val posted = if (n.`when` > 0) n.`when` else sbn.postTime
-        enqueue(
+        val id = "${sbn.packageName}|${sbn.key}|$posted|$title|$text"
+        val queued = enqueue(
             applicationContext,
+            id,
             JSONObject()
                 .put("package", sbn.packageName)
                 .put("key", sbn.key ?: "")
@@ -114,6 +137,6 @@ class PaymentNotificationListener : NotificationListenerService() {
                 .put("text", text)
                 .put("posted", posted),
         )
-        onQueued?.invoke()
+        if (queued) onQueued?.invoke()
     }
 }
