@@ -7,10 +7,10 @@ import '../../../core/theme/theme.dart';
 import '../../../data/app_scope.dart';
 import '../../../data/models/category.dart';
 import '../../../data/settings_store.dart';
-import '../../../widgets/pressable.dart';
 import '../../../widgets/toast.dart';
 import '../../quick_add/quick_add_sheet.dart';
 import '../balance_gaps.dart';
+import 'action_pill.dart';
 
 /// "Missing amount" cards on Home: money that left a bank account without
 /// Nazar logging it (see [findBalanceGaps]), with three choices: add it as
@@ -158,7 +158,7 @@ class _GapCard extends StatelessWidget {
             spacing: NazarSpacing.xs,
             runSpacing: NazarSpacing.xs,
             children: [
-              _Pill(
+              ActionPill(
                 label: 'Add as expense',
                 fill: accent,
                 ink: CupertinoDynamicColor.resolve(
@@ -167,13 +167,13 @@ class _GapCard extends StatelessWidget {
                 ),
                 onTap: () => _addAsExpense(context),
               ),
-              _Pill(
+              ActionPill(
                 label: 'It was cash',
                 fill: CupertinoDynamicColor.resolve(NazarColors.track, context),
                 ink: CupertinoDynamicColor.resolve(NazarColors.ink, context),
                 onTap: () => _cash(context),
               ),
-              _Pill(
+              ActionPill(
                 label: 'Ignore',
                 fill: NazarColors.clear,
                 ink: CupertinoDynamicColor.resolve(
@@ -188,41 +188,4 @@ class _GapCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.label,
-    required this.fill,
-    required this.ink,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color fill;
-  final Color ink;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Pressable(
-    onTap: onTap,
-    child: Semantics(
-      button: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: NazarSpacing.minTapTarget),
-        padding: const EdgeInsets.symmetric(horizontal: NazarSpacing.md),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(NazarRadius.pill),
-        ),
-        child: Text(
-          label,
-          style: NazarText.caption
-              .copyWith(color: ink, fontWeight: FontWeight.w600)
-              .resolve(context),
-        ),
-      ),
-    ),
-  );
 }
