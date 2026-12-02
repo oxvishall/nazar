@@ -4,7 +4,7 @@
 
 ![Nazar: every rupee, noticed.](branding/export/cover-1200x630.png)
 
-**Every rupee, noticed.** Nazar (नज़र, "watchful eye") logs every UPI payment by itself from bank SMS,
+**Every rupee, noticed.** Nazar, the UPI expense tracker, logs every UPI payment by itself from bank SMS,
 categorizes it, and only asks you to tap to confirm or correct. Data stays on the phone unless you turn on backup.
 
 Built with Flutter + the Cupertino library (iOS look on both iPhone and Android).

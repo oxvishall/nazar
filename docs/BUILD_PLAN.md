@@ -9,9 +9,12 @@ Nazar logs every UPI payment by itself, so the user never has to type an expense
 categorizes each payment with AI, and only asks the user to tap to confirm or correct. All data stays on the
 phone unless the user turns on backup.
 
-**Brand:** Nazar (नज़र) is Hindi and Urdu for "watchful eye". Tagline: *Every rupee, noticed.* The logo is a
-soft eye shape on mint. The logo, app icons, palette and cover image are on the
-[brand boards](https://claude.ai/artifact/RZ7o5JQJSV5ZxG3q2wc3da).
+**Brand:** Nazar (नज़र) is Hindi and Urdu for "attention". The name always comes with what the app is:
+**nazar | UPI expense tracker** (store title "Nazar: UPI Expense Tracker"). Tagline: *Every rupee, noticed.*
+The logo is the rising tick: a coin cut by one line that dips and climbs, read as a check mark (every payment
+logged) and a chart going up. It replaced an eye mark in Dec 2026, which people read as the evil eye or being
+watched. Palette and graphics are in `branding/` (older boards:
+[brand boards](https://claude.ai/artifact/RZ7o5JQJSV5ZxG3q2wc3da)).
 
 **Design principles**
 
@@ -58,7 +61,7 @@ platform where the app can read SMS.
 | Accent colour | Mint #A8E6CF for the brand, icon and highlights; Deep Mint #17785A for text and buttons (pastel text on white is too faint to read) |
 | Category colours | Pastel tiles behind category icons: Peach #FFD6BA food, Lavender #CDB4F6 shopping, Sky #BFE3FF travel, Butter #FFF1B8 bills |
 | Ink | #1C1C1E for text and the dark app icon; #6C6C70 for secondary text |
-| Logo and app icon | Eye mark in Deep Mint on a mint iOS squircle; dark variant with a mint eye on Ink. Wordmark "nazar" in lowercase, extra bold |
+| Logo and app icon | Rising tick: mint (white on the icon) over Deep Mint, on a mint iOS squircle; dark variant dark green over mint on Ink. Wordmark "nazar" in lowercase, extra bold, with "UPI expense tracker" beside it after a thin rule (`NazarWordmark`) |
 | Voice | Calm, friendly, short. Never scolds: "You're ₹800 over on food", not "You overspent!" |
 | Meaning colours | Red = overspent. Orange = close to budget. Green = on track. |
 | Backgrounds | `systemGroupedBackground` for lists, `systemBackground` for detail screens |

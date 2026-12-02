@@ -75,7 +75,8 @@ flutter run
 - Haptics: `selectionClick` for picking/scrubbing, `lightImpact` for taps, `mediumImpact` for save/delete.
 - Durations 150–450 ms; curves `easeOutCubic` (move), `easeOutBack`/`elasticOut` (playful pops) sparingly.
 - Theme changes go through `ThemeReveal.of(context).run(...)` (circular reveal), never set directly from UI.
-- Keep it calm: one moving thing at a time per area, no looping animations except the logo's blink.
+- Keep it calm: one moving thing at a time per area, no looping animations (the logo only moves when tapped or at launch).
+- The name never appears alone in product UI: use `NazarWordmark` ("nazar | UPI expense tracker").
 - Tour targets are marked with `TourKeys` (lib/features/tour/tour_keys.dart). If you move or remove a
   spotlighted widget, keep its key on it or update `defaultTourSteps`.
 - New Home nudges go in `NudgeEngine` with a test; rules must skip themselves when data is too thin to

@@ -41,7 +41,7 @@ lib/
                                 Settings UI; feeds Home's "Did you pay with …?" card
     settings/                   Appearance, budget, about
   widgets/                      Shared widgets: rows, tiles, Pressable, AnimatedRupees, FadeSlideIn,
-                                toast, NazarEye (live logo), ThemeReveal
+                                toast, NazarLogo/NazarMark (logo), NazarWordmark, ThemeReveal
 branding/                       Logo SVGs, HTML sources and rendered cover/poster/store graphics
 tool/                           Scripts (make_icons.sh)
 test/                           Mirrors lib/
