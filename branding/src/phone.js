@@ -1,7 +1,9 @@
 // Injects the Nazar Home screen mockup into every <div class="phone" data-w data-h>.
-const eye = (fill, stroke, iris, glint) =>
-  `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true"><path d="M6 32C16 15 48 15 58 32C48 49 16 49 6 32Z" fill="${fill}" stroke="${stroke}" stroke-width="4.5" stroke-linejoin="round"/><circle cx="32" cy="32" r="10" fill="${iris}"/>${glint ? `<circle cx="35.5" cy="28.5" r="3.2" fill="${glint}"/>` : ''}</svg>`;
-window.nazarEye = eye;
+// The Nazar mark (the rising tick), same geometry as branding/logo/nazar-mark.svg.
+const mark = (top, bottom) =>
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true"><path d="M6.165 34.928L24.598 43.343 53.578 17.496A26 26 0 0 0 6.165 34.928Z" fill="${top}"/><path d="M7.409 40.443L25.402 48.657 55.804 21.542A26 26 0 1 1 7.409 40.443Z" fill="${bottom}"/></svg>`;
+const markColors = { light: ['#A8E6CF', '#17785A'], white: ['#FFFFFF', '#17785A'], dark: ['#1F5A45', '#A8E6CF'] };
+window.nazarMark = mark;
 
 const icon = {
   cart: '<path d="M3 4h2l2 11h10l2-8H6" fill="none" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.5" fill="#1C1C1E"/><circle cx="16" cy="19" r="1.5" fill="#1C1C1E"/>',
@@ -33,7 +35,7 @@ const week = () => `
 
 const screen = () => `
 <div class="screen"><div class="island"></div>
-  <div class="nav"><div class="lt">Good evening</div><div class="mini-eye">${eye('#A8E6CF', '#17785A', '#17785A', '#FFFFFF')}</div></div>
+  <div class="nav"><div class="lt">Good evening</div><div class="mini-mark">${mark(...markColors.light)}</div></div>
   <div class="card">
     <div style="flex:1"><div class="muted" style="font-size:12px">Spent in November</div><div class="hero">₹18,240</div><div class="muted" style="font-size:11px">₹11,760 left of ₹30,000</div></div>
     <svg width="60" height="60" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" fill="none" stroke="#E5E5EA" stroke-width="7"/><circle cx="32" cy="32" r="27" fill="none" stroke="#34C759" stroke-width="7" stroke-linecap="round" stroke-dasharray="103 170" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#1C1C1E">61%</text></svg>
@@ -61,9 +63,6 @@ document.querySelectorAll('.phone').forEach((el) => {
   el.style.height = el.dataset.h + 'px';
   el.innerHTML = screen();
 });
-document.querySelectorAll('[data-eye]').forEach((el) => {
-  const v = el.dataset.eye;
-  el.innerHTML = v === 'dark' ? eye('#1C1C1E', '#A8E6CF', '#A8E6CF', '#1C1C1E')
-    : v === 'white' ? eye('#FFFFFF', '#17785A', '#17785A', '#FFFFFF')
-    : eye('#A8E6CF', '#17785A', '#17785A', '#FFFFFF');
+document.querySelectorAll('[data-mark]').forEach((el) => {
+  el.innerHTML = mark(...(markColors[el.dataset.mark] || markColors.light));
 });

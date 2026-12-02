@@ -6,20 +6,24 @@ Source brand board: [Nazar brand board](https://claude.ai/artifact/RZ7o5JQJSV5Zx
 
 ## The mark
 
-An almond eye, "nazar" (नज़र) being Hindi and Urdu for "watchful eye". Deep Mint rim and iris, a small
-glint up and to the right.
+The rising tick: a coin cut by one line that dips and then climbs. It reads as a check mark (every payment
+noticed and logged) and as a chart going up (your money under control). Mint top, Deep Mint bottom, with a
+clear gap between them so it works on any background.
 
 | File | Use |
 | --- | --- |
 | `logo/nazar-mark.svg` | Default: on white or light grey |
-| `logo/nazar-mark-on-mint.svg` | On mint (the app icon): white eye |
+| `logo/nazar-mark-on-mint.svg` | On mint (the app icon): white top half |
 | `logo/nazar-mark-dark.svg` | On Ink / dark backgrounds |
-| `logo/nazar-mark-mono.svg` | One colour (`currentColor`): themed Android icon, stamps |
-| `export/logo-lockup.png`, `export/logo-lockup-dark.png` | Mark + "nazar" wordmark |
+| `logo/nazar-mark-mono.svg` | One colour (`currentColor`, top at 40%): themed Android icon, stamps |
+| `export/logo-lockup.png`, `export/logo-lockup-dark.png` | Mark + "nazar" wordmark + descriptor |
 
 Wordmark: "nazar", lowercase, Inter ExtraBold (800), tight tracking (−3%).
 
-**Clear space:** keep at least the iris diameter free around the mark. **Minimum size:** 20 px tall.
+Descriptor: **UPI expense tracker**, set beside the wordmark after a thin Deep Mint rule (`.descriptor` in
+`src/brand.css`), so the name always comes with what the app does. Store title: "Nazar: UPI Expense Tracker".
+
+**Clear space:** keep at least a quarter of the coin's width free around the mark. **Minimum size:** 20 px tall.
 **Don't:** recolour outside the palette, add gradients, stretch, or put pastel text on white.
 
 ## Palette
