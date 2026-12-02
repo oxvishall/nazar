@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/widgets/nazar_mark.dart';
 import 'package:nazar/app.dart';
 import 'package:nazar/data/models/category.dart';
 import 'package:nazar/data/models/transaction.dart';
@@ -72,6 +73,11 @@ void main() {
     await tester.tap(find.text('Finish'));
     await _settle(tester);
     expect(find.text('Badge unlocked'), findsOneWidget);
+    // The badge circle is mint: the logo's top half turns white to show.
+    expect(
+      tester.widget<NazarMark>(find.byType(NazarMark).last).onMint,
+      isTrue,
+    );
     expect(find.text(TourOverlay.badge), findsOneWidget);
 
     await tester.tap(find.text("Let's go"));

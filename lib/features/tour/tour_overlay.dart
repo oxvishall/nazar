@@ -507,7 +507,7 @@ class _BadgeCard extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                child: NazarLogo(size: 60, interactive: false),
+                child: NazarLogo(size: 60, interactive: false, onMint: true),
               ),
             ),
             const SizedBox(height: NazarSpacing.md),

@@ -11,13 +11,22 @@ import '../core/theme/theme.dart';
 /// over mint in dark mode. Set [interactive] to false for a static mark.
 class NazarLogo extends StatefulWidget {
   /// Creates the logo, [size] points wide.
-  const NazarLogo({super.key, this.size = 64, this.interactive = true});
+  const NazarLogo({
+    super.key,
+    this.size = 64,
+    this.interactive = true,
+    this.onMint = false,
+  });
 
   /// Width (the mark is drawn in a square box).
   final double size;
 
   /// Whether a tap plays the dip-and-rise.
   final bool interactive;
+
+  /// Set when the logo sits on a mint surface (badges, mint tiles): the top
+  /// half turns white, otherwise it would vanish into the mint.
+  final bool onMint;
 
   @override
   State<NazarLogo> createState() => _NazarLogoState();
@@ -41,8 +50,11 @@ class _NazarLogoState extends State<NazarLogo>
   Widget build(BuildContext context) {
     final mark = AnimatedBuilder(
       animation: _c,
-      builder: (context, _) =>
-          NazarMark(size: widget.size, drop: nazarMarkDrop(_c.value)),
+      builder: (context, _) => NazarMark(
+        size: widget.size,
+        drop: nazarMarkDrop(_c.value),
+        onMint: widget.onMint,
+      ),
     );
     if (!widget.interactive) return ExcludeSemantics(child: mark);
     return Semantics(
