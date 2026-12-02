@@ -2,14 +2,15 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/theme.dart';
-import '../../widgets/nazar_eye.dart';
+import '../../widgets/nazar_mark.dart';
 
 /// Animated logo shown once at launch, on top of the app.
 ///
 /// It picks up exactly where the native splash leaves off (same background,
-/// same eye at the same size), then: the eye blinks, glances left and right,
-/// the "nazar" wordmark and tagline rise in, and finally the eye zooms
-/// toward the viewer while the overlay fades to reveal Home. Tap to skip.
+/// same mark at the same size), then: the lower half of the mark dips and
+/// springs back up (the tick rises), the "nazar" wordmark and tagline rise
+/// in, and finally the mark zooms toward the viewer while the overlay fades
+/// to reveal Home. Tap to skip.
 ///
 /// The app underneath is built (and loaded) during the animation, so the
 /// reveal is instant.
@@ -36,10 +37,7 @@ class _IntroOverlayState extends State<IntroOverlay>
   late bool _done = !widget.enabled;
 
   // Timeline (fractions of [IntroOverlay.duration]).
-  static const _blink = Interval(0.10, 0.24);
-  static const _glanceLeft = Interval(0.26, 0.38, curve: Curves.easeInOut);
-  static const _glanceRight = Interval(0.38, 0.54, curve: Curves.easeInOut);
-  static const _glanceBack = Interval(0.54, 0.64, curve: Curves.easeOut);
+  static const _rise = Interval(0.08, 0.42);
   static const _word = Interval(0.40, 0.66, curve: Curves.easeOutCubic);
   static const _tag = Interval(0.50, 0.74, curve: Curves.easeOutCubic);
   static const _exit = Interval(0.80, 1.0, curve: Curves.easeInCubic);
@@ -52,7 +50,7 @@ class _IntroOverlayState extends State<IntroOverlay>
       _c.forward().whenComplete(_finish);
       Future<void>.delayed(
         Duration(
-          milliseconds: (IntroOverlay.duration.inMilliseconds * 0.17).round(),
+          milliseconds: (IntroOverlay.duration.inMilliseconds * 0.20).round(),
         ),
         () {
           if (mounted && !_done) HapticFeedback.lightImpact();
@@ -75,26 +73,6 @@ class _IntroOverlayState extends State<IntroOverlay>
   void dispose() {
     _c.dispose();
     super.dispose();
-  }
-
-  /// Eye openness: shut briefly in the middle of [_blink].
-  double _openness(double t) {
-    final b = _blink.transform(t);
-    if (b <= 0 || b >= 1) return 1;
-    final v = b < 0.5 ? b * 2 : (1 - b) * 2;
-    return 1 - Curves.easeInOut.transform(v);
-  }
-
-  /// Iris direction: centre → left → right → centre.
-  Offset _look(double t) {
-    final dx =
-        -_glanceLeft.transform(t) +
-        2 * _glanceRight.transform(t) -
-        _glanceBack.transform(t);
-    return Offset(
-      dx,
-      -0.15 * (_glanceRight.transform(t) - _glanceBack.transform(t)),
-    );
   }
 
   @override
@@ -133,10 +111,9 @@ class _IntroOverlayState extends State<IntroOverlay>
                           offset: Offset(0, 28 * (1 - word)),
                           child: Transform.scale(
                             scale: 1 + 2.2 * exit,
-                            child: NazarEyeMark(
+                            child: NazarMark(
                               size: 128,
-                              openness: _openness(t),
-                              look: _look(t),
+                              drop: nazarMarkDrop(_rise.transform(t)),
                               onMint: !dark,
                             ),
                           ),

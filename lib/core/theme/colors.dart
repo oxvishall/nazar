@@ -29,6 +29,16 @@ abstract final class NazarColors {
     darkColor: Color(0xFF0F3D2E),
   );
 
+  /// Upper half of the logo mark (above the tick): mint, or dark green in
+  /// dark mode. The lower half is [deepMint].
+  static const logoTop = CupertinoDynamicColor.withBrightness(
+    color: mint,
+    darkColor: Color(0xFF1F5A45),
+  );
+
+  /// Upper half of the logo on mint backgrounds (app icon, launch intro).
+  static const logoTopOnMint = Color(0xFFFFFFFF);
+
   // ---- Ink (text) ----------------------------------------------------------
 
   /// Primary text.

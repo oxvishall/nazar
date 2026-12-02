@@ -9,7 +9,7 @@ import '../../data/models/category.dart';
 import '../../data/models/transaction.dart';
 import '../../widgets/category_tile.dart';
 import '../categories/apply_category.dart';
-import '../../widgets/nazar_eye.dart';
+import '../../widgets/nazar_mark.dart';
 import '../../widgets/pressable.dart';
 
 /// Opens the review flow for payments the app is unsure about.
@@ -315,7 +315,7 @@ class _AllDone extends StatelessWidget {
             curve: Curves.elasticOut,
             builder: (context, s, child) =>
                 Transform.scale(scale: s, child: child),
-            child: const NazarEye(size: 96),
+            child: const NazarLogo(size: 96),
           ),
           const SizedBox(height: NazarSpacing.md),
           Text('All caught up', style: NazarText.title.resolve(context)),

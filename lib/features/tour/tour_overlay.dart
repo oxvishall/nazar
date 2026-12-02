@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/theme.dart';
 import '../../widgets/nazar_button.dart';
-import '../../widgets/nazar_eye.dart';
+import '../../widgets/nazar_mark.dart';
 import 'tour_keys.dart';
 
 /// One stop on the tour: what to light up and what to say.
@@ -507,7 +507,7 @@ class _BadgeCard extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                child: NazarEye(size: 60, interactive: false),
+                child: NazarLogo(size: 60, interactive: false),
               ),
             ),
             const SizedBox(height: NazarSpacing.md),

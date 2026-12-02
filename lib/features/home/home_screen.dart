@@ -6,7 +6,7 @@ import '../../data/app_scope.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/amount_dialog.dart';
 import '../../widgets/fade_slide_in.dart';
-import '../../widgets/nazar_eye.dart';
+import '../../widgets/nazar_mark.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/sliver_bottom_inset.dart';
 import '../../widgets/transaction_row.dart';
@@ -27,7 +27,7 @@ import 'widgets/payment_check_cards.dart';
 import 'widgets/month_summary_card.dart';
 import 'widgets/week_chart.dart';
 
-/// Home tab, top to bottom: a greeting with the XP chip and live eye logo
+/// Home tab, top to bottom: a greeting with the XP chip and logo
 /// over a soft illustrated backdrop ([HomeBackdrop], parallax); this month's
 /// total, budget ring and money in / out; what's left of the income; a
 /// "needs review" chip; "Missing amount" cards (bank balance dropped more
@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           const XpChip(),
                           const SizedBox(width: NazarSpacing.xs),
                         ],
-                        const NazarEye(size: 40),
+                        const NazarLogo(size: 40),
                       ],
                     ),
                   ),

@@ -128,7 +128,7 @@ void main() {
   });
 }
 
-/// Like pumpAndSettle, but tolerates the logo's looping blink.
+/// Pumps two seconds of frames (the tour's own animations).
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 20; i++) {
     await tester.pump(const Duration(milliseconds: 100));

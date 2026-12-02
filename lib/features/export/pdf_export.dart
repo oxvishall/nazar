@@ -16,12 +16,12 @@ const _grey = PdfColor.fromInt(0xFF6C6C70);
 const _line = PdfColor.fromInt(0xFFE5E5EA);
 const _track = PdfColor.fromInt(0xFFF2F2F7);
 
-const _eyeSvg =
+const _markSvg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-    '<path d="M6 32C16 15 48 15 58 32C48 49 16 49 6 32Z" fill="#A8E6CF" '
-    'stroke="#17785A" stroke-width="4.5" stroke-linejoin="round"/>'
-    '<circle cx="32" cy="32" r="10" fill="#17785A"/>'
-    '<circle cx="35.5" cy="28.5" r="3.2" fill="#FFFFFF"/></svg>';
+    '<path d="M6.165 34.928L24.598 43.343 53.578 17.496A26 26 0 0 0 '
+    '6.165 34.928Z" fill="#A8E6CF"/>'
+    '<path d="M7.409 40.443L25.402 48.657 55.804 21.542A26 26 0 1 1 '
+    '7.409 40.443Z" fill="#17785A"/></svg>';
 
 /// Builds an A4 PDF for [report] and returns its bytes.
 ///
@@ -92,7 +92,7 @@ pw.Widget _header(ExportReport r) {
             color: PdfColors.white,
             borderRadius: pw.BorderRadius.all(pw.Radius.circular(9)),
           ),
-          child: pw.SvgImage(svg: _eyeSvg),
+          child: pw.SvgImage(svg: _markSvg),
         ),
         pw.SizedBox(width: 10),
         pw.Column(

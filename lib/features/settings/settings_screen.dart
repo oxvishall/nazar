@@ -11,7 +11,7 @@ import '../../data/models/category.dart';
 import '../../data/month_cycle.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/amount_dialog.dart';
-import '../../widgets/nazar_eye.dart';
+import '../../widgets/nazar_mark.dart';
 import '../categories/categories_screen.dart';
 import '../export/export_screen.dart';
 import '../notifications/notification_settings_section.dart';
@@ -248,8 +248,8 @@ class _SoonTile extends StatelessWidget {
   }
 }
 
-/// Logo, wordmark and tagline above the About section. The eye is live:
-/// tap it to blink, drag over it and it follows your finger.
+/// Logo, wordmark and tagline above the About section. Tap the logo and
+/// its tick dips and rises.
 class _BrandHeader extends StatelessWidget {
   const _BrandHeader();
 
@@ -259,7 +259,7 @@ class _BrandHeader extends StatelessWidget {
       padding: const EdgeInsets.only(top: NazarSpacing.xl),
       child: Column(
         children: [
-          const NazarEye(size: 88),
+          const NazarLogo(size: 88),
           const SizedBox(height: NazarSpacing.xs),
           Text(
             'nazar',

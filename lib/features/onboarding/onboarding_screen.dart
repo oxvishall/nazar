@@ -6,7 +6,7 @@ import '../../core/theme/theme.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/fade_slide_in.dart';
 import '../../widgets/nazar_button.dart';
-import '../../widgets/nazar_eye.dart';
+import '../../widgets/nazar_mark.dart';
 import '../../widgets/pressable.dart';
 import '../app_usage/usage_watch.dart';
 import '../notifications/notification_sync.dart';
@@ -226,7 +226,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _stepFor(_StepId id) => switch (id) {
     _StepId.welcome => const _Step(
-      hero: NazarEye(size: 112),
+      hero: NazarLogo(size: 112),
       title: 'Every rupee, noticed.',
       body:
           'Nazar logs your UPI payments from bank SMS, sorts '
