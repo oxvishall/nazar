@@ -12,6 +12,7 @@ import '../../data/month_cycle.dart';
 import '../../data/settings_store.dart';
 import '../../widgets/amount_dialog.dart';
 import '../../widgets/nazar_mark.dart';
+import '../../widgets/nazar_wordmark.dart';
 import '../categories/categories_screen.dart';
 import '../export/export_screen.dart';
 import '../notifications/notification_settings_section.dart';
@@ -248,7 +249,7 @@ class _SoonTile extends StatelessWidget {
   }
 }
 
-/// Logo, wordmark and tagline above the About section. Tap the logo and
+/// Logo, wordmark (with what Nazar is) and tagline above the About section. Tap the logo and
 /// its tick dips and rises.
 class _BrandHeader extends StatelessWidget {
   const _BrandHeader();
@@ -260,17 +261,9 @@ class _BrandHeader extends StatelessWidget {
       child: Column(
         children: [
           const NazarLogo(size: 88),
+          const SizedBox(height: NazarSpacing.sm),
+          const NazarWordmark(),
           const SizedBox(height: NazarSpacing.xs),
-          Text(
-            'nazar',
-            style: NazarText.title
-                .copyWith(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
-                )
-                .resolve(context),
-          ),
           Text(
             'Every rupee, noticed.',
             style: NazarText.caption.resolve(context),

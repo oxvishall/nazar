@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/format/currency.dart';
 import '../../core/format/date.dart';
+import '../../widgets/nazar_wordmark.dart';
 import 'export_report.dart';
 
 const _mint = PdfColor.fromInt(0xFFA8E6CF);
@@ -98,14 +99,29 @@ pw.Widget _header(ExportReport r) {
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text(
-              'nazar',
-              style: pw.TextStyle(
-                fontSize: 22,
-                fontWeight: pw.FontWeight.bold,
-                color: _forest,
-                letterSpacing: -0.6,
-              ),
+            pw.Row(
+              children: [
+                pw.Text(
+                  'nazar',
+                  style: pw.TextStyle(
+                    fontSize: 22,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _forest,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                pw.SizedBox(width: 8),
+                pw.Container(width: 1, height: 16, color: _deep),
+                pw.SizedBox(width: 6),
+                pw.Text(
+                  NazarWordmark.descriptor,
+                  style: pw.TextStyle(
+                    fontSize: 10,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _deep,
+                  ),
+                ),
+              ],
             ),
             pw.Text(
               'Expense report · ${r.title}',
@@ -386,7 +402,7 @@ pw.Widget _footer(pw.Context context) {
     child: pw.Row(
       children: [
         pw.Text(
-          'Nazar · Every rupee, noticed. · Made on your device; your data never left it.',
+          'Nazar · ${NazarWordmark.descriptor} · Made on your device; your data never left it.',
           style: const pw.TextStyle(fontSize: 8, color: _grey),
         ),
         pw.Spacer(),

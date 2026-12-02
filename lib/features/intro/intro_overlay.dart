@@ -3,12 +3,13 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme/theme.dart';
 import '../../widgets/nazar_mark.dart';
+import '../../widgets/nazar_wordmark.dart';
 
 /// Animated logo shown once at launch, on top of the app.
 ///
 /// It picks up exactly where the native splash leaves off (same background,
 /// same mark at the same size), then: the lower half of the mark dips and
-/// springs back up (the tick rises), the "nazar" wordmark and tagline rise
+/// springs back up (the tick rises), the "nazar | UPI expense tracker" wordmark and tagline rise
 /// in, and finally the mark zooms toward the viewer while the overlay fades
 /// to reveal Home. Tap to skip.
 ///
@@ -122,18 +123,16 @@ class _IntroOverlayState extends State<IntroOverlay>
                           opacity: word * (1 - exit),
                           child: Transform.translate(
                             offset: Offset(0, 16 * (1 - word)),
-                            child: Text(
-                              'nazar',
-                              style: TextStyle(
-                                fontSize: 40,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1.4,
-                                color: ink,
-                              ),
+                            child: NazarWordmark(
+                              size: 40,
+                              color: ink,
+                              accent: dark
+                                  ? NazarColors.mint
+                                  : NazarColors.deepMint.color,
                             ),
                           ),
                         ),
-                        const SizedBox(height: NazarSpacing.xxs),
+                        const SizedBox(height: NazarSpacing.sm),
                         Opacity(
                           opacity: tag * (1 - exit),
                           child: Transform.translate(

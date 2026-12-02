@@ -1,0 +1,68 @@
+import 'package:flutter/cupertino.dart';
+
+import '../core/theme/theme.dart';
+
+/// The "nazar" wordmark with what the app is beside it, after a thin rule:
+/// `nazar | UPI expense tracker`. Same lockup as
+/// `branding/export/logo-lockup.png`, so the name never appears without
+/// saying what Nazar does.
+class NazarWordmark extends StatelessWidget {
+  /// Creates the lockup with "nazar" set at [size] points.
+  const NazarWordmark({super.key, this.size = 28, this.color, this.accent});
+
+  /// What sits beside the name, everywhere it appears.
+  static const descriptor = 'UPI expense tracker';
+
+  /// Font size of "nazar"; the descriptor and rule scale with it.
+  final double size;
+
+  /// Colour of "nazar". Defaults to [NazarColors.ink].
+  final Color? color;
+
+  /// Colour of the rule and descriptor. Defaults to [NazarColors.deepMint].
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink =
+        color ?? CupertinoDynamicColor.resolve(NazarColors.ink, context);
+    final tint =
+        accent ?? CupertinoDynamicColor.resolve(NazarColors.deepMint, context);
+    return Semantics(
+      label: 'nazar, $descriptor',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'nazar',
+            style: NazarText.title
+                .copyWith(
+                  fontSize: size,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.035 * size,
+                  height: 1,
+                  color: ink,
+                )
+                .resolve(context),
+          ),
+          SizedBox(width: size * 0.3),
+          Container(width: 1.5, height: size * 0.8, color: tint),
+          SizedBox(width: size * 0.24),
+          Text(
+            // Two short lines, so the lockup stays compact.
+            'UPI expense\ntracker',
+            style: NazarText.caption
+                .copyWith(
+                  fontSize: size * 0.36,
+                  fontWeight: FontWeight.w600,
+                  height: 1.12,
+                  color: tint,
+                )
+                .resolve(context),
+          ),
+        ],
+      ),
+    );
+  }
+}

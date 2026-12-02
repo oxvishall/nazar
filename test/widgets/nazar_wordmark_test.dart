@@ -1,0 +1,15 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nazar/widgets/nazar_wordmark.dart';
+
+void main() {
+  testWidgets('the name always comes with what the app does', (tester) async {
+    await tester.pumpWidget(
+      const CupertinoApp(home: Center(child: NazarWordmark())),
+    );
+    expect(find.text('nazar'), findsOneWidget);
+    expect(find.text('UPI expense\ntracker'), findsOneWidget);
+    // Screen readers hear it as one phrase.
+    expect(find.bySemanticsLabel('nazar, UPI expense tracker'), findsOneWidget);
+  });
+}

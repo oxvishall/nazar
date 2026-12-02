@@ -36,6 +36,7 @@ void main() {
     (tester) async {
       final stores = await pumpFresh(tester);
       expect(find.text('Every rupee, noticed.'), findsOneWidget);
+      expect(find.text('UPI expense\ntracker'), findsOneWidget);
       expect(find.byType(AppShell), findsNothing);
 
       await tester.tap(find.text('Get started'));
