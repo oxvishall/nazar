@@ -172,14 +172,25 @@ abstract final class NotificationParser {
     RegExp(r'^(.+?)\s+(?:has\s+)?(?:paid|sent)\s+you\b', caseSensitive: false),
   ];
 
+  /// Who paid or was paid, from a saved notification's [text]; null when
+  /// it names no one. Used to fix payments saved with a fallback name.
+  static String? payeeIn(String text, Direction direction) =>
+      _payee(text.replaceAll(RegExp(r'\s+'), ' ').trim(), direction);
+
   static String? _payee(String text, Direction direction) {
     final patterns = direction == Direction.debit
         ? _debitPayees
         : _creditPayees;
-    for (final p in patterns) {
-      for (final m in p.allMatches(text)) {
-        final cleaned = SmsParser.cleanPayee(m.group(1)!);
-        if (cleaned != null && !_noise.hasMatch(cleaned)) return cleaned;
+    // The whole text first, then each sentence alone: "You've received a
+    // payment. Neha Verma has paid you ₹750" has the name only in the
+    // second sentence.
+    final sentences = text.split(RegExp(r'(?<=[.!:])\s+'));
+    for (final part in [text, if (sentences.length > 1) ...sentences]) {
+      for (final p in patterns) {
+        for (final m in p.allMatches(part)) {
+          final cleaned = SmsParser.cleanPayee(m.group(1)!);
+          if (cleaned != null && !_noise.hasMatch(cleaned)) return cleaned;
+        }
       }
     }
     return null;

@@ -102,6 +102,17 @@ void main() {
       expect(p.payee, 'Amit K');
     });
 
+    test('a "received a payment" title before "… has paid you"', () {
+      final p = parse(
+        "You've received a payment",
+        'Neha Verma has paid you ₹750',
+      )!;
+      expect(p.direction, Direction.credit);
+      expect(p.amountPaise, 75000);
+      expect(p.payee, 'Neha Verma');
+      expect(p.confident, isTrue);
+    });
+
     test('refunds are money in', () {
       final p = parse('Refund', '₹99 refunded to your account for Zepto')!;
       expect(p.direction, Direction.credit);
