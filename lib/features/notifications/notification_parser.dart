@@ -59,8 +59,8 @@ class PaymentNotification {
 ///
 /// Ignores apps outside [paymentApps], requests and collect requests,
 /// failed or pending payments, reminders and bills due, offers, cashback
-/// and scratch cards, wallet or UPI Lite top-ups and shopping order
-/// updates (the bank's SMS covers those).
+/// and scratch cards, wallet or UPI Lite top-ups, shopping order updates
+/// (the bank's SMS covers those) and credit-card bill receipts.
 abstract final class NotificationParser {
   /// Parses [n]; null when it isn't a completed payment.
   static ParsedSms? parse(PaymentNotification n) {
@@ -69,6 +69,7 @@ abstract final class NotificationParser {
     final text = n.fullText.replaceAll(RegExp(r'\s+'), ' ').trim();
     final lower = text.toLowerCase();
     if (_rejects.any((r) => r.hasMatch(lower))) return null;
+    if (SmsParser.isCardBillPayment(lower)) return null;
     final amount = SmsParser.amountIn(text);
     if (amount == null || amount <= 0) return null;
     if (isOwnTransferText(lower)) {
@@ -171,14 +172,25 @@ abstract final class NotificationParser {
     RegExp(r'^(.+?)\s+(?:has\s+)?(?:paid|sent)\s+you\b', caseSensitive: false),
   ];
 
+  /// Who paid or was paid, from a saved notification's [text]; null when
+  /// it names no one. Used to fix payments saved with a fallback name.
+  static String? payeeIn(String text, Direction direction) =>
+      _payee(text.replaceAll(RegExp(r'\s+'), ' ').trim(), direction);
+
   static String? _payee(String text, Direction direction) {
     final patterns = direction == Direction.debit
         ? _debitPayees
         : _creditPayees;
-    for (final p in patterns) {
-      for (final m in p.allMatches(text)) {
-        final cleaned = SmsParser.cleanPayee(m.group(1)!);
-        if (cleaned != null && !_noise.hasMatch(cleaned)) return cleaned;
+    // The whole text first, then each sentence alone: "You've received a
+    // payment. Neha Verma has paid you ₹750" has the name only in the
+    // second sentence.
+    final sentences = text.split(RegExp(r'(?<=[.!:])\s+'));
+    for (final part in [text, if (sentences.length > 1) ...sentences]) {
+      for (final p in patterns) {
+        for (final m in p.allMatches(part)) {
+          final cleaned = SmsParser.cleanPayee(m.group(1)!);
+          if (cleaned != null && !_noise.hasMatch(cleaned)) return cleaned;
+        }
       }
     }
     return null;

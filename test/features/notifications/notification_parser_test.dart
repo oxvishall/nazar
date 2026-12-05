@@ -102,6 +102,17 @@ void main() {
       expect(p.payee, 'Amit K');
     });
 
+    test('a "received a payment" title before "… has paid you"', () {
+      final p = parse(
+        "You've received a payment",
+        'Neha Verma has paid you ₹750',
+      )!;
+      expect(p.direction, Direction.credit);
+      expect(p.amountPaise, 75000);
+      expect(p.payee, 'Neha Verma');
+      expect(p.confident, isTrue);
+    });
+
     test('refunds are money in', () {
       final p = parse('Refund', '₹99 refunded to your account for Zepto')!;
       expect(p.direction, Direction.credit);
@@ -152,6 +163,15 @@ void main() {
       ('Your order of ₹499 has shipped', 'Arriving today'),
       ('AutoPay set up', 'Mandate created for ₹199 Netflix'),
       ('Your OTP is 123456', 'for payment of ₹500'),
+      // Paying the card bill: the money out is the bank debit or the app's
+      // "Paid … to HDFC Credit Card"; the card's receipt would add it again
+      // as money in.
+      (
+        'HDFC Bank',
+        'Dear HDFCBANK Cardmember, Payment of Rs 5,000.00 received towards '
+            'your Credit Card ending with 0329',
+      ),
+      ('Payment received', '₹5,000 received towards your credit card XX0329'),
     ]) {
       test(title, () => expect(parse(title, text), isNull));
     }

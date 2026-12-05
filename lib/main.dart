@@ -18,6 +18,7 @@ import 'features/notifications/notification_source.dart';
 import 'features/quick_add/quick_add_launches.dart';
 import 'features/notifications/notification_sync.dart';
 import 'features/sms/payment_match.dart';
+import 'features/notifications/notification_repair.dart';
 import 'features/sms/sms_repair.dart';
 import 'features/sms/sms_source.dart';
 import 'features/sms/sms_sync.dart';
@@ -103,7 +104,9 @@ Future<void> _seedSampleDataOnce(DriftTransactionRepository repository) async {
 /// - 8: a bank SMS and an app alert saved twice for one payment (names
 ///   differed) are merged.
 /// - 9: restaurants and food places taken for people (Transfers) → Food.
-const _categorizerVersion = 9;
+/// - 10: app alerts re-read: credit card bill receipts (saved as money in)
+///   removed; "You've received a payment. X has paid you" gets X's name.
+const _categorizerVersion = 10;
 
 Future<void> _repairOnUpgrade(
   TransactionStore store,
@@ -117,6 +120,7 @@ Future<void> _repairOnUpgrade(
   if (from < 6) await settings.clearLastSmsScan();
   if (from < 7) await backfillSmsAccounts(store);
   if (from < 8) await mergeSavedSmsAlertTwins(store);
+  if (from < 10) await repairNotificationPayments(store);
   await store.recategorize();
   await prefs.setInt(key, _categorizerVersion);
 }
