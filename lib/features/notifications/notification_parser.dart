@@ -59,8 +59,8 @@ class PaymentNotification {
 ///
 /// Ignores apps outside [paymentApps], requests and collect requests,
 /// failed or pending payments, reminders and bills due, offers, cashback
-/// and scratch cards, wallet or UPI Lite top-ups and shopping order
-/// updates (the bank's SMS covers those).
+/// and scratch cards, wallet or UPI Lite top-ups, shopping order updates
+/// (the bank's SMS covers those) and credit-card bill receipts.
 abstract final class NotificationParser {
   /// Parses [n]; null when it isn't a completed payment.
   static ParsedSms? parse(PaymentNotification n) {
@@ -69,6 +69,7 @@ abstract final class NotificationParser {
     final text = n.fullText.replaceAll(RegExp(r'\s+'), ' ').trim();
     final lower = text.toLowerCase();
     if (_rejects.any((r) => r.hasMatch(lower))) return null;
+    if (SmsParser.isCardBillPayment(lower)) return null;
     final amount = SmsParser.amountIn(text);
     if (amount == null || amount <= 0) return null;
     if (isOwnTransferText(lower)) {

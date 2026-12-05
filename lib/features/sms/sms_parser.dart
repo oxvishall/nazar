@@ -132,6 +132,7 @@ abstract final class SmsParser {
     final biller = _billerReceipt(text, lower, received, sender);
     if (biller != null) return biller;
     if (_rejects.any((r) => r.hasMatch(lower))) return null;
+    if (isCardBillPayment(lower)) return null;
 
     // Billers and shops (Vi, Airtel, Swiggy…) text their own receipts
     // ("payment … successfully credited to Vi Payments"). The bank's SMS
@@ -271,17 +272,26 @@ abstract final class SmsParser {
     RegExp(
       r'requested (money|rs|inr)|collect request|has requested|payment request',
     ),
+    RegExp(r'pre-?approved|\bloan offer\b|apply now|\bget up ?to\b|\bwin\b'),
+    RegExp(r'mandate .{0,40}(registered|created|set up|successfully)'),
+    RegExp(r'thank you for (the |your )?payment'),
+    // "will be credited to your Vi account": a biller's balance, not ours.
+    RegExp(r'will be (credited|updated|reflected) (to|in) your \w+ account'),
+  ];
+
+  /// True when [lower] (lowercased text) is a card's receipt for its bill
+  /// being paid ("Payment of Rs 5,000 received towards your credit card
+  /// ending 0329"). That money already left as the bank debit or the
+  /// payment app's "Paid … to HDFC Credit Card", so the receipt would add
+  /// it again as money in. Used for both bank SMS and app notifications.
+  static bool isCardBillPayment(String lower) =>
+      _cardBillPayment.any((r) => r.hasMatch(lower));
+
+  static final _cardBillPayment = [
     RegExp(
       r'(payment|amount) of .{0,40}(received|credited) towards your .{0,40}card',
     ),
     RegExp(r'received towards your .{0,40}card'),
-    RegExp(r'pre-?approved|\bloan offer\b|apply now|\bget up ?to\b|\bwin\b'),
-    RegExp(r'mandate .{0,40}(registered|created|set up|successfully)'),
-    // Credit-card bill payments: the bank debit is already counted, so the
-    // card's "payment received" would add it again as money in.
-    RegExp(r'thank you for (the |your )?payment'),
-    // "will be credited to your Vi account": a biller's balance, not ours.
-    RegExp(r'will be (credited|updated|reflected) (to|in) your \w+ account'),
     RegExp(r'payment .{0,40}towards .{0,40}\bcredit card\b'),
     RegExp(
       r'payment .{0,60}(received|credited|processed|successful).{0,60}'
